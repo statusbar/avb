@@ -376,7 +376,7 @@ class MsrpParticipantT
     /// Withdraw any Talker attribute (Advertise or Failed) matching
     /// `stream_id`. Fires Applicant Lv! event which drives the state
     /// through LA -> VO and reclaim.
-    auto withdraw_talker(tsn::StreamId const& stream_id, TimePoint now) -> Status;
+    void withdraw_talker(tsn::StreamId const& stream_id, TimePoint now);
 
     /// Declare local Listener interest in a stream. A first declaration is
     /// told New!. A change of Declaration Type under a StreamID this port
@@ -388,7 +388,7 @@ class MsrpParticipantT
     auto declare_listener(tsn::StreamId const& stream_id, ListenerDeclaration decl, TimePoint now) -> Status;
 
     /// Withdraw local Listener interest.
-    auto withdraw_listener(tsn::StreamId const& stream_id, TimePoint now) -> Status;
+    void withdraw_listener(tsn::StreamId const& stream_id, TimePoint now);
 
     /// Declare an SR class Domain. Re-declaring an SRclassID already on the
     /// wire with another priority or VID is a different attribute (IEEE
@@ -403,7 +403,7 @@ class MsrpParticipantT
     [[nodiscard]] auto domain_change_pending(uint8_t sr_class_id) const noexcept -> bool;
 
     /// Withdraw an SR class Domain by its sr_class_id.
-    auto withdraw_domain(uint8_t sr_class_id, TimePoint now) -> Status;
+    void withdraw_domain(uint8_t sr_class_id, TimePoint now);
 
     /// Forget every Domain the peers registered, as a Link Up leaves them: a
     /// Domain only ever registered from the wire goes from the database, and

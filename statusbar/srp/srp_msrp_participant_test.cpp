@@ -670,7 +670,7 @@ TEST(msrp_participant, withdraw_talker_notifies_peer_leave)
     a.tick(t1);
     fab.deliver_a_to_b(b, t1);
     auto const stream_id = make_stream_id(0x0042);
-    (void)a.withdraw_talker(stream_id, clock.now);
+    a.withdraw_talker(stream_id, clock.now);
     auto const t2 = clock.advance(std::chrono::milliseconds(250));
     a.tick(t2);
     fab.deliver_a_to_b(b, t2);
@@ -708,13 +708,13 @@ TEST(msrp_participant, each_registrar_leaves_a_full_leave_time_after_its_own_lea
     fab.deliver_a_to_b(b, t0);
     EXPECT_EQ(b.talker_advertise_count(), 2U);
 
-    (void)a.withdraw_talker(make_stream_id(0x0001), clock.now);
+    a.withdraw_talker(make_stream_id(0x0001), clock.now);
     auto const t1 = clock.advance(std::chrono::milliseconds(250));
     a.tick(t1);
     fab.deliver_a_to_b(b, t1);  // b's Registrar for 0x0001 enters Lv at t1
     EXPECT_TRUE(b.next_deadline() <= t1 + std::chrono::milliseconds(1000));
 
-    (void)a.withdraw_talker(make_stream_id(0x0002), clock.advance(std::chrono::milliseconds(500)));
+    a.withdraw_talker(make_stream_id(0x0002), clock.advance(std::chrono::milliseconds(500)));
     auto const t2 = clock.advance(std::chrono::milliseconds(250));
     a.tick(t2);
     fab.deliver_a_to_b(b, t2);  // b's Registrar for 0x0002 enters Lv at t2 = t1 + 650 ms
@@ -888,7 +888,8 @@ TEST(msrp_participant, withdraw_domain_unknown_ok)
     MsrpParticipant p{test_msrp_config(), 0xdd04};
     TestClock clock{};
     p.start(clock.now);
-    EXPECT_TRUE(bool(p.withdraw_domain(99, clock.now)));
+    p.withdraw_domain(99, clock.now);  // nothing to withdraw, and nothing made of it
+    EXPECT_TRUE(p.find_domain(99) == nullptr);
 }
 
 TEST(msrp_participant, declare_talker_failed_basic)
@@ -911,7 +912,7 @@ TEST(msrp_participant, withdraw_talker_failed)
     TalkerFailedFirstValue tfv{};
     tfv.advertise = make_talker_adv(0x0020);
     (void)p.declare_talker_failed(tfv, clock.now);
-    EXPECT_TRUE(bool(p.withdraw_talker(make_stream_id(0x0020), clock.now)));
+    p.withdraw_talker(make_stream_id(0x0020), clock.now);
 }
 
 TEST(msrp_participant, withdraw_listener_basic)
@@ -921,7 +922,7 @@ TEST(msrp_participant, withdraw_listener_basic)
     p.start(clock.now);
     (void)p.declare_listener(make_stream_id(0x0030), ListenerDeclaration::Ready, clock.now);
     EXPECT_EQ(p.listener_count(), 1u);
-    EXPECT_TRUE(bool(p.withdraw_listener(make_stream_id(0x0030), clock.now)));
+    p.withdraw_listener(make_stream_id(0x0030), clock.now);
 }
 
 TEST(msrp_participant, withdraw_listener_unknown_ok)
@@ -929,7 +930,8 @@ TEST(msrp_participant, withdraw_listener_unknown_ok)
     MsrpParticipant p{test_msrp_config(), 0x3309};
     TestClock clock{};
     p.start(clock.now);
-    EXPECT_TRUE(bool(p.withdraw_listener(make_stream_id(0xFFFF), clock.now)));
+    p.withdraw_listener(make_stream_id(0xFFFF), clock.now);  // nothing to withdraw, and nothing made of it
+    EXPECT_EQ(p.listener_count(), 0u);
 }
 
 TEST(msrp_participant, find_talker_advertise_not_found)
@@ -1519,7 +1521,7 @@ void declare_then_withdraw_stream_1(MsrpParticipant& a, Fabric& fab, TestClock c
 {
     EXPECT_TRUE(is_success(a.declare_talker_advertise(make_talker_adv(1), clock.now)));
     a.transmit_pending(clock.now);
-    EXPECT_TRUE(is_success(a.withdraw_talker(make_stream_id(1), clock.now)));
+    a.withdraw_talker(make_stream_id(1), clock.now);
     a.transmit_pending(clock.now);
     auto const sent = all_talkers_carried(fab.a_to_b);
     EXPECT_TRUE(sent.size() == 2 && sent.back().event == AttributeEvent::Lv);
@@ -1596,7 +1598,7 @@ TEST(msrp_participant, another_value_follows_the_lv_on_the_wire_by_no_less_than_
         }
         fab.a_to_b.clear();
 
-        EXPECT_TRUE(is_success(a.withdraw_talker(make_stream_id(1), clock.now)));
+        a.withdraw_talker(make_stream_id(1), clock.now);
         auto after = make_talker_adv(1);
         after.max_frame_size = 300;
         EXPECT_TRUE(is_success(a.declare_talker_advertise(after, clock.now)));
@@ -1726,7 +1728,7 @@ TEST(msrp_participant, a_wait_is_running_from_the_restart_or_a_withdrawal_until_
     EXPECT_TRUE(is_success(a.declare_talker_advertise(make_talker_adv(2), clock.now)));
     EXPECT_FALSE(a.talker_hold_running(make_stream_id(2)));
     a.transmit_pending(clock.now);
-    EXPECT_TRUE(is_success(a.withdraw_talker(make_stream_id(2), clock.now)));
+    a.withdraw_talker(make_stream_id(2), clock.now);
     EXPECT_TRUE(a.talker_hold_running(make_stream_id(2)));
 }
 
@@ -1820,7 +1822,7 @@ TEST(msrp_participant, a_withdrawal_during_a_changes_wait_does_not_end_the_wait)
     a.transmit_pending(clock.now);  // the Lv of the old value: the wait starts
 
     run_quarters(a, clock, 20);  // five seconds in, the stream is withdrawn
-    EXPECT_TRUE(is_success(a.withdraw_talker(make_stream_id(1), clock.now)));
+    a.withdraw_talker(make_stream_id(1), clock.now);
     EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
     run_quarters(a, clock, 20);  // ten seconds in, the new value is asked for again
     fab.a_to_b.clear();
@@ -1857,7 +1859,7 @@ TEST(msrp_participant, listener_registered_answers_for_a_peers_listener_of_any_d
     EXPECT_FALSE(talker.listener_permits_transmit(sid));
     EXPECT_FALSE(listener.listener_registered(sid));  // its own declaration
 
-    EXPECT_TRUE(is_success(listener.withdraw_listener(sid, clock.now)));
+    listener.withdraw_listener(sid, clock.now);
     listener.transmit_pending(clock.now);
     fab.deliver_b_to_a(talker, clock.now);
     run_quarters(talker, clock, 8);  // the LeaveTime after the Lv
@@ -2110,7 +2112,7 @@ TEST(msrp_participant, instant_leave_retires_a_withdrawn_registration_on_arrival
     EXPECT_EQ(b.talker_advertise_count(), 1U);
     EXPECT_TRUE(left.empty());
 
-    (void)a.withdraw_talker(make_stream_id(0x0001), clock.now);
+    a.withdraw_talker(make_stream_id(0x0001), clock.now);
     auto const t1 = clock.advance(std::chrono::milliseconds(250));
     a.tick(t1);
     fab.deliver_a_to_b(b, t1);
@@ -2374,7 +2376,7 @@ TEST(msrp_participant, a_declaration_made_again_after_its_leave_went_out_is_new)
     }
     fab.a_to_b.clear();
 
-    EXPECT_TRUE(is_success(a.withdraw_listener(sid, clock.now)));
+    a.withdraw_listener(sid, clock.now);
     a.transmit_pending(clock.now);  // the Lv goes out; no reclaim sweep runs here
     auto const left = test_support::listener_carried(fab.a_to_b);
     EXPECT_TRUE(left.size() == 1 && left.front().event == AttributeEvent::Lv);
@@ -2404,7 +2406,7 @@ TEST(msrp_participant, a_withdrawn_declaration_is_reclaimed_once_its_leave_has_g
     EXPECT_EQ(a.listener_count(), 1u);
     fab.a_to_b.clear();
 
-    EXPECT_TRUE(is_success(a.withdraw_listener(sid, clock.now)));
+    a.withdraw_listener(sid, clock.now);
     for (int i = 0; i < 12; ++i) {
         a.tick(clock.advance(std::chrono::milliseconds(250)));
     }
@@ -2452,7 +2454,7 @@ TEST(msrp_participant, a_talker_that_has_left_is_no_longer_found_registered)
     EXPECT_NE(listener.find_registered_talker_advertise(sid), nullptr);
     EXPECT_EQ(listener.find_registered_talker_failed(sid), nullptr);
 
-    EXPECT_TRUE(is_success(talker.withdraw_talker(sid, clock.now)));
+    talker.withdraw_talker(sid, clock.now);
     run(12);
     EXPECT_TRUE(registered_at_leave == std::vector<bool>{false});
     EXPECT_TRUE(known_at_last_leave);
@@ -2560,9 +2562,9 @@ TEST(msrp_end_station, e2_a_registration_is_new_twice_within_the_join_time_and_a
     expect_new_twice_then_joinmt(events_of(pdus, 5, listeners));
     expect_new_twice_then_joinmt(events_of(pdus, 7, listeners));
 
-    EXPECT_TRUE(is_success(a.withdraw_talker(make_stream_id(1), clock.now)));
-    EXPECT_TRUE(is_success(a.withdraw_talker(make_stream_id(2), clock.now)));
-    EXPECT_TRUE(is_success(a.withdraw_listener(make_stream_id(3), clock.now)));
+    a.withdraw_talker(make_stream_id(1), clock.now);
+    a.withdraw_talker(make_stream_id(2), clock.now);
+    a.withdraw_listener(make_stream_id(3), clock.now);
     run(a, clock, 100);
     EXPECT_EQ(events_of(pdus, 1, talker_advertise_carried).back().event, AttributeEvent::Lv);
     EXPECT_EQ(events_of(pdus, 2, talker_failed_carried).back().event, AttributeEvent::Lv);
@@ -2680,7 +2682,7 @@ TEST(msrp_end_station, e3_1_e3_2_a_talker_advertise_is_indicated_once_and_its_le
     EXPECT_EQ(registered, 1);
     EXPECT_EQ(left, 0);
 
-    EXPECT_TRUE(is_success(talker.withdraw_talker(make_stream_id(0x0031), clock.now)));
+    talker.withdraw_talker(make_stream_id(0x0031), clock.now);
     both(300);
     EXPECT_EQ(registered, 1);
     EXPECT_EQ(left, 1);
@@ -3428,7 +3430,7 @@ TEST(msrp_participant, transmit_pending_sends_a_withdrawal_without_waiting_for_t
     // A stopping station: the withdrawal and its transmit opportunity at the
     // same instant, no join timer in between. The Leave is on the fabric at
     // once...
-    (void)a.withdraw_talker(make_stream_id(0x0042), clock.now);
+    a.withdraw_talker(make_stream_id(0x0042), clock.now);
     EXPECT_TRUE(fab.a_to_b.empty());
     a.transmit_pending(clock.now);
     EXPECT_FALSE(fab.a_to_b.empty());
@@ -3521,7 +3523,7 @@ TEST(msrp_participant, a_leave_skipped_for_space_rides_the_next_pdu)
 
     // Withdraw it, and in the same join period fill the PDU with talkers so
     // the Talker Failed message (its Lv among them) does not fit this time.
-    EXPECT_TRUE(static_cast<bool>(a.withdraw_talker(make_stream_id(0x0777), clock.now)));
+    a.withdraw_talker(make_stream_id(0x0777), clock.now);
     declare_a_full_pdu_of_talkers(a, clock.now);
     a.tick(clock.advance(std::chrono::milliseconds(250)));
     EXPECT_FALSE(fab.a_to_b.empty());

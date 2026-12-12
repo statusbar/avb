@@ -165,7 +165,7 @@ auto MvrpHandler::undeclare(uint16_t vlan_id, TimePoint now) -> Status
     for (auto& vlan : vlans_) {
         if (vlan.vlan_id == vlan_id) {
             vlan.state = VlanState::Unregistered;
-            (void)participant_.withdraw_vlan(vlan_id, now);
+            participant_.withdraw_vlan(vlan_id, now);
             return success();
         }
     }
@@ -180,7 +180,7 @@ void MvrpHandler::withdraw_all(TimePoint now)
     for (auto& vlan : vlans_) {
         if (vlan.state != VlanState::Unregistered) {
             vlan.state = VlanState::Unregistered;
-            (void)participant_.withdraw_vlan(vlan.vlan_id, now);
+            participant_.withdraw_vlan(vlan.vlan_id, now);
         }
     }
     participant_.transmit_pending(now);

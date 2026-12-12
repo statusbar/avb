@@ -790,7 +790,7 @@ class MsrpHandler
         for (auto& stream : talker_streams_) {
             if (stream.stream_id == stream_id) {
                 stream.state = TalkerReservationState::Idle;
-                (void)participant_.withdraw_talker(stream_id, now);
+                participant_.withdraw_talker(stream_id, now);
                 return success();
             }
         }
@@ -877,7 +877,7 @@ class MsrpHandler
         }
         // Idle, and following nothing: the next attach says what it follows.
         listener_streams_[idx] = ListenerStreamSrpInfo{.stream_id = stream_id};
-        (void)participant_.withdraw_listener(stream_id, now);
+        participant_.withdraw_listener(stream_id, now);
         return success();
     }
 
@@ -1129,7 +1129,7 @@ class MsrpHandler
         for (auto& stream : talker_streams_) {
             if (stream.state != TalkerReservationState::Idle) {
                 stream.state = TalkerReservationState::Idle;
-                (void)participant_.withdraw_talker(stream.stream_id, now);
+                participant_.withdraw_talker(stream.stream_id, now);
             }
         }
         talker_probes_.clear();
@@ -1248,7 +1248,7 @@ class MsrpHandler
     void stand_talker_down(TalkerStreamSrpInfo& stream, TimePoint const now)
     {
         if (stream.state == TalkerReservationState::Advertising) {
-            (void)participant_.withdraw_talker(stream.stream_id, now);
+            participant_.withdraw_talker(stream.stream_id, now);
         }
         stream.state = TalkerReservationState::Waiting;
     }
@@ -1346,7 +1346,7 @@ class MsrpHandler
             if (stream.state != ListenerReservationState::Idle) {
                 stream.state = ListenerReservationState::Idle;
                 stream.attached = 0;
-                (void)participant_.withdraw_listener(stream.stream_id, now);
+                participant_.withdraw_listener(stream.stream_id, now);
             }
         }
     }
@@ -1449,8 +1449,8 @@ class MsrpHandler
     /// sent now (withdraw_all).
     void withdraw_domains_and_send(TimePoint now)
     {
-        (void)participant_.withdraw_domain(statusbar::srp::msrp::SR_CLASS_A, now);
-        (void)participant_.withdraw_domain(statusbar::srp::msrp::SR_CLASS_B, now);
+        participant_.withdraw_domain(statusbar::srp::msrp::SR_CLASS_A, now);
+        participant_.withdraw_domain(statusbar::srp::msrp::SR_CLASS_B, now);
         transmit_now(now);
     }
 
@@ -1618,7 +1618,7 @@ class MsrpHandler
     {
         if (!listener_is_declared(want)) {
             stream.state = want;
-            (void)participant_.withdraw_listener(stream.stream_id, last_event_time_);
+            participant_.withdraw_listener(stream.stream_id, last_event_time_);
             return true;
         }
         if (!participant_.declare_listener(stream.stream_id, listener_declaration(want), last_event_time_)) {

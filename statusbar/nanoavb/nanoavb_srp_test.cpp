@@ -640,7 +640,7 @@ TEST(nanoavb_srp_msrp, a_listener_withdraws_when_its_talker_has_gone_and_declare
     link.run(30);
     (void)link.take_sent();
 
-    EXPECT_TRUE(link.talker.withdraw_talker(link.sid, link.now).has_value());
+    link.talker.withdraw_talker(link.sid, link.now);
     link.run(30);
     EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
     EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1);
@@ -675,7 +675,7 @@ TEST(nanoavb_srp_msrp, a_listener_of_a_failed_talker_asks_and_goes_ready_with_a_
     EXPECT_TRUE(!asking.empty() && asking.front().event == AttributeEvent::New);
     EXPECT_TRUE(!asking.empty() && asking.front().declaration == ListenerDeclaration::AskingFailed);
 
-    EXPECT_TRUE(link.talker.withdraw_talker(link.sid, link.now).has_value());
+    link.talker.withdraw_talker(link.sid, link.now);
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     link.run(30);
     EXPECT_EQ(link.state(), ListenerReservationState::Ready);
@@ -709,7 +709,7 @@ TEST(nanoavb_srp_msrp, a_listener_told_not_to_wait_declares_asking_failed_before
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     link.run(30);
     EXPECT_EQ(link.state(), ListenerReservationState::Ready);
-    EXPECT_TRUE(link.talker.withdraw_talker(link.sid, link.now).has_value());
+    link.talker.withdraw_talker(link.sid, link.now);
     link.run(30);
     EXPECT_EQ(link.state(), ListenerReservationState::AskingFailed);
     std::vector<ListenerReservationState> const expected{ListenerReservationState::Ready, ListenerReservationState::AskingFailed};
@@ -1819,7 +1819,7 @@ TEST(nanoavb_srp_msrp, a_registered_listener_keeps_the_talker_declared_and_its_l
     EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
     EXPECT_TRUE(link.registered());
 
-    EXPECT_TRUE(link.bridge.withdraw_listener(link.sid, link.now).has_value());
+    link.bridge.withdraw_listener(link.sid, link.now);
     link.run(3 * ROUNDS_PER_SECOND);  // the Lv, the talker's LeaveTime, then its own Lv and the bridge's LeaveTime
     EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
     EXPECT_FALSE(link.registered());
@@ -2260,7 +2260,7 @@ void other_streams_arrive(TalkerLink& link, uint16_t const count)
 void other_streams_leave(TalkerLink& link, uint16_t const count)
 {
     for (uint16_t n = 0; n < count; ++n) {
-        EXPECT_TRUE(link.bridge.withdraw_talker(other_stream(n), link.now).has_value());
+        link.bridge.withdraw_talker(other_stream(n), link.now);
     }
     link.run(2 * ROUNDS_PER_SECOND);
 }
@@ -2279,7 +2279,7 @@ void other_listeners_arrive(ListenerLink& link, uint16_t const count)
 void other_listeners_leave(ListenerLink& link, uint16_t const count)
 {
     for (uint16_t n = 0; n < count; ++n) {
-        EXPECT_TRUE(link.talker.withdraw_listener(other_stream(n), link.now).has_value());
+        link.talker.withdraw_listener(other_stream(n), link.now);
     }
     link.run(16);
 }
@@ -2615,7 +2615,7 @@ TEST(nanoavb_srp_msrp, a_latency_increase_with_no_record_for_its_talker_failed_l
     EXPECT_TRUE(link.bridge.find_registered_talker_failed(link.sid) == nullptr);
 
     for (uint16_t n = 0; n < failed_records; ++n) {
-        EXPECT_TRUE(link.bridge.withdraw_talker(other_stream(n), link.now).has_value());
+        link.bridge.withdraw_talker(other_stream(n), link.now);
     }
     link.run(2 * ROUNDS_PER_SECOND);
     EXPECT_TRUE(link.talker.talker_advertise(slower, link.now).has_value());
@@ -2823,7 +2823,7 @@ TEST(nanoavb_srp_msrp, the_remote_talker_registered_for_a_stream_is_reported_wit
     // remote_advertise() gives no latency: one that does is reported with it, and with no failure.
     auto later = remote_advertise(remote, 0x77, 5);
     later.accumulated_latency = 123'456;
-    EXPECT_TRUE(link.bridge.withdraw_talker(remote, link.now).has_value());
+    link.bridge.withdraw_talker(remote, link.now);
     link.run(2 * ROUNDS_PER_SECOND);
     EXPECT_TRUE(link.bridge.declare_talker_advertise(later, link.now).has_value());
     link.run(ROUNDS_PER_SECOND);
@@ -2834,7 +2834,7 @@ TEST(nanoavb_srp_msrp, the_remote_talker_registered_for_a_stream_is_reported_wit
     EXPECT_EQ(with_latency->failure_bridge_id, Eui64{});
 
     told.clear();
-    EXPECT_TRUE(link.bridge.withdraw_talker(remote, link.now).has_value());
+    link.bridge.withdraw_talker(remote, link.now);
     link.run(2 * ROUNDS_PER_SECOND);
     EXPECT_FALSE(told.empty());
     EXPECT_FALSE(seen_in_callback.has_value());
@@ -2908,7 +2908,7 @@ TEST(nanoavb_srp_msrp, a_talker_stream_reports_its_declaration_and_the_listener_
     }
 
     // The Listener attribute withdrawn: once its registration has run out, none is reported.
-    EXPECT_TRUE(link.bridge.withdraw_listener(link.sid, link.now).has_value());
+    link.bridge.withdraw_listener(link.sid, link.now);
     link.run(8 * ROUNDS_PER_SECOND);
     EXPECT_TRUE(!link.talker.talker_registration(link.sid).listener.has_value());
 }

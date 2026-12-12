@@ -277,16 +277,17 @@ class MvrpParticipantT
         return success();
     }
 
-    auto withdraw_vlan(uint16_t vid, TimePoint now) -> Status
+    /// Withdraw @p vid: its Leave goes out at the next opportunity. A VID
+    /// this port does not declare is left alone; there is nothing to fail.
+    void withdraw_vlan(uint16_t vid, TimePoint now)
     {
         for (auto& rec : vlans_) {
             if (rec.first_value.get_vid() == vid) {
                 mrp::dispatch_applicant(rec, applicant_sm::Def::Event::Leave, now);
                 port_.timers().start_join(now);
-                return success();
+                return;
             }
         }
-        return success();
     }
 
     // -------------------- Query API --------------------

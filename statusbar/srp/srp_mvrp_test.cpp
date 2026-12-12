@@ -550,7 +550,7 @@ TEST(mvrp_participant, withdraw_vlan_basic)
     MvrpTestClock c{};
     p.start(c.now);
     (void)p.declare_vlan(100, c.now);
-    EXPECT_TRUE(is_success(p.withdraw_vlan(100, c.now)));
+    p.withdraw_vlan(100, c.now);
 }
 
 TEST(mvrp_participant, withdraw_unknown_ok)
@@ -558,7 +558,8 @@ TEST(mvrp_participant, withdraw_unknown_ok)
     MvrpParticipant p{test_mvrp_config(), 0x1234};
     MvrpTestClock c{};
     p.start(c.now);
-    EXPECT_TRUE(is_success(p.withdraw_vlan(999, c.now)));
+    p.withdraw_vlan(999, c.now);  // nothing to withdraw, and nothing made of it
+    EXPECT_FALSE(p.has_vlan(999));
 }
 
 TEST(mvrp_participant, subscribe_nonzero)
@@ -630,7 +631,7 @@ TEST(mvrp_participant, withdraw_notifies_leave)
     auto t1 = c.advance(std::chrono::milliseconds(250));
     a.tick(t1);
     fab.deliver_a_to_b(b, t1);
-    (void)a.withdraw_vlan(200, c.now);
+    a.withdraw_vlan(200, c.now);
     auto t2 = c.advance(std::chrono::milliseconds(250));
     a.tick(t2);
     fab.deliver_a_to_b(b, t2);
@@ -667,7 +668,7 @@ TEST(mvrp_participant, a_leaveall_in_the_same_tick_does_not_expire_the_registrar
     EXPECT_TRUE(b.has_vlan(200));
     EXPECT_TRUE(b.has_vlan(300));
 
-    (void)a.withdraw_vlan(300, c.now);
+    a.withdraw_vlan(300, c.now);
     auto const t2 = c.advance(std::chrono::milliseconds(250));
     a.tick(t2);
     fab.deliver_a_to_b(b, t2);  // b's Registrar for 300 enters Lv at t2 (and notifies the peer's Lv)

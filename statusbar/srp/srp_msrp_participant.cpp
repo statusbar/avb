@@ -785,7 +785,7 @@ auto MsrpParticipantT<Limits>::declare_talker_failed(TalkerFailedFirstValue cons
 }
 
 template <class Limits>
-auto MsrpParticipantT<Limits>::withdraw_talker(tsn::StreamId const& stream_id, TimePoint now) -> Status
+void MsrpParticipantT<Limits>::withdraw_talker(tsn::StreamId const& stream_id, TimePoint now)
 {
     bool found = false;
     for (auto& rec : talker_adv_) {
@@ -805,7 +805,6 @@ auto MsrpParticipantT<Limits>::withdraw_talker(tsn::StreamId const& stream_id, T
     if (found) {
         port_.timers().start_join(now);
     }
-    return success();
 }
 
 template <class Limits>
@@ -838,17 +837,16 @@ void MsrpParticipantT<Limits>::declare_listener_type(ListenerRecord& rec, Listen
 }
 
 template <class Limits>
-auto MsrpParticipantT<Limits>::withdraw_listener(tsn::StreamId const& stream_id, TimePoint now) -> Status
+void MsrpParticipantT<Limits>::withdraw_listener(tsn::StreamId const& stream_id, TimePoint now)
 {
     for (auto& rec : listeners_) {
         if (rec.first_value.stream_id == stream_id) {
             rec.applicant_ctx.clear_outputs();
             rec.applicant_sm.handle_event(rec.applicant_ctx, applicant_sm::Def::Event::Leave, now);
             port_.timers().start_join(now);
-            return success();
+            return;
         }
     }
-    return success();  // withdraw of unknown listener is not an error
 }
 
 template <class Limits>
@@ -882,17 +880,16 @@ auto MsrpParticipantT<Limits>::domain_change_pending(uint8_t const sr_class_id) 
 }
 
 template <class Limits>
-auto MsrpParticipantT<Limits>::withdraw_domain(uint8_t sr_class_id, TimePoint now) -> Status
+void MsrpParticipantT<Limits>::withdraw_domain(uint8_t sr_class_id, TimePoint now)
 {
     for (auto& rec : domains_) {
         if (rec.first_value.sr_class_id.get() == sr_class_id) {
             rec.pending_first_value.reset();  // a withdrawal cancels a change in flight
             mrp::dispatch_applicant(rec, applicant_sm::Def::Event::Leave, now);
             port_.timers().start_join(now);
-            return success();
+            return;
         }
     }
-    return success();
 }
 
 template <class Limits>
