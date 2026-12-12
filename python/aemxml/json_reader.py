@@ -753,6 +753,11 @@ def _parse_audio_unit(au: dict, strings: _LocalizedStrings, context: str) -> Aud
         for i, c in enumerate(au.get("controls", []))
     ]
 
+    control_blocks = [
+        _parse_control_block(cb, strings, f"{context}.control_blocks[{i}]")
+        for i, cb in enumerate(au.get("control_blocks", []))
+    ]
+
     return AudioUnit(
         object_name=au.get("name", ""),
         localized_description=_parse_localized(au, strings, context=context),
@@ -763,6 +768,7 @@ def _parse_audio_unit(au: dict, strings: _LocalizedStrings, context: str) -> Aud
         input_external_ports=ext_in,
         output_external_ports=ext_out,
         controls=controls,
+        control_blocks=control_blocks,
         symbol=au.get("symbol"),
     )
 

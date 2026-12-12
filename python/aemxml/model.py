@@ -838,6 +838,10 @@ class AudioUnit:
     input_internal_ports: list[InternalPort] = field(default_factory=list)
     output_internal_ports: list[InternalPort] = field(default_factory=list)
     controls: list[Control] = field(default_factory=list)
+    # The Control Blocks within the unit (number_of_control_blocks /
+    # base_control_block). A block's controls are reached through the block
+    # and are not among `controls`.
+    control_blocks: list[ControlBlock] = field(default_factory=list)
     current_sampling_rate: int = 0  # pull << 29 | base_freq
     sampling_rates: list[int] = field(default_factory=list)
     symbol: str | None = None

@@ -1005,6 +1005,13 @@
           },
           "description": "Controls of this audio unit (e.g. the FREQUENCY and GAIN of a signal generator in it). CONTROL descriptor indices and the unit's number_of_controls/base_control fields are assigned automatically."
         },
+        "control_blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/control_block"
+          },
+          "description": "Control blocks within this audio unit: the groups of controls a signal of the unit runs through. CONTROL_BLOCK descriptor indices follow the configuration's own control blocks, and the unit's number_of_control_blocks/base_control_block fields are assigned automatically. A block's controls are reached through the block and are not counted in the unit's number_of_controls."
+        },
         "symbol": {
           "$ref": "#/$defs/symbol"
         }

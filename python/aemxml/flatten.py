@@ -211,6 +211,8 @@ def _serialize_audio_unit(
     base_internal_output_port: int,
     num_controls: int,
     base_control: int,
+    num_control_blocks: int = 0,
+    base_control_block: int = 0,
 ) -> bytes:
     """Serialize AUDIO_UNIT descriptor (144 + 4*S bytes)."""
     n_rates = len(unit.sampling_rates)
@@ -243,8 +245,7 @@ def _serialize_audio_unit(
         pack_u16(0),  # multiplexers
         pack_u16(0),
         pack_u16(0),  # transcoders
-        pack_u16(0),
-        pack_u16(0),  # control blocks
+        _pack_count_base(num_control_blocks, base_control_block),
         pack_u32(unit.current_sampling_rate),
         pack_u16(144),  # sampling_rates_offset
         pack_u16(n_rates),
@@ -1224,6 +1225,54 @@ def resolve_signal_symbols(entity: Entity) -> None:
             _resolve_final_control(obj, by_name)
 
 
+def _flatten_control_block(
+    descriptors: list[FlatDescriptor],
+    symbols: list[FlatSymbol],
+    config_idx: int,
+    cb: ControlBlock,
+    block_index: int,
+    control_index: int,
+) -> int:
+    """Emit the CONTROL_BLOCK @p block_index and the controls authored in it,
+    which take the CONTROL indices from @p control_index on; the block's
+    number_of_controls / base_control point at them. Returns the next free
+    CONTROL index."""
+    base_control = control_index
+    for ctrl in cb.controls:
+        descriptors.append(
+            FlatDescriptor(
+                config_idx,
+                DESCRIPTOR_CONTROL,
+                control_index,
+                _serialize_control(ctrl, control_index),
+            )
+        )
+        _add_symbol(symbols, config_idx, DESCRIPTOR_CONTROL, control_index, ctrl.symbol)
+        control_index += 1
+    descriptors.append(
+        FlatDescriptor(
+            config_idx,
+            DESCRIPTOR_CONTROL_BLOCK,
+            block_index,
+            _serialize_control_block(
+                cb,
+                block_index,
+                number_of_controls=len(cb.controls) if cb.controls else None,
+                base_control=base_control if cb.controls else None,
+            ),
+        )
+    )
+    _add_symbol(symbols, config_idx, DESCRIPTOR_CONTROL_BLOCK, block_index, cb.symbol)
+    return control_index
+
+
+def _count_all_control_blocks(config: Configuration) -> int:
+    """The CONTROL_BLOCKs of a configuration: its own and its units'."""
+    return len(config.control_blocks) + sum(
+        len(unit.control_blocks) for unit in config.audio_units
+    )
+
+
 def flatten(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol]]:
     """Flatten an entity model tree into wire-format descriptors with computed indices.
 
@@ -1246,6 +1295,7 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
     for config_idx, config in enumerate(entity.configurations):
         # Track indices for each descriptor type within this configuration
         control_index = 0
+        control_block_index = 0
         stream_port_input_index = 0
         stream_port_output_index = 0
         external_port_input_index = 0
@@ -1292,12 +1342,17 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
         add_count(DESCRIPTOR_SIGNAL_DEMULTIPLEXER, len(config.demultiplexers))
         add_count(DESCRIPTOR_SIGNAL_MULTIPLEXER, len(config.multiplexers))
         add_count(DESCRIPTOR_SIGNAL_TRANSCODER, len(config.transcoders))
-        add_count(DESCRIPTOR_CONTROL_BLOCK, len(config.control_blocks))
+        add_count(DESCRIPTOR_CONTROL_BLOCK, _count_all_control_blocks(config))
         add_count(DESCRIPTOR_LOCALE, len(config.locales))
         add_count(DESCRIPTOR_CLOCK_DOMAIN, len(config.clock_domains))
         add_count(DESCRIPTOR_TIMING, len(config.timings))
         add_count(DESCRIPTOR_PTP_INSTANCE, len(config.ptp_instances))
 
+        # A count is of every descriptor of its type in the configuration,
+        # whoever owns it: the CONTROLs and CONTROL_BLOCKs of a unit are
+        # counted with the configuration's own, since each type has one run
+        # of indices in a configuration.
+        #
         # Nothing else is counted. IEEE 1722.1-2021 7.2.2 has descriptor_counts
         # list the top level descriptors only, the types above. STRINGS, the
         # stream, external and internal ports, the clusters, the maps and the
@@ -1597,37 +1652,14 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
             )
             _add_symbol(symbols, config_idx, DESCRIPTOR_SIGNAL_TRANSCODER, i, tc.symbol)
 
-        # Control Blocks (inline controls get contiguous CONTROL indices;
-        # the block's number_of_controls/base_control point at them)
-        for i, cb in enumerate(config.control_blocks):
-            cb_base_control = control_index
-            for ctrl in cb.controls:
-                descriptors.append(
-                    FlatDescriptor(
-                        config_idx,
-                        DESCRIPTOR_CONTROL,
-                        control_index,
-                        _serialize_control(ctrl, control_index),
-                    )
-                )
-                _add_symbol(
-                    symbols, config_idx, DESCRIPTOR_CONTROL, control_index, ctrl.symbol
-                )
-                control_index += 1
-            descriptors.append(
-                FlatDescriptor(
-                    config_idx,
-                    DESCRIPTOR_CONTROL_BLOCK,
-                    i,
-                    _serialize_control_block(
-                        cb,
-                        i,
-                        number_of_controls=len(cb.controls) if cb.controls else None,
-                        base_control=cb_base_control if cb.controls else None,
-                    ),
-                )
+        # The configuration's own Control Blocks (inline controls get
+        # contiguous CONTROL indices; the block's number_of_controls /
+        # base_control point at them)
+        for cb in config.control_blocks:
+            control_index = _flatten_control_block(
+                descriptors, symbols, config_idx, cb, control_block_index, control_index
             )
-            _add_symbol(symbols, config_idx, DESCRIPTOR_CONTROL_BLOCK, i, cb.symbol)
+            control_block_index += 1
 
         # Memory Objects
         for i, mo in enumerate(config.memory_objects):
@@ -1698,6 +1730,21 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
                     symbols, config_idx, DESCRIPTOR_CONTROL, control_index, ctrl.symbol
                 )
                 control_index += 1
+
+            # The unit's Control Blocks, numbered after the configuration's
+            # own. Their controls follow the unit's and are not among the
+            # unit's number_of_controls: a block names its own.
+            unit_base_control_block = control_block_index
+            for cb in unit.control_blocks:
+                control_index = _flatten_control_block(
+                    descriptors,
+                    symbols,
+                    config_idx,
+                    cb,
+                    control_block_index,
+                    control_index,
+                )
+                control_block_index += 1
 
             base_spi = stream_port_input_index
             base_spo = stream_port_output_index
@@ -2073,6 +2120,8 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
                         base_ipo,
                         len(unit.controls),
                         unit_base_control,
+                        len(unit.control_blocks),
+                        unit_base_control_block,
                     ),
                 )
             )
@@ -2965,6 +3014,7 @@ def _count_all_controls(config: Configuration) -> int:
     count += sum(len(cb.controls) for cb in config.control_blocks)
     for unit in config.audio_units:
         count += len(unit.controls)
+        count += sum(len(cb.controls) for cb in unit.control_blocks)
         for port in unit.input_stream_ports + unit.output_stream_ports:
             count += len(port.controls)
         for port in unit.input_external_ports + unit.output_external_ports:

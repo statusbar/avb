@@ -194,7 +194,8 @@ def _parse_sensor_unit(d: bytes) -> tuple[SensorUnit, dict]:
 
 
 def _unit_ranges(d: bytes) -> dict:
-    """Shared *_UNIT layout for the port/control base+count fields (offsets 72..99)."""
+    """Shared *_UNIT layout for the port/control base+count fields (offsets
+    72..99) and the control block ones (132..135)."""
     return {
         "num_stream_input_ports": unpack_u16(d, 72),
         "base_stream_input_port": unpack_u16(d, 74),
@@ -210,6 +211,8 @@ def _unit_ranges(d: bytes) -> dict:
         "base_internal_output_port": unpack_u16(d, 94),
         "num_controls": unpack_u16(d, 96),
         "base_control": unpack_u16(d, 98),
+        "num_control_blocks": unpack_u16(d, 132),
+        "base_control_block": unpack_u16(d, 134),
     }
 
 
@@ -962,10 +965,23 @@ def _build_configuration(
                     build_internal_port(internal_ports_out[i])
                 )
 
-    # Audio units.
+    # Audio units. A unit owns the CONTROL_BLOCKs its base_control_block /
+    # number_of_control_blocks name; a block keeps the base_control /
+    # number_of_controls it was read with, and its controls stay where their
+    # indices put them.
+    control_blocks = {
+        i: _parse_control_block(b)
+        for i, b in types.get(DESCRIPTOR_CONTROL_BLOCK, {}).items()
+    }
+    unit_control_blocks: set[int] = set()
     for i in sorted(types.get(DESCRIPTOR_AUDIO_UNIT, {})):
         unit, rng = _parse_audio_unit(types[DESCRIPTOR_AUDIO_UNIT][i])
         fill_unit_ports(unit, rng, stream_ports_in, stream_ports_out, build_audio_port)
+        base = rng["base_control_block"]
+        for b in range(base, base + rng["num_control_blocks"]):
+            if b in control_blocks and b not in unit_control_blocks:
+                unit.control_blocks.append(control_blocks[b])
+                unit_control_blocks.add(b)
         config.audio_units.append(unit)
 
     # Video units.
@@ -1034,7 +1050,9 @@ def _build_configuration(
         for b in _indexed(types, DESCRIPTOR_SIGNAL_TRANSCODER)
     ]
     config.control_blocks = [
-        _parse_control_block(b) for b in _indexed(types, DESCRIPTOR_CONTROL_BLOCK)
+        control_blocks[i]
+        for i in sorted(control_blocks)
+        if i not in unit_control_blocks
     ]
     config.timings = [_parse_timing(b) for b in _indexed(types, DESCRIPTOR_TIMING)]
 

@@ -3229,6 +3229,127 @@ def test_json_signal_sources_by_symbol():
     print("  [+] json signal sources by symbol: OK")
 
 
+def _counts_of(config_wire: bytes) -> dict[int, int]:
+    """A CONFIGURATION descriptor's descriptor_counts, by descriptor type."""
+    import struct
+
+    n, offset = struct.unpack_from(">HH", config_wire, 70)
+    return dict(
+        struct.unpack_from(">HH", config_wire, offset + 4 * i) for i in range(n)
+    )
+
+
+def test_json_control_blocks_in_an_audio_unit():
+    """An audio unit may hold control blocks. They are numbered after the
+    configuration's own, the unit's number_of_control_blocks /
+    base_control_block name them, their controls follow the unit's own, and
+    the configuration counts every block and control whoever owns it."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+    from aemxml.unflatten import unflatten
+
+    def strip(name, *members, **more):
+        return {
+            "name": name,
+            "symbol": name,
+            "controls": [_chain_control(m) for m in members],
+            **more,
+        }
+
+    model = {
+        "entity": {
+            "vendor": "V",
+            "model": "M",
+            "name": "N",
+            "configuration": {
+                "name": "C",
+                "streams_out": [{"name": "Out", "symbol": "out"}],
+                "audio_units": [
+                    {
+                        "name": "Plain",
+                        "rates": [48000],
+                        "controls": [_chain_control("plain_level")],
+                    },
+                    {
+                        "name": "Strips",
+                        "rates": [48000],
+                        "controls": [_chain_control("unit_level")],
+                        "control_blocks": [
+                            strip("a", "a1", "a2"),
+                            strip("b", "b1", signal="a", final_control="b1"),
+                        ],
+                        "output_ports": [
+                            {"clusters": [{"name": "X", "channels": 1, "signal": "b"}]}
+                        ],
+                    },
+                ],
+                "controls": [_chain_control("top")],
+                "control_blocks": [strip("of_config", "c1")],
+            },
+        }
+    }
+    entity = read_json(json.dumps(model))
+    descs, symbols = flatten(entity)
+    wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+    name = {(s.descriptor_type, s.descriptor_index): s.symbol_name for s in symbols}
+    CONFIG, UNIT, CLUSTER, CONTROL, BLOCK = 0x0001, 0x0002, 0x0014, 0x001A, 0x0025
+
+    # CONTROLs: the configuration's own, its block's, then per unit the
+    # unit's own followed by those of its blocks.
+    assert [name[CONTROL, i] for i in range(7)] == [
+        "top",
+        "c1",
+        "plain_level",
+        "unit_level",
+        "a1",
+        "a2",
+        "b1",
+    ]
+    # CONTROL_BLOCKs: the configuration's own first, then the unit's.
+    assert [name[BLOCK, i] for i in range(3)] == ["of_config", "a", "b"]
+    assert (BLOCK, 3) not in wire
+    # CONTROL_BLOCK: number_of_controls, base_control, final_control_index.
+    assert struct.unpack_from(">HHH", wire[BLOCK, 0], 70) == (1, 1, 0)
+    assert struct.unpack_from(">HHH", wire[BLOCK, 1], 70) == (2, 4, 0)
+    assert struct.unpack_from(">HHH", wire[BLOCK, 2], 70) == (1, 6, 6)
+    # A symbol finds a block of a unit: the second block's source and the
+    # cluster's.
+    assert struct.unpack_from(">HHH", wire[BLOCK, 2], 76) == (BLOCK, 1, 0)
+    assert struct.unpack_from(">HHH", wire[CLUSTER, 0], 70) == (BLOCK, 2, 0)
+    # AUDIO_UNIT: number_of_controls / base_control @96, and
+    # number_of_control_blocks / base_control_block @132. The unit's count
+    # of controls leaves out those of its blocks; a unit with no block
+    # names none.
+    assert struct.unpack_from(">HH", wire[UNIT, 0], 96) == (1, 2)
+    assert struct.unpack_from(">HH", wire[UNIT, 0], 132) == (0, 0)
+    assert struct.unpack_from(">HH", wire[UNIT, 1], 96) == (1, 3)
+    assert struct.unpack_from(">HH", wire[UNIT, 1], 132) == (2, 1)
+    # The configuration counts all of both types.
+    counts = _counts_of(wire[CONFIG, 0])
+    assert (counts[CONTROL], counts[BLOCK]) == (7, 3)
+
+    # Read back from the descriptors, the second unit still owns its two
+    # blocks, in their order, and the configuration its one.
+    back = unflatten(descs, symbols).configurations[0]
+    assert [len(u.control_blocks) for u in back.audio_units] == [0, 2]
+    assert [b.base_control for b in back.audio_units[1].control_blocks] == [4, 6]
+    assert [b.base_control for b in back.control_blocks] == [1]
+
+    # A block of a unit needs a control, as any block does.
+    model["entity"]["configuration"]["audio_units"][1]["control_blocks"] = [
+        {"name": "Empty"}
+    ]
+    try:
+        read_json(json.dumps(model))
+    except ValueError as e:
+        assert "at least one control" in str(e)
+    else:
+        raise AssertionError("an empty control block in a unit was not rejected")
+    print("  [+] json control blocks in an audio unit: OK")
+
+
 def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
     """audio-tones-aaf: each channel of the AAF stream output is mapped to a
     cluster whose signal is one tone's control block, and the chain inside
@@ -3289,6 +3410,33 @@ def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
         ]
         seen.add(stream_ch)
     assert seen == set(range(8))
+
+    # The eight blocks are the audio unit's: its number_of_control_blocks /
+    # base_control_block @132 name them, and the configuration counts them.
+    assert struct.unpack_from(">HH", wire[UNIT, 0], 132) == (8, 0)
+    assert _counts_of(wire[0x0001, 0])[BLOCK] == 8
+    assert len(entity.configurations[0].audio_units[0].control_blocks) == 8
+    assert entity.configurations[0].control_blocks == []
+    # The unit's own count of controls is of none: every tone control is
+    # reached through its block, and the host readings are the
+    # configuration's.
+    assert struct.unpack_from(">HH", wire[UNIT, 0], 96) == (0, 0)
+    assert [name[CONTROL, i] for i in range(6)] == [
+        "identify",
+        "cpu_temperature_k",
+        "cpu_1_usage_percent",
+        "cpu_2_usage_percent",
+        "cpu_3_usage_percent",
+        "cpu_4_usage_percent",
+    ]
+    # Read back from its descriptors, the model gives the same unit and
+    # the same blocks.
+    from aemxml.unflatten import unflatten
+
+    again, _ = flatten(unflatten(descs, symbols))
+    for d in again:
+        if d.descriptor_type in (UNIT, BLOCK):
+            assert d.wire_bytes == wire[d.descriptor_type, d.descriptor_index]
     print("  [+] The tone model has a signal path to every stream channel: OK")
 
 
@@ -3811,6 +3959,7 @@ def main():
         test_json_control_values,
         test_json_signal_selector_and_control_grouping,
         test_json_signal_sources_by_symbol,
+        test_json_control_blocks_in_an_audio_unit,
         test_the_tone_model_has_a_signal_path_to_every_stream_channel,
         test_json_matrix,
         test_json_mixer_and_inline_controls,

@@ -120,11 +120,16 @@ tone *n* (1 to 8) being channel *n* of the AAF stream output:
 
 The three controls of a tone are grouped in a CONTROL_BLOCK named for it,
 `Tone 1` to `Tone 8` (CONTROL_BLOCK 0 to 7, symbols `tone_1` to `tone_8`), so
-that a controller shows a tone as one thing: IEEE 1722.1-2021 7.2.34 has a
+that a controller shows a tone as one thing: IEEE 1722.1-2021 7.2.33 has a
 control block "group a functional set of Controls together". The blocks are
-the configuration's. A CONTROL_BLOCK holds controls and cannot hold another
-block, so there is no one descriptor for the eight together; a controller
-that wants them under one heading makes it from their names.
+the audio unit's, since the signals they act on are made in it: the unit's
+`number_of_control_blocks` and `base_control_block` name the eight, and the
+host readings stay with the configuration. The unit's own
+`number_of_controls` is zero, each tone control being reached through its
+block. The configuration's descriptor_counts still count the eight blocks
+and all thirty controls. A CONTROL_BLOCK holds controls and cannot hold
+another block, so there is no one descriptor for the eight together; a
+controller that wants them under one heading makes it from their names.
 
 The model also says how a tone's signal runs, in the signal source fields of
 the descriptors it passes (`signal_type`, `signal_index`). Read from the
@@ -425,6 +430,31 @@ A control block names the last control of its internal chain with
 `final_control`, the symbol of one of its own controls, or with the number
 `final_control_index`. A descriptor whose source is the block takes the
 output of that control.
+
+A control block belongs to the configuration (`control_blocks` of the
+configuration) or to an audio unit (`control_blocks` of the unit). IEEE
+1722.1-2021 7.2.33 has a block group controls "within the Configuration or
+Unit", and a block on the path of a unit's signal goes in the unit:
+
+```json
+"audio_units": [
+  {
+    "name": "Tones",
+    "rates": [96000],
+    "control_blocks": [
+      { "name": "Tone 1", "symbol": "tone_1", "final_control": "tone_1_mute", "controls": [ ... ] }
+    ]
+  }
+]
+```
+
+CONTROL_BLOCK indices go to the configuration's blocks first and then to
+each unit's, and the unit's `number_of_control_blocks` and
+`base_control_block` are filled in. A unit's `number_of_controls` counts the
+controls authored in the unit's `controls` and leaves out those of its
+blocks, which each block names. The configuration's descriptor_counts count
+every CONTROL and CONTROL_BLOCK of the configuration, whichever descriptor
+owns it.
 
 An audio cluster also takes `path_latency` and `block_latency`, both in
 nanoseconds. `block_latency` of a control is in nanoseconds too;

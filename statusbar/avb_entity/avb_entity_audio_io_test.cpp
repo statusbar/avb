@@ -12,6 +12,7 @@
 #include "statusbar/avb_entity/avb_entity_audio_io.hpp"
 
 #include "statusbar/atdecc/atdecc.hpp"
+#include "statusbar/atdecc/atdecc_aem_children.hpp"
 #include "statusbar/avb_entity/avb_entity_stream_spec.hpp"
 #include "statusbar/avb_entity/avb_entity_tone_controls.hpp"
 #include "statusbar/avtp/avtp_aaf.hpp"
@@ -936,8 +937,8 @@ constexpr auto mute_control(uint16_t const n) -> uint16_t
 }  // namespace
 
 // examples/audio-tones-aaf.json groups the three controls of each tone in a CONTROL_BLOCK of the tone's name
-// (IEEE 1722.1-2021 7.2.34: "a grouping of Controls within the Configuration or Unit"), so a controller
-// shows a tone as one thing. A block holds controls and no block: the eight are the configuration's own.
+// (IEEE 1722.1-2021 7.2.33: "a grouping of Controls within the Configuration or Unit"), so a controller
+// shows a tone as one thing. A block holds controls and no block, so the eight stand side by side.
 TEST(audio_io_tones, the_tones_model_groups_each_tones_controls_in_a_control_block)
 {
     auto blob = testdata_blob("entity_audio_tones_aaf.bin");
@@ -963,6 +964,21 @@ TEST(audio_io_tones, the_tones_model_groups_each_tones_controls_in_a_control_blo
     atdecc::aem::DescriptorAudioUnit unit{};
     span_load_padded(unit, *storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AUDIO_UNIT, 0));
     EXPECT_EQ(unit.number_of_controls.get(), 0);
+}
+
+// The eight blocks are the audio unit's, since the signals they act on are made in it: the unit's
+// number_of_control_blocks and base_control_block name them (IEEE 1722.1-2021 7.2.3), and a walk from the
+// unit to what it owns reaches them.
+TEST(audio_io_tones, the_tones_models_audio_unit_owns_the_eight_control_blocks)
+{
+    auto blob = testdata_blob("entity_audio_tones_aaf.bin");
+    auto storage = atdecc::aem::DescriptorStorage::create(std::span<uint8_t const>(blob));
+    EXPECT_TRUE(storage.has_value());
+    auto const unit = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AUDIO_UNIT, 0);
+    EXPECT_TRUE(unit.has_value());
+    auto const owned = atdecc::aem::child_descriptor_ranges(*unit);
+    EXPECT_TRUE(
+        std::ranges::count(owned, atdecc::aem::DescriptorRange{atdecc::aem::DESCRIPTOR_CONTROL_BLOCK, 0, MAX_TONE_CONTROLS}) == 1);
 }
 
 // examples/audio-tones-aaf.json gives each of its eight tones a FREQUENCY control in hertz and a GAIN control in
