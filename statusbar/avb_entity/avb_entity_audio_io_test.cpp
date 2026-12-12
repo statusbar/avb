@@ -966,19 +966,58 @@ TEST(audio_io_tones, the_tones_model_groups_each_tones_controls_in_a_control_blo
     EXPECT_EQ(unit.number_of_controls.get(), 0);
 }
 
-// The eight blocks are the audio unit's, since the signals they act on are made in it: the unit's
-// number_of_control_blocks and base_control_block name them (IEEE 1722.1-2021 7.2.3), and a walk from the
-// unit to what it owns reaches them.
-TEST(audio_io_tones, the_tones_models_audio_unit_owns_the_eight_control_blocks)
+namespace {
+
+/// What the CONFIGURATION @p config counts of @p type: the descriptors it owns itself (IEEE 1722.1-2021 7.2.2).
+auto counted_by(std::span<uint8_t const> const config, uint16_t const type) -> uint16_t
+{
+    atdecc::aem::DescriptorConfiguration descriptor{};
+    span_load_padded(descriptor, config);
+    auto const counts = descriptor.used_descriptor_counts();
+    auto const entry = std::ranges::find_if(counts, [type](auto const& e) { return e.descriptor_type.get() == type; });
+    return entry == counts.end() ? uint16_t{0} : entry->count.get();
+}
+
+/// Whether @p owner names a CONTROL or a CONTROL_BLOCK among the descriptors it owns.
+auto names_a_control_or_a_block(std::span<uint8_t const> const owner) -> bool
+{
+    auto const owned = atdecc::aem::child_descriptor_ranges(owner);
+    return std::ranges::any_of(owned, [](atdecc::aem::DescriptorRange const& range) {
+        return range.type == atdecc::aem::DESCRIPTOR_CONTROL || range.type == atdecc::aem::DESCRIPTOR_CONTROL_BLOCK;
+    });
+}
+
+}  // namespace
+
+// The hierarchy is CONFIGURATION, CONTROL_BLOCK, CONTROL. The configuration owns the eight blocks and counts
+// them, with the six controls that are its own: IDENTIFY and the five host readings (IEEE 1722.1-2021 7.2.2,
+// "the counts of the top level descriptors"). A tone's three controls are its block's alone and are not counted.
+// The audio unit names neither a block nor a control.
+TEST(audio_io_tones, the_tones_models_configuration_counts_its_blocks_and_only_its_own_controls)
 {
     auto blob = testdata_blob("entity_audio_tones_aaf.bin");
     auto storage = atdecc::aem::DescriptorStorage::create(std::span<uint8_t const>(blob));
     EXPECT_TRUE(storage.has_value());
-    auto const unit = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AUDIO_UNIT, 0);
-    EXPECT_TRUE(unit.has_value());
-    auto const owned = atdecc::aem::child_descriptor_ranges(*unit);
-    EXPECT_TRUE(
-        std::ranges::count(owned, atdecc::aem::DescriptorRange{atdecc::aem::DESCRIPTOR_CONTROL_BLOCK, 0, MAX_TONE_CONTROLS}) == 1);
+    auto const config = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONFIGURATION, 0);
+    EXPECT_EQ(counted_by(*config, atdecc::aem::DESCRIPTOR_CONTROL_BLOCK), MAX_TONE_CONTROLS);
+    EXPECT_EQ(counted_by(*config, atdecc::aem::DESCRIPTOR_CONTROL), frequency_control(1));
+    EXPECT_FALSE(names_a_control_or_a_block(*storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AUDIO_UNIT, 0)));
+}
+
+// A walk from each block to what it owns reaches the tone's three controls, so a controller that reads the
+// counted descriptors and follows each to the ones beneath it sees all thirty controls, each one once.
+TEST(audio_io_tones, each_block_of_the_tones_model_names_its_three_controls)
+{
+    auto blob = testdata_blob("entity_audio_tones_aaf.bin");
+    auto storage = atdecc::aem::DescriptorStorage::create(std::span<uint8_t const>(blob));
+    EXPECT_TRUE(storage.has_value());
+    for (uint16_t n = 1; n <= MAX_TONE_CONTROLS; ++n) {
+        auto const block = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL_BLOCK, static_cast<uint16_t>(n - 1U));
+        auto const owned = atdecc::aem::child_descriptor_ranges(*block);
+        EXPECT_EQ(owned.size(), 1U);
+        EXPECT_TRUE(owned.front() == (atdecc::aem::DescriptorRange{atdecc::aem::DESCRIPTOR_CONTROL, frequency_control(n), 3}));
+    }
+    EXPECT_FALSE(storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, mute_control(MAX_TONE_CONTROLS) + 1).has_value());
 }
 
 // examples/audio-tones-aaf.json gives each of its eight tones a FREQUENCY control in hertz and a GAIN control in

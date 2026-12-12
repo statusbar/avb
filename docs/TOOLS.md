@@ -149,9 +149,10 @@ model the same way: ENTITY, its CONFIGURATION, every descriptor the
 configuration's descriptor_counts list, and from each descriptor read the
 ones it owns. IEEE 1722.1-2021 7.2.2 has the counts list the top level
 descriptors only, so a unit's stream ports, a port's clusters and maps, a
-LOCALE's STRINGS and a PTP_INSTANCE's PTP_PORTs are found through the base
-index and count their owner gives (`atdecc_aem_children.hpp`). An entity
-that counts them as well has each read once.
+control block's controls, a LOCALE's STRINGS and a PTP_INSTANCE's PTP_PORTs
+are found through the base index and count their owner gives
+(`atdecc_aem_children.hpp`). An entity that counts them as well has each
+read once.
 
 ```sh
 statusbar-atdecc-ctl --interface=eth0 --command=list

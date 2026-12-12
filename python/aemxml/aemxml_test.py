@@ -2164,6 +2164,99 @@ def test_configuration_counts_list_top_level_types_only():
     print("  [+] configuration counts are top level only: OK")
 
 
+def test_configuration_counts_the_descriptors_it_owns_itself():
+    """IEEE 1722.1-2021 7.2.2: descriptor_counts are "the counts of the top
+    level descriptors". A CONTROL of a control block, a unit, a port or an
+    AVB interface, and a CONTROL_BLOCK of a unit, is its owner's alone and
+    is not counted. The configuration's own come first, so a count of N
+    names the indices 0 to N-1 of the type, and every other one is named
+    by exactly one owner's base and count."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+
+    def strip(name, *members):
+        return {
+            "name": name,
+            "symbol": name,
+            "controls": [_chain_control(m) for m in members],
+        }
+
+    model = {
+        "entity": {
+            "vendor": "V",
+            "model": "M",
+            "name": "N",
+            "configuration": {
+                "name": "C",
+                "streams_out": [{"name": "Out", "symbol": "out"}],
+                "audio_units": [
+                    {
+                        "name": "Unit",
+                        "rates": [48000],
+                        "controls": [_chain_control("of_unit")],
+                        "control_blocks": [strip("unit_strip", "u1")],
+                        "output_ports": [
+                            {
+                                "clusters": [{"name": "X", "channels": 1}],
+                                "controls": [_chain_control("of_port")],
+                            }
+                        ],
+                    },
+                ],
+                "avb_interfaces": [
+                    {"name": "eth0", "controls": [_chain_control("of_interface")]}
+                ],
+                "controls": [_chain_control("top_1"), _chain_control("top_2")],
+                "control_blocks": [
+                    strip("strip_1", "s1", "s2"),
+                    strip("strip_2", "s3"),
+                ],
+            },
+        }
+    }
+    descs, symbols = flatten(read_json(json.dumps(model)))
+    wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+    name = {(s.descriptor_type, s.descriptor_index): s.symbol_name for s in symbols}
+    CONFIG, UNIT, INTERFACE, PORT_OUT, CONTROL, BLOCK = 1, 2, 9, 0x0F, 0x1A, 0x25
+    counts = _counts_of(wire[CONFIG, 0])
+    assert (counts[CONTROL], counts[BLOCK]) == (2, 2)
+    assert [name[CONTROL, i] for i in range(counts[CONTROL])] == ["top_1", "top_2"]
+    assert [name[BLOCK, i] for i in range(counts[BLOCK])] == ["strip_1", "strip_2"]
+
+    # Every CONTROL past the counted ones is named by one owner, and so is
+    # the unit's CONTROL_BLOCK. (count, base) of controls: a block @70, a
+    # unit @96, a stream port @8, an AVB_INTERFACE @98; of a unit's blocks
+    # @132.
+    def named(key, offset):
+        count, base = struct.unpack_from(">HH", wire[key], offset)
+        return list(range(base, base + count))
+
+    owned = (
+        named((INTERFACE, 0), 98)
+        + named((BLOCK, 0), 70)
+        + named((BLOCK, 1), 70)
+        + named((UNIT, 0), 96)
+        + named((BLOCK, 2), 70)
+        + named((PORT_OUT, 0), 8)
+    )
+    total = sum(1 for t, _ in wire if t == CONTROL)
+    assert total == 9 and sorted(owned) == list(range(counts[CONTROL], total)), owned
+    assert [name[CONTROL, i] for i in owned] == [
+        "of_interface",
+        "s1",
+        "s2",
+        "s3",
+        "of_unit",
+        "u1",
+        "of_port",
+    ]
+    assert named((UNIT, 0), 132) == [2] and name[BLOCK, 2] == "unit_strip"
+    assert sum(1 for t, _ in wire if t == BLOCK) == 3
+    print("  [+] configuration counts the descriptors it owns itself: OK")
+
+
 def test_json_to_xml_round_trip():
     """Test JSON -> Entity -> AEMXML -> Entity -> JSON round-trip."""
     from aemxml.json_reader import read_json
@@ -3351,7 +3444,7 @@ def test_json_control_blocks_in_an_audio_unit():
     """An audio unit may hold control blocks. They are numbered after the
     configuration's own, the unit's number_of_control_blocks /
     base_control_block name them, their controls follow the unit's own, and
-    the configuration counts every block and control whoever owns it."""
+    the configuration counts the blocks and controls it owns itself."""
     import struct
 
     from aemxml.flatten import flatten
@@ -3434,9 +3527,10 @@ def test_json_control_blocks_in_an_audio_unit():
     assert struct.unpack_from(">HH", wire[UNIT, 0], 132) == (0, 0)
     assert struct.unpack_from(">HH", wire[UNIT, 1], 96) == (1, 3)
     assert struct.unpack_from(">HH", wire[UNIT, 1], 132) == (2, 1)
-    # The configuration counts all of both types.
+    # The configuration counts its own alone, one of each type, and they
+    # are the first of each.
     counts = _counts_of(wire[CONFIG, 0])
-    assert (counts[CONTROL], counts[BLOCK]) == (7, 3)
+    assert (counts[CONTROL], counts[BLOCK]) == (1, 1)
 
     # Read back from the descriptors, the second unit still owns its two
     # blocks, in their order, and the configuration its one.
@@ -3462,7 +3556,8 @@ def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
     """audio-tones-aaf: each channel of the AAF stream output is mapped to a
     cluster whose signal is one tone's control block, and the chain inside
     the block runs from the mute back through the gain to the oscillator's
-    frequency control, whose signal is made in the audio unit."""
+    frequency control, whose signal is made in the audio unit. The blocks
+    are the configuration's, and a tone's controls are its block's."""
     import struct
 
     from aemxml.flatten import flatten
@@ -3519,16 +3614,22 @@ def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
         seen.add(stream_ch)
     assert seen == set(range(8))
 
-    # The eight blocks are the audio unit's: its number_of_control_blocks /
-    # base_control_block @132 name them, and the configuration counts them.
-    assert struct.unpack_from(">HH", wire[UNIT, 0], 132) == (8, 0)
-    assert _counts_of(wire[0x0001, 0])[BLOCK] == 8
-    assert len(entity.configurations[0].audio_units[0].control_blocks) == 8
-    assert entity.configurations[0].control_blocks == []
-    # The unit's own count of controls is of none: every tone control is
-    # reached through its block, and the host readings are the
-    # configuration's.
+    # The eight blocks are the configuration's, which counts them. The
+    # audio unit names no block (number_of_control_blocks /
+    # base_control_block @132) and no control of its own (@96).
+    counts = _counts_of(wire[0x0001, 0])
+    assert counts[BLOCK] == 8
+    assert struct.unpack_from(">HH", wire[UNIT, 0], 132) == (0, 0)
     assert struct.unpack_from(">HH", wire[UNIT, 0], 96) == (0, 0)
+    assert len(entity.configurations[0].control_blocks) == 8
+    assert entity.configurations[0].audio_units[0].control_blocks == []
+    # A tone's controls are its block's alone. The configuration counts the
+    # six it owns itself, IDENTIFY and the host readings, which are the
+    # first six; the 24 of the blocks follow, three to a block.
+    assert counts[CONTROL] == 6
+    assert sorted(i for t, i in wire if t == CONTROL) == list(range(30))
+    for b in range(8):
+        assert struct.unpack_from(">HH", wire[BLOCK, b], 70) == (3, 6 + 3 * b)
     assert [name[CONTROL, i] for i in range(6)] == [
         "identify",
         "cpu_temperature_k",
@@ -4132,6 +4233,7 @@ def main():
         test_json_signal_selector_and_control_grouping,
         test_json_signal_sources_by_symbol,
         test_json_signal_source_defaults_to_invalid,
+        test_configuration_counts_the_descriptors_it_owns_itself,
         test_json_control_blocks_in_an_audio_unit,
         test_the_tone_model_has_a_signal_path_to_every_stream_channel,
         test_the_tone_model_declares_a_sample_of_latency_for_each_stage,

@@ -1266,13 +1266,6 @@ def _flatten_control_block(
     return control_index
 
 
-def _count_all_control_blocks(config: Configuration) -> int:
-    """The CONTROL_BLOCKs of a configuration: its own and its units'."""
-    return len(config.control_blocks) + sum(
-        len(unit.control_blocks) for unit in config.audio_units
-    )
-
-
 def flatten(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol]]:
     """Flatten an entity model tree into wire-format descriptors with computed indices.
 
@@ -1329,7 +1322,7 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
         add_count(DESCRIPTOR_AVB_INTERFACE, len(config.avb_interfaces))
         add_count(DESCRIPTOR_CLOCK_SOURCE, len(config.clock_sources))
         add_count(DESCRIPTOR_MEMORY_OBJECT, len(config.memory_objects))
-        add_count(DESCRIPTOR_CONTROL, _count_all_controls(config))
+        add_count(DESCRIPTOR_CONTROL, len(config.controls))
         add_count(DESCRIPTOR_SIGNAL_SELECTOR, len(config.signal_selectors))
         add_count(DESCRIPTOR_MIXER, len(config.mixers))
         add_count(DESCRIPTOR_MATRIX, len(config.matrices))
@@ -1342,24 +1335,24 @@ def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol
         add_count(DESCRIPTOR_SIGNAL_DEMULTIPLEXER, len(config.demultiplexers))
         add_count(DESCRIPTOR_SIGNAL_MULTIPLEXER, len(config.multiplexers))
         add_count(DESCRIPTOR_SIGNAL_TRANSCODER, len(config.transcoders))
-        add_count(DESCRIPTOR_CONTROL_BLOCK, _count_all_control_blocks(config))
+        add_count(DESCRIPTOR_CONTROL_BLOCK, len(config.control_blocks))
         add_count(DESCRIPTOR_LOCALE, len(config.locales))
         add_count(DESCRIPTOR_CLOCK_DOMAIN, len(config.clock_domains))
         add_count(DESCRIPTOR_TIMING, len(config.timings))
         add_count(DESCRIPTOR_PTP_INSTANCE, len(config.ptp_instances))
 
-        # A count is of every descriptor of its type in the configuration,
-        # whoever owns it: the CONTROLs and CONTROL_BLOCKs of a unit are
-        # counted with the configuration's own, since each type has one run
-        # of indices in a configuration.
+        # A count is of the descriptors the configuration owns itself: IEEE
+        # 1722.1-2021 7.2.2 has descriptor_counts hold "the counts of the top
+        # level descriptors". A CONTROL of a CONTROL_BLOCK, a unit, a port or
+        # an AVB_INTERFACE, and a CONTROL_BLOCK of a unit, belong to that
+        # owner alone and are reached through its base index and count, as
+        # are STRINGS, the ports, the clusters, the maps and the PTP_PORTs (a
+        # LOCALE's base_strings, a unit's base_stream_input_port, a stream
+        # port's base_cluster and base_map, a PTP_INSTANCE's base_ptp_port).
+        # A count of any of them here would give it a second parent.
         #
-        # Nothing else is counted. IEEE 1722.1-2021 7.2.2 has descriptor_counts
-        # list the top level descriptors only, the types above. STRINGS, the
-        # stream, external and internal ports, the clusters, the maps and the
-        # PTP_PORTs are reached from the descriptor that owns them (a LOCALE's
-        # base_strings, a unit's base_stream_input_port, a stream port's
-        # base_cluster and base_map, a PTP_INSTANCE's base_ptp_port), and a
-        # count of them here would give each a second parent.
+        # The configuration's own CONTROLs and CONTROL_BLOCKs are emitted
+        # first, so a count of N means the indices 0 to N-1 of that type.
 
         # Serialize configuration descriptor
         descriptors.append(
@@ -3005,36 +2998,3 @@ def _check_duplicate_symbols(symbols: list[FlatSymbol]) -> None:
                 f"symbols must be unique within the blob"
             )
         seen[s.symbol_code] = s
-
-
-def _count_all_controls(config: Configuration) -> int:
-    """Count total controls across all levels in a configuration."""
-    count = len(config.controls)
-    count += sum(len(intf.controls) for intf in config.avb_interfaces)
-    count += sum(len(cb.controls) for cb in config.control_blocks)
-    for unit in config.audio_units:
-        count += len(unit.controls)
-        count += sum(len(cb.controls) for cb in unit.control_blocks)
-        for port in unit.input_stream_ports + unit.output_stream_ports:
-            count += len(port.controls)
-        for port in unit.input_external_ports + unit.output_external_ports:
-            count += len(port.controls)
-        for port in unit.input_internal_ports + unit.output_internal_ports:
-            count += len(port.controls)
-    for unit in config.video_units:
-        count += len(unit.controls)
-        for port in unit.input_stream_ports + unit.output_stream_ports:
-            count += len(port.controls)
-        for port in unit.input_external_ports + unit.output_external_ports:
-            count += len(port.controls)
-        for port in unit.input_internal_ports + unit.output_internal_ports:
-            count += len(port.controls)
-    for unit in config.sensor_units:
-        count += len(unit.controls)
-        for port in unit.input_stream_ports + unit.output_stream_ports:
-            count += len(port.controls)
-        for port in unit.input_external_ports + unit.output_external_ports:
-            count += len(port.controls)
-        for port in unit.input_internal_ports + unit.output_internal_ports:
-            count += len(port.controls)
-    return count

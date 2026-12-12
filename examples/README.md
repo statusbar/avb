@@ -121,15 +121,17 @@ tone *n* (1 to 8) being channel *n* of the AAF stream output:
 The three controls of a tone are grouped in a CONTROL_BLOCK named for it,
 `Tone 1` to `Tone 8` (CONTROL_BLOCK 0 to 7, symbols `tone_1` to `tone_8`), so
 that a controller shows a tone as one thing: IEEE 1722.1-2021 7.2.33 has a
-control block "group a functional set of Controls together". The blocks are
-the audio unit's, since the signals they act on are made in it: the unit's
-`number_of_control_blocks` and `base_control_block` name the eight, and the
-host readings stay with the configuration. The unit's own
-`number_of_controls` is zero, each tone control being reached through its
-block. The configuration's descriptor_counts still count the eight blocks
-and all thirty controls. A CONTROL_BLOCK holds controls and cannot hold
-another block, so there is no one descriptor for the eight together; a
-controller that wants them under one heading makes it from their names.
+control block "group a functional set of Controls together". The hierarchy
+is CONFIGURATION, CONTROL_BLOCK, CONTROL: the eight blocks are the
+configuration's, and a tone's three controls are its block's alone, reached
+through the block's `base_control` and `number_of_controls`. The
+configuration's descriptor_counts count what the configuration owns itself
+(7.2.2, "the counts of the top level descriptors"): the eight blocks and
+six controls, IDENTIFY and the host readings, which are CONTROL 0 to 5. The
+audio unit names no block and no control. A CONTROL_BLOCK holds controls
+and cannot hold another block, so there is no one descriptor for the eight
+together; a controller that wants them under one heading makes it from
+their names.
 
 The model also says how a tone's signal runs, in the signal source fields of
 the descriptors it passes (`signal_type`, `signal_index`). Read from the
@@ -452,29 +454,36 @@ A control block names the last control of its internal chain with
 output of that control.
 
 A control block belongs to the configuration (`control_blocks` of the
-configuration) or to an audio unit (`control_blocks` of the unit). IEEE
+configuration) or to an audio unit (`control_blocks` of the unit): IEEE
 1722.1-2021 7.2.33 has a block group controls "within the Configuration or
-Unit", and a block on the path of a unit's signal goes in the unit:
+Unit". The shipped models keep their blocks at the configuration:
 
 ```json
-"audio_units": [
-  {
-    "name": "Tones",
-    "rates": [96000],
-    "control_blocks": [
-      { "name": "Tone 1", "symbol": "tone_1", "final_control": "tone_1_mute", "controls": [ ... ] }
-    ]
-  }
+"controls": [ { "name": "Identify", "control_type": "IDENTIFY", ... } ],
+"control_blocks": [
+  { "name": "Tone 1", "symbol": "tone_1", "final_control": "tone_1_mute", "controls": [ ... ] }
 ]
 ```
 
-CONTROL_BLOCK indices go to the configuration's blocks first and then to
-each unit's, and the unit's `number_of_control_blocks` and
-`base_control_block` are filled in. A unit's `number_of_controls` counts the
-controls authored in the unit's `controls` and leaves out those of its
-blocks, which each block names. The configuration's descriptor_counts count
-every CONTROL and CONTROL_BLOCK of the configuration, whichever descriptor
-owns it.
+A control authored in a block is the block's alone. The same holds for a
+control authored in a unit, a port or an AVB interface: each has one owner,
+which names it by a base index and a count.
+
+The configuration's descriptor_counts count the descriptors the
+configuration owns itself (7.2.2). Of CONTROLs that is the configuration's
+`controls`, and of CONTROL_BLOCKs its `control_blocks`. The configuration's
+own are numbered first, so a count of N is the indices 0 to N-1. CONTROL
+indices then go to the controls of the AVB interfaces, of the
+configuration's blocks, and of each unit with its blocks and ports;
+CONTROL_BLOCK indices go to each unit's blocks, and the unit's
+`number_of_control_blocks` and `base_control_block` are filled in. A unit's
+`number_of_controls` counts the controls authored in the unit's `controls`
+and leaves out those of its blocks.
+
+A controller finds a control that is not counted by reading its owner. Ours
+reads every counted descriptor and then, from each descriptor read, the
+ones it owns, and shows a descriptor once however many times it is named,
+so it reads an entity that counts every control the same way.
 
 An audio cluster also takes `path_latency` and `block_latency`, both in
 nanoseconds. `block_latency` of a control is in nanoseconds too;
