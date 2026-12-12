@@ -256,6 +256,8 @@ AvbInfoMirrorPort::AvbInfoMirrorPort(std::string_view const interface_name, AvbI
               return context_.send(&dest, packet).has_value();
           }}
 {
+    // A constructor has nobody to hand the result to. valid() says whether the
+    // socket opened, and AvbEntityHost::open_mirror_port() reads it and warns.
     (void)context_.open(interface_name, avtp::AVTP_ETHERTYPE, &ATDECC_MULTICAST_MAC);
 }
 

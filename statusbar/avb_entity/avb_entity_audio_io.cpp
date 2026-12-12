@@ -379,7 +379,7 @@ AvbEntityAudioIO::~AvbEntityAudioIO()
     (void)statusbar::catch_or_status(
         [&]() -> statusbar::Status {
             if (is_running()) {
-                (void)stop();
+                (void)stop();  // running (the line above): not running is all stop() refuses
             }
             return {};
         },

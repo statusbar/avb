@@ -56,6 +56,8 @@
 
 namespace statusbar::avb_entity {
 
+class StreamRxHandler;
+
 /// One RX stream slot: the StreamSpec that shaped it, its deserialize context
 /// (exactly one of am824/aaf engaged, per spec.format.kind), its data-plane
 /// telemetry, and its IEEE 1722.1 STREAM_INPUT health counters. Holds atomics,
@@ -813,6 +815,10 @@ struct ListenerStreams
     /// @p rx_now is the RX clock as drain_rx read it once for the pass:
     /// the port is told it (net::EthernetPort::rx_start(now)), not asked.
     [[nodiscard]] auto take_rx_frame(StreamPort& port, net::RxTimePoint rx_now) -> std::optional<size_t>;
+    /// The handler that drains @p port for attach_rx(), with @p static_groups joined; a group the
+    /// port would not join is warned of, since its frames will not arrive.
+    [[nodiscard]] auto make_rx_handler(StreamPort& port, std::span<ieee::Eui48 const> static_groups, uint16_t avb_interface)
+        -> std::unique_ptr<StreamRxHandler>;
     /// One pass over the frames queued on AVB interface @p avb_interface's port (drain_rx's per port).
     auto drain_port(uint16_t avb_interface, realtime::GptpClock0::time_point gptp_now, net::RxTimePoint rx_now) -> size_t;
     /// The frames of one pass, up to MAX_DRAIN_PER_CALL, each told @p rx_now

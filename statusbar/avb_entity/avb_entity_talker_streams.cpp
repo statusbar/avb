@@ -616,6 +616,8 @@ void TalkerStreams::send_on(
     size_t const length = build_stream_frame(
         tx->buffer, dest_mac, port.port().hardware_address(), vlan_id(avb_interface), stream_pcp(avb_interface), payload);
     if (length == 0) {
+        // The handle is the one tx_start() gave under this guard, and a handle that is
+        // not the port's own is all a cancel refuses.
         (void)port.port().tx_cancel(tx->handle);
         return;
     }

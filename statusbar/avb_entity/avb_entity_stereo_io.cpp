@@ -84,6 +84,8 @@ AvbEntityStereoIO::AvbEntityStereoIO(AvbEntityStereoIOConfig config)
     // Configure talker stream 0 with the hardwired multicast destination MAC.
     ieee::Eui64 stream_id{};
     span_copy(stream_id.span().first(6), entity.entity_id.span().first(6));
+    // Taken: the host above was made with one talker stream, and a stream
+    // index with no slot is all configure_stream() refuses.
     (void)host_.components().acmp_talker.configure_stream(0, stream_id, config_.talker_dest_mac);
 
     // The MSRP SR-class domain; the VID itself is registered at start().
@@ -100,7 +102,7 @@ AvbEntityStereoIO::~AvbEntityStereoIO()
     (void)statusbar::catch_or_status(
         [&]() -> statusbar::Status {
             if (host_.is_running()) {
-                (void)stop();
+                (void)stop();  // running (the line above): not running is all stop() refuses
             }
             return {};
         },
@@ -111,87 +113,114 @@ AvbEntityStereoIO::~AvbEntityStereoIO()
 // Entity Model Creation
 //
 
-auto AvbEntityStereoIO::create_entity_model() const -> nanoavb::EntityModel
+namespace {
+
+/// Room for exactly what create_entity_model() adds: one of each descriptor,
+/// and an audio cluster each way.
+auto stereo_model_capacity() -> EntityModelConfig
 {
-    using namespace statusbar::atdecc::aem;
+    return EntityModelConfig{
+        .max_configurations = 1,
+        .max_audio_units = 1,
+        .max_stream_inputs = 1,
+        .max_stream_outputs = 1,
+        .max_avb_interfaces = 1,
+        .max_audio_clusters = 2};
+}
 
-    // Configure for minimal stereo I/O entity
-    EntityModelConfig cfg;
-    cfg.max_configurations = 1;
-    cfg.max_stream_inputs = 1;
-    cfg.max_stream_outputs = 1;
-    cfg.max_avb_interfaces = 1;
-    cfg.max_audio_units = 1;
-    cfg.max_audio_clusters = 2;  // One for input, one for output
-
-    EntityModel model{cfg};
-
-    // Set up entity descriptor
-    DescriptorEntity entity{};
-    entity.entity_id = config_.entity_id;
-    entity.entity_model_id = config_.entity_model_id;
+/// What the entity can do: one stream each way, on configuration 0.
+void set_stereo_capabilities(DescriptorEntity& entity)
+{
     entity.entity_capabilities = atdecc::entity_capabilities::AEM_SUPPORTED | atdecc::entity_capabilities::CLASS_A_SUPPORTED |
         atdecc::entity_capabilities::GPTP_SUPPORTED;
     entity.talker_stream_sources.set(1);
     entity.talker_capabilities = atdecc::talker_capabilities::IMPLEMENTED | atdecc::talker_capabilities::AUDIO_SOURCE;
     entity.listener_stream_sinks.set(1);
     entity.listener_capabilities = atdecc::listener_capabilities::IMPLEMENTED | atdecc::listener_capabilities::AUDIO_SINK;
-    entity.entity_name = AtdeccString{config_.entity_name};
-    entity.firmware_version = AtdeccString{config_.firmware_version};
+    entity.current_configuration.set(0);
+}
+
+/// The strings of the ENTITY descriptor: two from @p config, two fixed.
+void name_stereo_entity(DescriptorEntity& entity, AvbEntityStereoIOConfig const& config)
+{
+    entity.entity_name = AtdeccString{config.entity_name};
+    entity.firmware_version = AtdeccString{config.firmware_version};
     entity.group_name = AtdeccString{"Stereo I/O"};
     entity.serial_number = AtdeccString{"000001"};
-    entity.current_configuration.set(0);
+}
 
-    model.set_entity(entity);
+/// The ENTITY descriptor of @p config.
+auto stereo_entity(AvbEntityStereoIOConfig const& config) -> DescriptorEntity
+{
+    DescriptorEntity entity{};
+    entity.entity_id = config.entity_id;
+    entity.entity_model_id = config.entity_model_id;
+    set_stereo_capabilities(entity);
+    name_stereo_entity(entity, config);
+    return entity;
+}
 
-    // Add configuration descriptor
+auto stereo_configuration() -> DescriptorConfiguration
+{
     DescriptorConfiguration config_desc{};
     config_desc.object_name = AtdeccString{"Default"};
     config_desc.localized_description.set(0xFFFF);
     config_desc.descriptor_counts_count.set(0);
-    (void)model.add_configuration(config_desc);
+    return config_desc;
+}
 
-    // Add AVB interface descriptor
+/// The AVB_INTERFACE: its MAC address is set at run time from the network interface.
+auto stereo_avb_interface() -> DescriptorAvbInterface
+{
     DescriptorAvbInterface avb_if{};
     avb_if.object_name = AtdeccString{"AVB Port 1"};
     avb_if.localized_description.set(0xFFFF);
-    // MAC address will be set at runtime from network interface
-    (void)model.add_avb_interface(avb_if);
+    return avb_if;
+}
 
-    // Stream format: AM824, 48 kHz, 2 channels (stereo)
-    // Format is encoded in EUI-64: IEC 61883-6 AM824 format
-    // See IEEE 1722.1-2021 Annex A.5
-    ieee::Eui64 stream_format{};
-    // IEC 61883-6 AM824 format indicator with sample rate and channel count
-    // This is a simplified format encoding - proper implementation would use
-    // the full format descriptor structure
-    stream_format = ieee::Eui64{0x00, 0xA0, 0x02, 0x00, 0x02, 0x01, 0x00, 0x00};
+/// What the stream each way has in common. The format is AM824, 48 kHz, two
+/// channels, encoded in an EUI-64 (IEC 61883-6 AM824, IEEE 1722.1-2021 Annex
+/// A.5). This is a simplified encoding: a proper one would use the full
+/// format descriptor structure.
+void describe_stereo_stream(DescriptorStream& stream, size_t const buffer_length)
+{
+    stream.localized_description.set(0xFFFF);
+    stream.clock_domain_index.set(0);
+    stream.stream_flags.set(0);
+    stream.current_format = ieee::Eui64{0x00, 0xA0, 0x02, 0x00, 0x02, 0x01, 0x00, 0x00};
+    stream.avb_interface_index.set(0);
+    stream.buffer_length.set(buffer_length);
+}
 
-    // Add stream input (listener) descriptor
-    DescriptorStream stream_in{};
-    stream_in.descriptor_type.set(DESCRIPTOR_STREAM_INPUT);
-    stream_in.object_name = AtdeccString{"Stereo In"};
-    stream_in.localized_description.set(0xFFFF);
-    stream_in.clock_domain_index.set(0);
-    stream_in.stream_flags.set(0);
-    stream_in.current_format = stream_format;
-    stream_in.avb_interface_index.set(0);
-    stream_in.buffer_length.set(SAMPLES_PER_PACKET * CHANNELS * 4);  // 4 bytes per sample (AM824)
-    (void)model.add_stream_input(stream_in);
+/// The STREAM_INPUT or STREAM_OUTPUT (@p descriptor_type) named @p name.
+auto stereo_stream(uint16_t const descriptor_type, AtdeccString const& name, size_t const buffer_length) -> DescriptorStream
+{
+    DescriptorStream stream{};
+    stream.descriptor_type.set(descriptor_type);
+    stream.object_name = name;
+    describe_stereo_stream(stream, buffer_length);
+    return stream;
+}
 
-    // Add stream output (talker) descriptor
-    DescriptorStream stream_out{};
-    stream_out.descriptor_type.set(DESCRIPTOR_STREAM_OUTPUT);
-    stream_out.object_name = AtdeccString{"Stereo Out"};
-    stream_out.localized_description.set(0xFFFF);
-    stream_out.clock_domain_index.set(0);
-    stream_out.stream_flags.set(0);
-    stream_out.current_format = stream_format;
-    stream_out.avb_interface_index.set(0);
-    stream_out.buffer_length.set(SAMPLES_PER_PACKET * CHANNELS * 4);
-    (void)model.add_stream_output(stream_out);
+}  // namespace
 
+auto AvbEntityStereoIO::create_entity_model() const -> nanoavb::EntityModel
+{
+    EntityModel model{stereo_model_capacity()};
+    model.set_entity(stereo_entity(config_));
+    add_descriptors(model);
     return model;
+}
+
+void AvbEntityStereoIO::add_descriptors(nanoavb::EntityModel& model)
+{
+    size_t const buffer_length = SAMPLES_PER_PACKET * CHANNELS * 4;  // 4 bytes per sample (AM824)
+    // Each of the four is taken: stereo_model_capacity() gives the model room
+    // for exactly these, and a full table is all an add refuses.
+    (void)model.add_configuration(stereo_configuration());
+    (void)model.add_avb_interface(stereo_avb_interface());                                                              // as above
+    (void)model.add_stream_input(stereo_stream(DESCRIPTOR_STREAM_INPUT, AtdeccString{"Stereo In"}, buffer_length));     // as above
+    (void)model.add_stream_output(stereo_stream(DESCRIPTOR_STREAM_OUTPUT, AtdeccString{"Stereo Out"}, buffer_length));  // as above
 }
 
 //
@@ -205,6 +234,8 @@ void AvbEntityStereoIO::wire_stream_callbacks()
     // listener hook here -- this entity's readiness is the host's generic SM drive.
     host_.set_advertise_streams([this](TimePoint time) { advertise_talker_stream(time); });
     host_.set_withdraw_streams(
+        // talker_withdraw() refuses only a stream that was never handed over,
+        // and nothing is declared for that one: there is nothing to undo.
         [this](TimePoint time) { (void)host_.components().msrp_handler.talker_withdraw(make_talker_srp_info().stream_id, time); });
 
     // (The ACMP talker connection callbacks are registered once, in start(),

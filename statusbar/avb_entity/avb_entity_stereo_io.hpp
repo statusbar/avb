@@ -325,6 +325,8 @@ class AvbEntityStereoIO
     /// Create the entity model with stereo I/O descriptors (hand-built in code -- the
     /// canonical STATIC example; no AEM blob needed).
     [[nodiscard]] auto create_entity_model() const -> nanoavb::EntityModel;
+    /// The configuration, the AVB interface and the stream each way, added to @p model.
+    static void add_descriptors(nanoavb::EntityModel& model);
 
     /// Let go of the data plane start() built: the RX handler kept for an RX
     /// timer, the talker's and the listener's slots, then the port. What the

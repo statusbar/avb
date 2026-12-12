@@ -436,6 +436,8 @@ void AvbEntityKit::seed_talker_streams()
     }
     for (auto const& spec : talker_specs_) {
         auto const i = host_.components().talker_stream_interface(spec.index);
+        // Taken: the host was made with a talker stream for each spec, and the specs are numbered
+        // from 0 with none left out (stream_table); an index with no slot is all this refuses.
         (void)host_.components().configure_talker_stream(
             spec.index, stream_id_for(bases.at(i), spec.index, i), static_dest_mac_for(spec.format.kind), config_.vlan_id);
     }
@@ -1363,6 +1365,7 @@ void AvbEntityKit::move_talker_streams_to(uint16_t const avb_interface, DomainIn
     for (auto const& spec : talker_specs_) {
         if (auto const stream = host_.components().talker_stream(spec.index);
             stream.has_value() && spec.avb_interface_index == avb_interface) {
+            // Taken: the stream was read from this index a line above, so it has its slot.
             (void)host_.components().configure_talker_stream(
                 spec.index, stream->stream_id, stream->stream_dest_mac, domain.sr_class_vid);
         }
@@ -2881,6 +2884,8 @@ void AvbEntityKit::finish_start()
         TalkerStreams::TxPcapConfig{
             .path = config_.tx_pcap_path, .max_bytes = config_.tx_pcap_max_bytes, .seconds = config_.tx_pcap_seconds});
     for (uint16_t i = 1; i < host_.avb_interface_count(); ++i) {
+        // As for the first port: one that did not open was reported by open_stream_port_on(), and
+        // the entity runs with no streams there (i is below the interface count, so in range).
         (void)talker_->open_tx_on(i, stream_port(i));
     }
     choose_tx_kick();
@@ -3222,6 +3227,8 @@ void AvbEntityKit::withdraw_talker_streams(uint16_t const avb_interface, TimePoi
 {
     for (auto const& spec : talker_specs_) {
         if (host_.components().talker_stream_interface(spec.index) == avb_interface) {
+            // talker_withdraw() refuses only a stream that was never handed over,
+            // and nothing is declared for that one: there is nothing to undo.
             (void)host_.components().msrp(avb_interface).talker_withdraw(make_talker_srp_info(spec).stream_id, time);
         }
     }

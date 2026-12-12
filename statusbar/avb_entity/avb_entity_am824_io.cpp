@@ -140,6 +140,8 @@ AvbEntityAm824IO::AvbEntityAm824IO(
     // the hardwired multicast destination MAC from config.
     ieee::Eui64 stream_id{};
     span_copy(stream_id.span().first(6), config_.entity_id.span().first(6));
+    // Taken: the host above was made with one talker stream, and a stream
+    // index with no slot is all configure_stream() refuses.
     (void)host_.components().acmp_talker.configure_stream(0, stream_id, config_.talker_dest_mac);
 
     // The MSRP SR-class domain; the VID itself is registered at start().
@@ -156,7 +158,7 @@ AvbEntityAm824IO::~AvbEntityAm824IO()
     (void)statusbar::catch_or_status(
         [&]() -> statusbar::Status {
             if (host_.is_running()) {
-                (void)stop();
+                (void)stop();  // running (the line above): not running is all stop() refuses
             }
             return {};
         },
@@ -174,6 +176,8 @@ void AvbEntityAm824IO::wire_stream_callbacks()
     // listener hook here -- readiness is the host's generic SM drive.
     host_.set_advertise_streams([this](TimePoint time) { advertise_talker_stream(time); });
     host_.set_withdraw_streams(
+        // talker_withdraw() refuses only a stream that was never handed over,
+        // and nothing is declared for that one: there is nothing to undo.
         [this](TimePoint time) { (void)host_.components().msrp_handler.talker_withdraw(make_talker_srp_info().stream_id, time); });
 
     // ACMP talker connection callbacks are wired once, in start(): the log +

@@ -796,11 +796,11 @@ auto ptp_setup_failed(avb_entity::AvbEntityAm824IO& entity, std::error_code cons
 {
     if (realtime::is_shutdown_requested()) {
         std::print("Shutdown requested during setup\n");
-        (void)entity.stop();
+        (void)entity.stop();  // it was started: stop() refuses only an entity that is not running
         return EXIT_SUCCESS;
     }
     std::print(stderr, "Error: Failed to setup PTP: {}\n", error.message());
-    (void)entity.stop();
+    (void)entity.stop();  // it was started: stop() refuses only an entity that is not running
     return EXIT_FAILURE;
 }
 
@@ -808,7 +808,7 @@ auto ptp_setup_failed(avb_entity::AvbEntityAm824IO& entity, std::error_code cons
 void stop_entity(avb_entity::AvbEntityAm824IO& entity)
 {
     entity.on_link_down(TimePoint{std::chrono::steady_clock::now().time_since_epoch()});
-    (void)entity.stop();
+    (void)entity.stop();  // it was started: stop() refuses only an entity that is not running
     std::print("Entity stopped.\n");
 }
 

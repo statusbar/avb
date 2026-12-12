@@ -201,10 +201,13 @@ AvbEntityAm824AafBridge::AvbEntityAm824AafBridge(
 
 AvbEntityAm824AafBridge::~AvbEntityAm824AafBridge()
 {
+    // Destructors must not throw; catch_or_status contains any exception from
+    // stop() (and compiles to a plain call under -fno-exceptions). There is
+    // nobody to hand the result to.
     (void)statusbar::catch_or_status(
         [&]() -> statusbar::Status {
             if (is_running()) {
-                (void)stop();
+                (void)stop();  // running (the line above): not running is all stop() refuses
             }
             return {};
         },

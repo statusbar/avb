@@ -279,6 +279,7 @@ class MaapAddressAcquirer
             uint16_t const idx = indices[pos];
             ieee::Eui48 const dest = avtp::maap_block_address(block_start, static_cast<uint16_t>(pos));
             if (auto const s = components.talker_stream(idx); s.has_value()) {
+                // Taken: the stream was read from this index a line above, so it has its slot.
                 (void)components.configure_talker_stream(idx, s->stream_id, dest, s->stream_vlan_id);
             }
             talker.set_destination(idx, dest);

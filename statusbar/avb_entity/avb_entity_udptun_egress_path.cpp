@@ -130,6 +130,8 @@ void UdptunEgressPath::record_timing(udptun::AafV1OverAnnexJCodec::DecodedPacket
     }
     std::array<uint8_t, sizeof(udptun::UdpTunCsvRecord)> row{};
     span_store(row, timing_record(dec, rx_tai, nf));
+    // The file is preallocated (udptun.egress_colbin_max_mb) and a row past its end is
+    // refused: the recording then holds its first rows, which is the limit asked for.
     (void)egress_colbin_->write_row(row);
 }
 
@@ -238,6 +240,8 @@ auto UdptunEgressPath::self_heal(int64_t const now_tai_ns, bool const allow_esca
 void UdptunEgressPath::commit_colbin()
 {
     if (egress_colbin_) {
+        // The row count is in the mapped header either way. A refused msync leaves its page
+        // to the kernel's own write-back at the unmap below.
         (void)egress_colbin_->commit();
         egress_colbin_.reset();
     }

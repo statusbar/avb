@@ -46,11 +46,16 @@ class StreamRxHandler : public net::Pollable
     {
         StreamPort::Guard const guard{port_};
         for (auto const& group : groups) {
-            if (group.is_set()) {
-                (void)port_.port().join_multicast(group);
+            if (group.is_set() && !port_.port().join_multicast(group).has_value()) {
+                ++not_joined_;
             }
         }
     }
+
+    /// How many of the constructor's groups the port would not join. Frames
+    /// sent to those do not reach this port, and a constructor has nobody to
+    /// tell: the one that made the handler reads this.
+    [[nodiscard]] auto groups_not_joined() const noexcept -> size_t { return not_joined_; }
 
     [[nodiscard]] auto valid() const noexcept -> bool { return port_.valid(); }
 
@@ -68,6 +73,7 @@ class StreamRxHandler : public net::Pollable
     StreamPort& port_;
     uint32_t generation_;
     DrainFn drain_;
+    size_t not_joined_{0};
 };
 
 }  // namespace statusbar::avb_entity

@@ -12,6 +12,7 @@
 #include <cstring>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace statusbar::avb_entity {
@@ -98,38 +99,59 @@ class TxPcapRecorder
     /// LINKTYPE_ETHERNET) file. Safe to call only when ready_to_write().
     [[nodiscard]] auto write_to_file() -> Status
     {
-        if (written_) {
+        if (std::exchange(written_, true)) {
             return success();
         }
-        written_ = true;
-        // FileWriter::open APPENDS to an existing pcap; a capture must be a fresh
-        // file, so remove any stale one first (e.g. a prior run's capture).
-        (void)std::remove(path_.c_str());
-        auto writer = pcap::FileWriter::open(path_);
+        auto writer = open_fresh();
         if (!writer) {
             return failure(writer.error());
         }
-        size_t off = 0;
-        while (off + REC_HDR <= used_) {
-            uint64_t const ts_ns = load_u64(arena_.data() + off);
-            uint32_t const cap_len = load_u32(arena_.data() + off + 8);
-            // The untruncated length goes into the record's orig_len, so a
-            // snapped capture says so instead of claiming the frame was as
-            // short as the bytes we kept.
-            uint32_t const orig_len = load_u32(arena_.data() + off + 12);
-            off += REC_HDR;
-            if (off + cap_len > used_) {
-                break;
-            }
-            (void)writer->write_packet(ts_ns / 1000, std::span<uint8_t const>{arena_.data() + off, cap_len}, orig_len);
-            off += cap_len;
-        }
+        Status const wrote = write_records(*writer);
         writer->flush();
-        return success();
+        return wrote;
     }
 
   private:
     static constexpr size_t REC_HDR = 16;  // ts_ns(8) + cap_len(4) + orig_len(4)
+
+    /// A new capture file at path_. FileWriter::open APPENDS to an existing
+    /// pcap; a capture must be a fresh file, so a stale one (a prior run's
+    /// capture) is removed first.
+    [[nodiscard]] auto open_fresh() const -> StatusValue<pcap::FileWriter>
+    {
+        (void)std::remove(path_.c_str());  // none there is the usual case
+        return pcap::FileWriter::open(path_);
+    }
+
+    /// Every record of the arena, to @p writer, up to the first one the file
+    /// refuses (the disk is full): that refusal is returned, and the file
+    /// holds the records before it.
+    [[nodiscard]] auto write_records(pcap::FileWriter& writer) const -> Status
+    {
+        size_t off = 0;
+        while (off + REC_HDR <= used_) {
+            uint32_t const cap_len = load_u32(arena_.data() + off + 8);
+            if (off + REC_HDR + cap_len > used_) {
+                break;
+            }
+            if (Status const wrote = write_record(writer, off, cap_len); !wrote) {
+                return wrote;
+            }
+            off += REC_HDR + cap_len;
+        }
+        return success();
+    }
+
+    /// The record at @p off, whose frame is @p cap_len octets, to @p writer.
+    [[nodiscard]] auto write_record(pcap::FileWriter& writer, size_t const off, uint32_t const cap_len) const -> Status
+    {
+        uint64_t const ts_ns = load_u64(arena_.data() + off);
+        // The untruncated length goes into the record's orig_len, so a
+        // snapped capture says so instead of claiming the frame was as
+        // short as the bytes we kept.
+        uint32_t const orig_len = load_u32(arena_.data() + off + 12);
+        return writer.write_packet(ts_ns / 1000, std::span<uint8_t const>{arena_.data() + off + REC_HDR, cap_len}, orig_len);
+    }
 
     void close_window() noexcept
     {

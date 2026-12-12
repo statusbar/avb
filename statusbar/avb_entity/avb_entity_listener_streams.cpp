@@ -493,16 +493,32 @@ auto ListenerStreams::attach_rx(
         return failure(std::errc::io_error);
     }
     ports_.at(avb_interface) = &port;
-    // The reactor owns a tick on neither clock: its adapter reads the RX clock
-    // once per pass and stamps with the last media wake's gPTP time.
-    auto rx = std::make_unique<StreamRxHandler>(port, static_groups, [this, avb_interface] {
-        (void)drain_port(avb_interface, realtime::GptpClock0::from_ns(current_gptp_ns()), net::rx_clock_now());
-    });
+    auto rx = make_rx_handler(port, static_groups, avb_interface);
     if (keep_handler) {
         return success(std::unique_ptr<net::Pollable>{std::move(rx)});
     }
     reactor.add(std::move(rx));
     return success(std::unique_ptr<net::Pollable>{});
+}
+
+auto ListenerStreams::make_rx_handler(
+    StreamPort& port, std::span<ieee::Eui48 const> const static_groups, uint16_t const avb_interface)
+    -> std::unique_ptr<StreamRxHandler>
+{
+    // The reactor owns a tick on neither clock: its adapter reads the RX clock
+    // once per pass and stamps with the last media wake's gPTP time.
+    auto rx = std::make_unique<StreamRxHandler>(port, static_groups, [this, avb_interface] {
+        (void)drain_port(avb_interface, realtime::GptpClock0::from_ns(current_gptp_ns()), net::rx_clock_now());
+    });
+    if (rx->groups_not_joined() != 0 && logger_) {
+        logger_->warning(
+            "stream rx: {} of the {} stream groups joined at the start could not be joined on AVB interface {}: "
+            "frames sent to them will not arrive",
+            rx->groups_not_joined(),
+            static_groups.size(),
+            avb_interface);
+    }
+    return rx;
 }
 
 void ListenerStreams::close_rx() noexcept
@@ -535,6 +551,8 @@ auto ListenerStreams::take_rx_frame(StreamPort& port, net::RxTimePoint const rx_
         return std::nullopt;
     }
     size_t const length = copy_avtpdu((*rx)->buffer);
+    // The handle is the one rx_start() gave under this guard, and a handle that is
+    // not the port's own is all a release refuses.
     (void)port.port().rx_release((*rx)->handle);
     return length;
 }
@@ -1547,6 +1565,8 @@ void ListenerStreams::leave_group(std::optional<ieee::Eui48> const group, uint16
         return;
     }
     StreamPort::Guard const guard{*port};
+    // A group the port would not leave stays in its filter until the port closes. Its
+    // frames are then for no slot and are dropped by stream ID, as any stray frame is.
     (void)port->port().leave_multicast(*group);
 }
 
