@@ -159,6 +159,15 @@ class ControllerSimple : public net::Pollable
     /// diagnostic: the crawl's backlog).
     [[nodiscard]] auto queued_descriptor_reads() const noexcept -> size_t { return descriptor_read_queue_.size(); }
 
+    /// READ_DESCRIPTORs of entity @p id queued or in flight: what is left of
+    /// its crawl. It is zero once every descriptor the configuration counts,
+    /// and every one a descriptor read since names as its own, has been
+    /// answered, with the descriptor or with a refusal. A descriptor a block
+    /// or a unit owns is queued inside the answer that names it, so the
+    /// number does not touch zero between an owner and what it owns. A read
+    /// that is never answered stays counted.
+    [[nodiscard]] auto queued_descriptor_reads(ieee::Eui64 const& id) const noexcept -> size_t;
+
     /// GET_STREAM_FORMAT queries still awaiting an answer (a diagnostic).
     [[nodiscard]] auto pending_stream_format_queries() const noexcept -> size_t { return stream_format_queries_.size(); }
 

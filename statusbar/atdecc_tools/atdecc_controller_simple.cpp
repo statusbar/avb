@@ -221,6 +221,12 @@ auto ControllerSimple::cached_descriptors(ieee::Eui64 const& id) const -> std::v
     return out;
 }
 
+auto ControllerSimple::queued_descriptor_reads(ieee::Eui64 const& id) const noexcept -> size_t
+{
+    return static_cast<size_t>(
+        std::ranges::count_if(descriptor_read_queue_, [&id](PendingDescriptorRead const& read) { return read.target == id; }));
+}
+
 void ControllerSimple::dispatch(ControllerAction const& action, int64_t now_ns)
 {
     switch (action.kind) {

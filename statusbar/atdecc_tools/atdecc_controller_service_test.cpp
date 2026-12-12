@@ -893,6 +893,36 @@ TEST(controller_service_seam, a_descriptor_read_enqueues_the_descriptors_it_owns
     EXPECT_TRUE(was_read(*h.fake, aem::DESCRIPTOR_STRINGS, 3));
 }
 
+// A configuration counts the CONTROLs it owns itself (7.2.2). A control of a
+// CONTROL_BLOCK is the block's alone: it is asked for when the block is read,
+// inside that answer, so the entity's backlog of reads does not empty between
+// a block and its controls, and it empties when the last of them is answered.
+TEST(controller_service_seam, a_control_blocks_controls_are_read_though_the_configuration_counts_none_of_them)
+{
+    Harness h;
+    h.fake->add_entity(ENTITY_A);
+    auto& sink = h.fake->sink();
+    respond_read_descriptor(sink, ENTITY_A, aem::DESCRIPTOR_ENTITY, 0, AEM_STATUS_SUCCESS, octets(aem::DescriptorEntity{}));
+    auto const counts = configuration_body({{aem::DESCRIPTOR_CONTROL, 1}, {aem::DESCRIPTOR_CONTROL_BLOCK, 1}});
+    respond_read_descriptor(sink, ENTITY_A, aem::DESCRIPTOR_CONFIGURATION, 0, AEM_STATUS_SUCCESS, counts);
+    respond_read_descriptor(sink, ENTITY_A, aem::DESCRIPTOR_CONTROL, 0, AEM_STATUS_SUCCESS, octets(aem::DescriptorControl{}));
+    EXPECT_EQ(h.ctrl->queued_descriptor_reads(ENTITY_A), 1U);  // the block
+
+    aem::DescriptorControlBlock block{};
+    block.base_control = ieee::doublet_t{1};
+    block.number_of_controls = ieee::doublet_t{2};
+    respond_read_descriptor(sink, ENTITY_A, aem::DESCRIPTOR_CONTROL_BLOCK, 0, AEM_STATUS_SUCCESS, octets(block));
+    EXPECT_EQ(h.ctrl->queued_descriptor_reads(ENTITY_A), 2U);  // its two controls, queued as it left
+    EXPECT_EQ(h.ctrl->queued_descriptor_reads(ENTITY_B), 0U);
+
+    h.ctrl->tick(1'000'000'000);
+    EXPECT_TRUE(was_read(*h.fake, aem::DESCRIPTOR_CONTROL, 1) && was_read(*h.fake, aem::DESCRIPTOR_CONTROL, 2));
+    respond_read_descriptor(sink, ENTITY_A, aem::DESCRIPTOR_CONTROL, 1, AEM_STATUS_SUCCESS, octets(aem::DescriptorControl{}));
+    // A refusal answers a read as a descriptor does.
+    respond_read_descriptor(sink, ENTITY_A, aem::DESCRIPTOR_CONTROL, 2, AEM_STATUS_NO_SUCH_DESCRIPTOR, {});
+    EXPECT_EQ(h.ctrl->queued_descriptor_reads(ENTITY_A), 0U);
+}
+
 TEST(controller_service_seam, an_owned_descriptor_the_counts_listed_too_is_asked_for_once)
 {
     Harness h;
