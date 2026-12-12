@@ -1224,7 +1224,7 @@ TEST(avb_entity_kit_admission, a_withdrawal_over_msrp_is_known_at_the_cycle_the_
     EXPECT_FALSE(kit->admission_deadline().has_value());  // registered: no grace runs
 
     // The bridge withdraws. The kit's registrar lets go a LeaveTime later, in one of the cycles told.
-    EXPECT_TRUE(wire.bridge.listener_withdraw(talker_sid(kit, idx), wire.now).has_value());
+    wire.bridge.listener_withdraw(talker_sid(kit, idx), wire.now);
     auto const before = BridgeOverMsrp::raw_of(wire.now);
     wire.cycles_until(100, [&] { return kit->admission_deadline().has_value(); });
     auto const deadline = kit->admission_deadline();

@@ -156,8 +156,7 @@ TEST(nanoavb_adp_advertiser, stop_advertising)
     (void)advertiser.start(TimePoint{});
     EXPECT_EQ(advertiser.state(), AdpAdvertiserState::Advertising);
 
-    auto result = advertiser.stop(TimePoint{});
-    EXPECT_TRUE(result.has_value());
+    advertiser.stop(TimePoint{});
     EXPECT_EQ(advertiser.state(), AdpAdvertiserState::Stopped);
     EXPECT_TRUE(departing_sent);
 }
@@ -190,7 +189,7 @@ TEST(nanoavb_adp_advertiser, departing_available_index_zero)
     EXPECT_TRUE(available_count >= 2);
 
     // Stop should send departing with available_index == 0
-    (void)advertiser.stop(t);
+    advertiser.stop(t);
     EXPECT_EQ(captured_departing.available_index.get(), 0U);
 }
 
@@ -223,7 +222,7 @@ TEST(nanoavb_adp_advertiser, an_entity_that_departed_advertises_again_from_avail
     EXPECT_TRUE(available.size() >= 2 && available.back() + 1 == available.size());
     EXPECT_TRUE(advertiser.available_index() >= 2);
 
-    (void)advertiser.stop(t);
+    advertiser.stop(t);
     EXPECT_EQ(advertiser.available_index(), 0U);
     EXPECT_TRUE(!told.empty() && told.back() == 0U);
 
@@ -244,7 +243,7 @@ TEST(nanoavb_adp_advertiser, a_departing_that_fails_to_send_still_resets_availab
     (void)advertiser.start(TimePoint{});
     EXPECT_EQ(advertiser.available_index(), 1U);
     link_up = false;
-    (void)advertiser.stop(TimePoint{});
+    advertiser.stop(TimePoint{});
     EXPECT_EQ(advertiser.available_index(), 0U);
 }
 
@@ -301,10 +300,10 @@ TEST(nanoavb_adp_advertiser, a_stop_after_a_link_down_still_departs)
     EXPECT_EQ(departing, size_t{0});
     EXPECT_EQ(advertiser.available_index(), 1U);
 
-    (void)advertiser.stop(TimePoint{std::chrono::seconds(2)});
+    advertiser.stop(TimePoint{std::chrono::seconds(2)});
     EXPECT_EQ(departing, size_t{1});
     EXPECT_EQ(advertiser.available_index(), 0U);
-    (void)advertiser.stop(TimePoint{std::chrono::seconds(3)});  // and only once
+    advertiser.stop(TimePoint{std::chrono::seconds(3)});  // and only once
     EXPECT_EQ(departing, size_t{1});
 
     // A stop that never advertised, and a link_down() that was not advertising, send nothing.
@@ -320,8 +319,7 @@ TEST(nanoavb_adp_advertiser, stop_idempotent)
     NanoAvbAdpAdvertiser advertiser{entity};
 
     // Stop when already stopped should succeed
-    auto result = advertiser.stop(TimePoint{});
-    EXPECT_TRUE(result.has_value());
+    advertiser.stop(TimePoint{});
     EXPECT_EQ(advertiser.state(), AdpAdvertiserState::Stopped);
 }
 
@@ -728,7 +726,7 @@ TEST(nanoavb_adp_milan, a_held_entity_available_goes_at_the_later_of_its_delay_a
     {
         MilanAdvertiser m;  // a later start is a LINK_UP: 0 to 4 s, held or not
         (void)m.advertiser.start(m.at());
-        (void)m.advertiser.stop(m.at());
+        m.advertiser.stop(m.at());
         m.advertiser.hold(true, m.at());
         (void)m.advertiser.start(m.at());
         EXPECT_TRUE(m.asked_longest == (std::vector<milliseconds>{MILAN_ADP_STARTUP_DELAY_MAX, MILAN_ADP_TMR_DELAY_MAX}));
@@ -825,7 +823,7 @@ TEST(nanoavb_adp_milan, a_stop_while_held_departs_and_the_hold_is_kept)
     m.advertiser.hold(true, m.at());
     (void)m.advertiser.start(m.at());
     m.run_until(milliseconds{500});
-    (void)m.advertiser.stop(m.at());
+    m.advertiser.stop(m.at());
     EXPECT_TRUE(m.available.empty());
     EXPECT_EQ(m.departing.size(), size_t{1});
     (void)m.advertiser.start(m.at());
@@ -963,7 +961,7 @@ TEST(nanoavb_adp_milan, departing_goes_out_from_either_state_and_ends_it)
     m.next_delay = milliseconds{1500};
     (void)m.advertiser.start(m.at());
     m.run_until(milliseconds{300});
-    (void)m.advertiser.stop(m.at());  // DELAY / SHUTDOWN, 5.6.3.5.11
+    m.advertiser.stop(m.at());  // DELAY / SHUTDOWN, 5.6.3.5.11
     EXPECT_EQ(m.departing.size(), size_t{1});
     m.run_until(milliseconds{9000});
     EXPECT_TRUE(m.available.empty());  // the owed one is not sent after a shutdown
@@ -974,7 +972,7 @@ TEST(nanoavb_adp_milan, departing_goes_out_from_either_state_and_ends_it)
     EXPECT_EQ(m.asked_longest.back(), MILAN_ADP_TMR_DELAY_MAX);
     m.run_until(milliseconds{9100});
     EXPECT_EQ(m.available.size(), size_t{1});
-    (void)m.advertiser.stop(m.at());  // WAITING / SHUTDOWN, 5.6.3.5.8
+    m.advertiser.stop(m.at());  // WAITING / SHUTDOWN, 5.6.3.5.8
     EXPECT_EQ(m.departing.size(), size_t{2});
 }
 

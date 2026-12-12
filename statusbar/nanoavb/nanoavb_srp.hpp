@@ -297,9 +297,11 @@ class MvrpHandler
     void keep_vlan_records(size_t const vlans) noexcept { participant_.set_own_vlan_records(vlans); }
     [[nodiscard]] auto vlan_records_kept() const noexcept -> size_t { return participant_.own_vlan_records(); }
 
-    /// Withdraw a VLAN registration, or stop waiting for the room to make it
+    /// Withdraw a VLAN registration, or stop waiting for the room to make it.
+    /// A VLAN this port never registered is left as it is: there is nothing
+    /// the call can fail on.
     /// @param vlan_id The VLAN ID to withdraw
-    [[nodiscard]] auto withdraw_vlan(uint16_t vlan_id, TimePoint now) -> Status;
+    void withdraw_vlan(uint16_t vlan_id, TimePoint now);
 
     /// The end of a run: withdraw every VLAN this port registered and send
     /// the Leaves now rather than at a join timer a stopping reactor never
@@ -397,7 +399,7 @@ class MvrpHandler
     /// withdrawn VLAN left. Null when every slot holds a VLAN declared.
     [[nodiscard]] auto slot_for(uint16_t vlan_id) noexcept -> VlanInfo*;
     /// Withdraw @p vlan_id, which nobody holds any more.
-    auto undeclare(uint16_t vlan_id, TimePoint now) -> Status;
+    void undeclare(uint16_t vlan_id, TimePoint now);
     /// @p vlan_id of a new sink list goes into @p next, declared when nobody
     /// held it, or into @p waiting when there was no room to declare it.
     void take_sink_vlan(VlanIds& next, VlanIds& waiting, uint16_t vlan_id, TimePoint now);
@@ -916,20 +918,20 @@ class MsrpHandler
     /// the wire only when the last input attached to the stream has gone:
     /// two inputs bound to one talker stream share one Listener declaration,
     /// and the first to unbind must not take it from the other. A stream no
-    /// input is attached to is left as it is, and the call succeeds.
-    [[nodiscard]] auto listener_withdraw(StreamId const& stream_id, TimePoint now) -> Status
+    /// input is attached to is left as it is: there is nothing the call can
+    /// fail on.
+    void listener_withdraw(StreamId const& stream_id, TimePoint now)
     {
         size_t const idx = listener_index(stream_id);
         if (idx == listener_streams_.size() || listener_streams_[idx].attached == 0) {
-            return success();
+            return;
         }
         if (--listener_streams_[idx].attached > 0) {
-            return success();
+            return;
         }
         // Idle, and following nothing: the next attach says what it follows.
         listener_streams_[idx] = ListenerStreamSrpInfo{.stream_id = stream_id};
         participant_.withdraw_listener(stream_id, now);
-        return success();
     }
 
     /// The end of a run: withdraw every talker, every listener and the

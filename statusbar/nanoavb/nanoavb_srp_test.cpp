@@ -74,8 +74,7 @@ TEST(nanoavb_srp_mvrp, withdraw_vlan)
     (void)handler.register_vlan(2, TimePoint{std::chrono::seconds{1}});
     EXPECT_EQ(handler.get_vlan_state(2), VlanState::Pending);
 
-    auto result = handler.withdraw_vlan(2, TimePoint{std::chrono::seconds{1}});
-    EXPECT_TRUE(result.has_value());
+    handler.withdraw_vlan(2, TimePoint{std::chrono::seconds{1}});
     EXPECT_EQ(handler.get_vlan_state(2), VlanState::Unregistered);
 }
 
@@ -84,8 +83,7 @@ TEST(nanoavb_srp_mvrp, withdraw_nonexistent_vlan)
     MvrpHandler handler{statusbar::srp::mvrp::MvrpConfig{}};
 
     // Withdrawing a non-existent VLAN should succeed (idempotent)
-    auto result = handler.withdraw_vlan(99, TimePoint{std::chrono::seconds{1}});
-    EXPECT_TRUE(result.has_value());
+    handler.withdraw_vlan(99, TimePoint{std::chrono::seconds{1}});
 }
 
 TEST(nanoavb_srp_mvrp, multiple_vlans)
@@ -134,7 +132,7 @@ TEST(nanoavb_srp_mvrp, register_vlan_reclaims_withdrawn_slot)
 
     // Withdraw one VLAN: the slot becomes a reclaimable tombstone (withdraw
     // marks Unregistered, it does not erase), so size stays at capacity.
-    EXPECT_TRUE(handler.withdraw_vlan(8, now).has_value());
+    handler.withdraw_vlan(8, now);
     EXPECT_EQ(handler.get_vlan_state(8), VlanState::Unregistered);
     EXPECT_EQ(handler.vlans().size(), 16);
 
@@ -774,7 +772,7 @@ TEST(nanoavb_srp_msrp, a_listener_follows_any_vlan_when_its_match_names_none_and
     TalkerMatch const no_vlan{.dest_address = on_vlan_3.destination_address, .vlan_id = 0};
     auto const attached = link.listener.listener_attach(link.sid, link.now, no_vlan);
     EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Ready);
-    EXPECT_TRUE(link.listener.listener_withdraw(link.sid, link.now).has_value());
+    link.listener.listener_withdraw(link.sid, link.now);
     EXPECT_FALSE(link.listener.get_listener_stream(link.sid)->follows.has_value());  // gone with the last input
 
     TalkerMatch const vlan_2{.dest_address = on_vlan_3.destination_address, .vlan_id = 2};
@@ -841,7 +839,7 @@ TEST(nanoavb_srp_msrp, an_attached_listener_told_to_follow_another_talker_attrib
     EXPECT_TRUE(link.states.empty());
 
     // One input was attached all along: one withdrawal lets the stream go.
-    EXPECT_TRUE(link.listener.listener_withdraw(link.sid, link.now).has_value());
+    link.listener.listener_withdraw(link.sid, link.now);
     EXPECT_EQ(link.state(), ListenerReservationState::Idle);
     // A stream no input is attached to follows nothing and is not attached by the call.
     EXPECT_EQ(link.listener.listener_follow(link.sid, vlan_3, link.now), ListenerReservationState::Idle);
@@ -914,8 +912,7 @@ TEST(nanoavb_srp_msrp, listener_withdraw)
 
     (void)handler.listener_ready(stream_id, TimePoint{std::chrono::seconds{1}});
 
-    auto result = handler.listener_withdraw(stream_id, TimePoint{std::chrono::seconds{1}});
-    EXPECT_TRUE(result.has_value());
+    handler.listener_withdraw(stream_id, TimePoint{std::chrono::seconds{1}});
 
     auto const* stored = handler.get_listener_stream(stream_id);
     EXPECT_TRUE(stored != nullptr);
@@ -930,8 +927,7 @@ TEST(nanoavb_srp_msrp, listener_withdraw_nonexistent)
     stream_id.set_unique_id(99);
 
     // Withdrawing a non-existent listener should succeed (idempotent)
-    auto result = handler.listener_withdraw(stream_id, TimePoint{std::chrono::seconds{1}});
-    EXPECT_TRUE(result.has_value());
+    handler.listener_withdraw(stream_id, TimePoint{std::chrono::seconds{1}});
 }
 
 // Two inputs bound to one talker stream share one Listener declaration: the
@@ -953,17 +949,17 @@ TEST(nanoavb_srp_msrp, two_inputs_on_one_stream_share_one_declaration)
     EXPECT_EQ(stored->state, ListenerReservationState::Ready);
 
     // The first input goes: the declaration stays for the second.
-    EXPECT_TRUE(handler.listener_withdraw(stream_id, now).has_value());
+    handler.listener_withdraw(stream_id, now);
     EXPECT_EQ(stored->attached, 1);
     EXPECT_EQ(stored->state, ListenerReservationState::Ready);
 
     // The second goes: withdrawn.
-    EXPECT_TRUE(handler.listener_withdraw(stream_id, now).has_value());
+    handler.listener_withdraw(stream_id, now);
     EXPECT_EQ(stored->attached, 0);
     EXPECT_EQ(stored->state, ListenerReservationState::Idle);
 
     // One withdraw too many changes nothing and does not count below zero.
-    EXPECT_TRUE(handler.listener_withdraw(stream_id, now).has_value());
+    handler.listener_withdraw(stream_id, now);
     EXPECT_EQ(stored->attached, 0);
     EXPECT_EQ(stored->state, ListenerReservationState::Idle);
 
@@ -1327,7 +1323,7 @@ TEST(nanoavb_srp_mvrp, declares_vlan_follows_this_ends_declaration)
     EXPECT_FALSE(handler.declares_vlan(3));
     // Our own declaration is no registration from the peer.
     EXPECT_FALSE(handler.peer_declares_vlan(2));
-    EXPECT_TRUE(handler.withdraw_vlan(2, now).has_value());
+    handler.withdraw_vlan(2, now);
     EXPECT_FALSE(handler.declares_vlan(2));
 }
 
@@ -1419,7 +1415,7 @@ TEST(nanoavb_srp_mvrp, the_entitys_vlan_outlasts_a_sink_that_leaves_it)
     EXPECT_EQ(handler.get_vlan_state(7), VlanState::Unregistered);
 
     // Withdrawn by the entity with no sink on it, it goes.
-    EXPECT_TRUE(handler.withdraw_vlan(2, now).has_value());
+    handler.withdraw_vlan(2, now);
     EXPECT_EQ(handler.get_vlan_state(2), VlanState::Unregistered);
 }
 
@@ -1429,7 +1425,7 @@ TEST(nanoavb_srp_mvrp, a_sinks_vlan_outlasts_the_entitys_withdrawal_of_it)
     auto const now = TimePoint{std::chrono::seconds{1}};
     EXPECT_TRUE(handler.register_vlan(2, now).has_value());
     handler.set_sink_vlans(std::array<uint16_t, 1>{2}, now);
-    EXPECT_TRUE(handler.withdraw_vlan(2, now).has_value());
+    handler.withdraw_vlan(2, now);
     EXPECT_EQ(handler.get_vlan_state(2), VlanState::Pending);
 
     // The entity held it once and let go: the sink's leaving takes it away.
@@ -1439,7 +1435,7 @@ TEST(nanoavb_srp_mvrp, a_sinks_vlan_outlasts_the_entitys_withdrawal_of_it)
     // Registered twice and withdrawn once, the entity holds it no more.
     EXPECT_TRUE(handler.register_vlan(5, now).has_value());
     EXPECT_TRUE(handler.register_vlan(5, now).has_value());
-    EXPECT_TRUE(handler.withdraw_vlan(5, now).has_value());
+    handler.withdraw_vlan(5, now);
     EXPECT_EQ(handler.get_vlan_state(5), VlanState::Unregistered);
     handler.set_sink_vlans(std::array<uint16_t, 1>{5}, now);
     EXPECT_EQ(handler.get_vlan_state(5), VlanState::Pending);
@@ -1470,7 +1466,7 @@ TEST(nanoavb_srp_mvrp, a_sink_vlan_the_table_has_no_room_for_is_taken_once_there
     EXPECT_EQ(handler.get_vlan_state(17), VlanState::Unregistered);
 
     // Room is made, and the tick() after the withdrawn VLAN's Leave takes it.
-    EXPECT_TRUE(handler.withdraw_vlan(8, now).has_value());
+    handler.withdraw_vlan(8, now);
     for (int tick = 0; tick < 10; ++tick) {
         now += std::chrono::milliseconds{100};
         handler.tick(now);
@@ -1597,7 +1593,7 @@ TEST(nanoavb_srp_mvrp, a_vlan_the_participant_refuses_is_not_declared_until_ther
     EXPECT_TRUE(port.took_ours_to_the_wire());
 
     // Held by the entity from then on: withdrawn, it goes.
-    EXPECT_TRUE(port.handler.withdraw_vlan(VlanPort::OURS, port.now).has_value());
+    port.handler.withdraw_vlan(VlanPort::OURS, port.now);
     EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
 }
 
@@ -1625,7 +1621,7 @@ TEST(nanoavb_srp_mvrp, a_vlan_withdrawn_while_it_waits_for_room_is_not_declared_
         if (all) {
             port.handler.withdraw_all(port.now);
         } else {
-            EXPECT_TRUE(port.handler.withdraw_vlan(VlanPort::OURS, port.now).has_value());
+            port.handler.withdraw_vlan(VlanPort::OURS, port.now);
         }
         port.bridge_says(AttributeEvent::Lv, VLAN_RECORDS);
         port.run(std::chrono::seconds{3});
@@ -1735,7 +1731,7 @@ TEST(nanoavb_srp_mvrp, the_vlan_that_replaces_the_ports_own_takes_the_record_kep
         EXPECT_EQ(other_vlans_registered(port, VLAN_RECORDS), VLAN_RECORDS - 1);
 
         (void)port.took_ours_to_the_wire();
-        EXPECT_TRUE(port.handler.withdraw_vlan(VlanPort::OURS, port.now).has_value());
+        port.handler.withdraw_vlan(VlanPort::OURS, port.now);
         EXPECT_FALSE(port.handler.register_vlan(NEXT, port.now).has_value());  // the old VLAN's Leave has yet to go
         for (int tenth = 0; tenth < 10; ++tenth) {
             port.run(std::chrono::milliseconds{100});
@@ -2570,7 +2566,7 @@ TEST(nanoavb_srp_msrp, a_refused_listener_ready_or_asking_failed_attaches_waitin
         link.run(8);
         EXPECT_FALSE(link.talker.listener_registered(link.sid));
 
-        EXPECT_TRUE(link.listener.listener_withdraw(link.sid, link.now).has_value());
+        link.listener.listener_withdraw(link.sid, link.now);
         EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
         other_listeners_leave(link, LISTENER_RECORDS);
         link.run(16);

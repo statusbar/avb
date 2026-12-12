@@ -172,7 +172,7 @@ struct SupervisedNanoAvb
             (void)ctx;
             std::print("[supervisor] stop_all: Stopping all protocols\n");
             // Stop ADP
-            (void)components.adp_advertiser.stop(time);
+            components.adp_advertiser.stop(time);
             // Reset protocol state machines
             gptp.reset();
             mvrp.reset();
@@ -868,7 +868,7 @@ void shut_down(
     supervised.on_link_down(stop_time);
 
     // Stop ADP advertising (sends Entity Departing)
-    (void)components.adp_advertiser.stop(stop_time);
+    components.adp_advertiser.stop(stop_time);
     std::print("ADP: Sent Entity Departing\n");
 
     // Print final status including wake statistics and state machine states

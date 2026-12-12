@@ -1336,7 +1336,7 @@ void AvbEntityKit::follow_domain(uint16_t const avb_interface, DomainInfo const&
     // controllers hear the new mapping (GET_AVB_INFO, Table 5.20). All of it
     // on the interface whose Domain it is.
     if (uint16_t const old_vlan = current_vlan_id(avb_interface); domain.sr_class_vid != old_vlan) {
-        (void)host_.components().mvrp(avb_interface).withdraw_vlan(old_vlan, now);
+        host_.components().mvrp(avb_interface).withdraw_vlan(old_vlan, now);
         host_.register_vlan(avb_interface, domain.sr_class_vid, now);
     }
     move_talker_streams_to(avb_interface, domain, now);

@@ -68,15 +68,14 @@ auto MvrpHandler::register_vlan(uint16_t const vlan_id, TimePoint const now) -> 
     return declared;
 }
 
-auto MvrpHandler::withdraw_vlan(uint16_t const vlan_id, TimePoint const now) -> Status
+void MvrpHandler::withdraw_vlan(uint16_t const vlan_id, TimePoint const now)
 {
     let_go(entity_vlans_, vlan_id);
     let_go(entity_waiting_, vlan_id);
     // Milan v1.3 4.4.1: a settled sink on the VLAN keeps it declared.
-    if (holds(sink_vlans_, vlan_id)) {
-        return success();
+    if (!holds(sink_vlans_, vlan_id)) {
+        undeclare(vlan_id, now);
     }
-    return undeclare(vlan_id, now);
 }
 
 void MvrpHandler::set_sink_vlans(std::span<uint16_t const> const vlans, TimePoint const now)
@@ -88,7 +87,7 @@ void MvrpHandler::set_sink_vlans(std::span<uint16_t const> const vlans, TimePoin
     }
     for (uint16_t const vlan_id : sink_vlans_) {
         if (!holds(next, vlan_id) && !holds(entity_vlans_, vlan_id)) {
-            (void)undeclare(vlan_id, now);
+            undeclare(vlan_id, now);
         }
     }
     sink_vlans_ = next;
@@ -160,16 +159,15 @@ auto MvrpHandler::slot_for(uint16_t const vlan_id) noexcept -> VlanInfo*
     return spare != vlans_.end() ? spare : nullptr;
 }
 
-auto MvrpHandler::undeclare(uint16_t vlan_id, TimePoint now) -> Status
+void MvrpHandler::undeclare(uint16_t vlan_id, TimePoint now)
 {
     for (auto& vlan : vlans_) {
         if (vlan.vlan_id == vlan_id) {
             vlan.state = VlanState::Unregistered;
             participant_.withdraw_vlan(vlan_id, now);
-            return success();
+            return;
         }
     }
-    return success();
 }
 
 void MvrpHandler::withdraw_all(TimePoint now)

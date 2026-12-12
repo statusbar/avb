@@ -189,7 +189,7 @@ void AvbEntityHost::withdraw_from_the_network(TimePoint const now)
     for (uint16_t i = 0; i < run_count_; ++i) {
         components_.msrp(i).withdraw_all(now);
         components_.mvrp(i).withdraw_all(now);
-        (void)components_.adp(i).stop(now);
+        components_.adp(i).stop(now);
     }
 }
 
@@ -670,7 +670,7 @@ void AvbEntityHost::leave_adp(uint16_t const i, TimePoint const time)
         components_.adp(i).link_down(time);
         return;
     }
-    (void)components_.adp(i).stop(time);
+    components_.adp(i).stop(time);
 }
 
 void AvbEntityHost::reset_protocols(uint16_t const i)

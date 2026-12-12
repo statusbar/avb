@@ -1556,7 +1556,7 @@ void ListenerStreams::take_connection(
     // A stream this slot already declared and is leaving behind is withdrawn;
     // the same stream again is one declaration (listener_attach is idempotent).
     if (held.stream_id.is_set() && held.stream_id != stream_id) {
-        (void)components_.msrp(held.avb_interface).listener_withdraw(to_stream_id(held.stream_id), now);
+        components_.msrp(held.avb_interface).listener_withdraw(to_stream_id(held.stream_id), now);
     }
     held.stream_id = stream_id;
     // One membership per slot: the same group again is kept as it is, a
@@ -1570,7 +1570,7 @@ void ListenerStreams::take_connection(
 void ListenerStreams::release_connection(ListenerConnection& held, sm::TimePoint const now)
 {
     if (held.stream_id.is_set()) {
-        (void)components_.msrp(held.avb_interface).listener_withdraw(to_stream_id(held.stream_id), now);
+        components_.msrp(held.avb_interface).listener_withdraw(to_stream_id(held.stream_id), now);
     }
     // Release the talker's stream group so per-connection dest-MAC churn does
     // not pile up stale NIC multicast filter entries.
