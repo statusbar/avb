@@ -3650,13 +3650,14 @@ def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
 
 
 def test_the_tone_model_declares_a_sample_of_latency_for_each_stage():
-    """audio-tones-aaf: every stage of a tone's path declares the time of
-    one sample at 96 kHz, 10417 ns, as its block_latency: the oscillator
-    (the frequency control), the gain, the mute, and the output cluster,
-    whose stage ends at the IEEE 1722 timing reference plane. The cluster's
-    path_latency is the latency of the whole path to that plane (IEEE
-    1722.1-2021 7.2.16), so it is the sum of the four. The figures are
-    placeholders that put a value in each field; nothing was measured."""
+    """audio-tones-aaf: each of the three stages of a tone's path declares
+    the time of one sample at 96 kHz, 10417 ns, as its block_latency: the
+    oscillator (the frequency control), the gain and the mute. The output
+    cluster is no stage and adds nothing, so its block_latency is 0 and its
+    path_latency, the latency of the whole path to the IEEE 1722 timing
+    reference plane (IEEE 1722.1-2021 7.2.16), is the three added up. The
+    figures are placeholders that put a value in the fields; nothing was
+    measured."""
     import struct
 
     from aemxml.flatten import flatten
@@ -3694,10 +3695,10 @@ def test_the_tone_model_declares_a_sample_of_latency_for_each_stage():
         cluster = wire[CLUSTER, index]
         # AUDIO_CLUSTER: source @70, path_latency @76, block_latency @80.
         path_latency, block_latency = struct.unpack_from(">II", cluster, 76)
-        assert block_latency == SAMPLE
+        assert block_latency == 0
         upstream = latency_back_from(struct.unpack_from(">HHH", cluster, 70))
         assert upstream == 3 * SAMPLE
-        assert path_latency == block_latency + upstream == 41668
+        assert path_latency == block_latency + upstream == 31251
 
     # A control no signal passes declares no latency, and neither do the
     # clusters of the stream input ports.

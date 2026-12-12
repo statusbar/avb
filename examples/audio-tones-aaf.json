@@ -257,57 +257,49 @@
                     "name": "Output 1",
                     "channels": 1,
                     "signal": "tone_1",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 2",
                     "channels": 1,
                     "signal": "tone_2",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 3",
                     "channels": 1,
                     "signal": "tone_3",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 4",
                     "channels": 1,
                     "signal": "tone_4",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 5",
                     "channels": 1,
                     "signal": "tone_5",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 6",
                     "channels": 1,
                     "signal": "tone_6",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 7",
                     "channels": 1,
                     "signal": "tone_7",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   },
                   {
                     "name": "Output 8",
                     "channels": 1,
                     "signal": "tone_8",
-                    "path_latency": 41668,
-                    "block_latency": 10417
+                    "path_latency": 31251
                   }
                 ],
                 "maps": [

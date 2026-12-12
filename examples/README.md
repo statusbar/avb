@@ -152,18 +152,20 @@ are the audio unit's, which is what IEEE 1722.1-2021 has for "a signal which
 is sourced internally from the Unit". A cluster that takes a control block
 as its source takes the output of the block's final control.
 
-Each stage of the path also declares a latency, and the numbers are
-placeholders: the time of one sample at 96 kHz, 10417 ns, for every stage,
-put there so that each latency field holds a value a controller can read.
-Nothing was measured, and the entity does not delay a tone by them.
+Each of the three stages of the path also declares a latency: the
+oscillator, the gain and the mute. The numbers are placeholders, the time
+of one sample at 96 kHz, 10417 ns, for every stage, put there so that the
+latency fields hold values a controller can read. Nothing was measured, and
+the entity does not delay a tone by them. The output cluster is not a stage
+and adds nothing of its own.
 
 | Descriptor | Field | Value | What the field is (IEEE 1722.1-2021) |
 |------------|-------|-------|--------------------------------------|
 | CONTROL `Tone n Frequency` | `block_latency` | 10417 ns | from the output of the control's source to its own output (7.2.22); the oscillator, whose source is the unit |
 | CONTROL `Tone n Gain` | `block_latency` | 10417 ns | the same, from the frequency control's output |
 | CONTROL `Tone n Mute` | `block_latency` | 10417 ns | the same, from the gain control's output |
-| AUDIO_CLUSTER `Output n` | `block_latency` | 10417 ns | from the output of the cluster's source, the block's mute, to the IEEE 1722 timing reference plane (7.2.16) |
-| AUDIO_CLUSTER `Output n` | `path_latency` | 41668 ns | from the far end of the signal path to the timing reference plane (7.2.16): the four above added up |
+| AUDIO_CLUSTER `Output n` | `block_latency` | 0 | from the output of the cluster's source, the block's mute, to the IEEE 1722 timing reference plane (7.2.16) |
+| AUDIO_CLUSTER `Output n` | `path_latency` | 31251 ns | from the far end of the signal path to the timing reference plane (7.2.16): the three stages added up |
 
 A CONTROL_BLOCK has no latency field of its own (7.2.33); what a block adds
 is what its controls say. `control_latency` and `reset_time` of the tone
