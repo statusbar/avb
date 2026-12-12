@@ -3548,6 +3548,70 @@ def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
     print("  [+] The tone model has a signal path to every stream channel: OK")
 
 
+def test_the_tone_model_declares_a_sample_of_latency_for_each_stage():
+    """audio-tones-aaf: every stage of a tone's path declares the time of
+    one sample at 96 kHz, 10417 ns, as its block_latency: the oscillator
+    (the frequency control), the gain, the mute, and the output cluster,
+    whose stage ends at the IEEE 1722 timing reference plane. The cluster's
+    path_latency is the latency of the whole path to that plane (IEEE
+    1722.1-2021 7.2.16), so it is the sum of the four. The figures are
+    placeholders that put a value in each field; nothing was measured."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+
+    path = Path(__file__).parent.parent.parent / "examples" / "audio-tones-aaf.json"
+    entity = read_json(path.read_text(), variables={"version": "0.0.0-test"})
+    descs, _ = flatten(entity)
+    wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+    PORT_IN, PORT_OUT, CLUSTER, CONTROL, BLOCK = 0x0E, 0x0F, 0x14, 0x1A, 0x25
+    SAMPLE = 10417
+    assert SAMPLE == round(1e9 / 96000)
+    assert entity.configurations[0].audio_units[0].sampling_rates == [96000]
+
+    def latency_back_from(source: tuple) -> int:
+        """The block latencies from @p source back to the audio unit."""
+        if source[0] == BLOCK:
+            final = struct.unpack_from(">H", wire[BLOCK, source[1]], 74)[0]
+            return latency_back_from((CONTROL, final, 0))
+        if source[0] != CONTROL:
+            return 0
+        control = wire[CONTROL, source[1]]
+        # CONTROL: block_latency @70 (ns), control_latency @74 and
+        # reset_time @90 (us), which the model leaves at zero.
+        block_latency, control_latency = struct.unpack_from(">II", control, 70)
+        assert block_latency == SAMPLE, source
+        assert control_latency == 0 and struct.unpack_from(">I", control, 90)[0] == 0
+        return block_latency + latency_back_from(
+            struct.unpack_from(">HHH", control, 98)
+        )
+
+    n_clusters, base_cluster = struct.unpack_from(">HH", wire[PORT_OUT, 0], 12)
+    assert n_clusters == 8
+    for index in range(base_cluster, base_cluster + n_clusters):
+        cluster = wire[CLUSTER, index]
+        # AUDIO_CLUSTER: source @70, path_latency @76, block_latency @80.
+        path_latency, block_latency = struct.unpack_from(">II", cluster, 76)
+        assert block_latency == SAMPLE
+        upstream = latency_back_from(struct.unpack_from(">HHH", cluster, 70))
+        assert upstream == 3 * SAMPLE
+        assert path_latency == block_latency + upstream == 41668
+
+    # A control no signal passes declares no latency, and neither do the
+    # clusters of the stream input ports.
+    for index in range(6):
+        assert struct.unpack_from(">I", wire[CONTROL, index], 70)[0] == 0
+    inputs = 0
+    for port in (0, 1):
+        n_clusters, base_cluster = struct.unpack_from(">HH", wire[PORT_IN, port], 12)
+        for index in range(base_cluster, base_cluster + n_clusters):
+            assert struct.unpack_from(">II", wire[CLUSTER, index], 76) == (0, 0)
+            inputs += 1
+    assert inputs == 16
+    print("  [+] The tone model declares a sample of latency for each stage: OK")
+
+
 def test_json_matrix():
     """MATRIX + MATRIX_SIGNAL authoring: typed values, derived
     number_of_values, and contiguous MATRIX_SIGNAL indices with derived
@@ -4070,6 +4134,7 @@ def main():
         test_json_signal_source_defaults_to_invalid,
         test_json_control_blocks_in_an_audio_unit,
         test_the_tone_model_has_a_signal_path_to_every_stream_channel,
+        test_the_tone_model_declares_a_sample_of_latency_for_each_stage,
         test_json_matrix,
         test_json_mixer_and_inline_controls,
         test_duplicate_symbols_rejected,

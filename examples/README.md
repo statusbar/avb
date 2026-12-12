@@ -148,10 +148,25 @@ STREAM_OUTPUT 0 (aaf_out), channel n-1
 The frequency control stands for the oscillator. Its signal and the block's
 are the audio unit's, which is what IEEE 1722.1-2021 has for "a signal which
 is sourced internally from the Unit". A cluster that takes a control block
-as its source takes the output of the block's final control. Every latency
-field of the path (`block_latency` of the controls and the cluster,
-`path_latency` of the cluster) is zero: none has been measured or worked out
-yet.
+as its source takes the output of the block's final control.
+
+Each stage of the path also declares a latency, and the numbers are
+placeholders: the time of one sample at 96 kHz, 10417 ns, for every stage,
+put there so that each latency field holds a value a controller can read.
+Nothing was measured, and the entity does not delay a tone by them.
+
+| Descriptor | Field | Value | What the field is (IEEE 1722.1-2021) |
+|------------|-------|-------|--------------------------------------|
+| CONTROL `Tone n Frequency` | `block_latency` | 10417 ns | from the output of the control's source to its own output (7.2.22); the oscillator, whose source is the unit |
+| CONTROL `Tone n Gain` | `block_latency` | 10417 ns | the same, from the frequency control's output |
+| CONTROL `Tone n Mute` | `block_latency` | 10417 ns | the same, from the gain control's output |
+| AUDIO_CLUSTER `Output n` | `block_latency` | 10417 ns | from the output of the cluster's source, the block's mute, to the IEEE 1722 timing reference plane (7.2.16) |
+| AUDIO_CLUSTER `Output n` | `path_latency` | 41668 ns | from the far end of the signal path to the timing reference plane (7.2.16): the four above added up |
+
+A CONTROL_BLOCK has no latency field of its own (7.2.33); what a block adds
+is what its controls say. `control_latency` and `reset_time` of the tone
+controls stay zero, as do the latency fields of the stream input ports'
+clusters and of the controls no signal passes.
 
 `AvbEntityAudioIO` binds the three symbols of each of its first eight tones
 (`statusbar/avb_entity/avb_entity_tone_controls.hpp`). A tone that has a
@@ -463,7 +478,13 @@ owns it.
 
 An audio cluster also takes `path_latency` and `block_latency`, both in
 nanoseconds. `block_latency` of a control is in nanoseconds too;
-`control_latency` and `reset_time` are in microseconds.
+`control_latency` and `reset_time` are in microseconds. A `block_latency`
+is the latency of its own stage, measured from the output of the
+descriptor's signal source. A cluster's `path_latency` is of the whole path
+between the IEEE 1722 timing reference plane and the path's other end, so
+for a cluster of a stream output port it is the cluster's `block_latency`
+and that of every stage behind it added up. The tool writes the numbers a
+model gives and does not add them up itself.
 
 ## Descriptor fields that are not authored content
 

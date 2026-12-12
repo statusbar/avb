@@ -256,42 +256,58 @@
                   {
                     "name": "Output 1",
                     "channels": 1,
-                    "signal": "tone_1"
+                    "signal": "tone_1",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 2",
                     "channels": 1,
-                    "signal": "tone_2"
+                    "signal": "tone_2",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 3",
                     "channels": 1,
-                    "signal": "tone_3"
+                    "signal": "tone_3",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 4",
                     "channels": 1,
-                    "signal": "tone_4"
+                    "signal": "tone_4",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 5",
                     "channels": 1,
-                    "signal": "tone_5"
+                    "signal": "tone_5",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 6",
                     "channels": 1,
-                    "signal": "tone_6"
+                    "signal": "tone_6",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 7",
                     "channels": 1,
-                    "signal": "tone_7"
+                    "signal": "tone_7",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   },
                   {
                     "name": "Output 8",
                     "channels": 1,
-                    "signal": "tone_8"
+                    "signal": "tone_8",
+                    "path_latency": 41668,
+                    "block_latency": 10417
                   }
                 ],
                 "maps": [
@@ -360,6 +376,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -376,6 +393,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_1_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -392,6 +410,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_1_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -418,6 +437,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -434,6 +454,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_2_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -450,6 +471,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_2_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -476,6 +498,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -492,6 +515,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_3_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -508,6 +532,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_3_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -534,6 +559,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -550,6 +576,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_4_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -566,6 +593,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_4_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -592,6 +620,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -608,6 +637,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_5_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -624,6 +654,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_5_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -650,6 +681,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -666,6 +698,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_6_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -682,6 +715,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_6_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -708,6 +742,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -724,6 +759,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_7_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -740,6 +776,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_7_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
@@ -766,6 +803,7 @@
                     "value_type": "LINEAR_FLOAT",
                     "signal_type": "AUDIO_UNIT",
                     "signal_index": 0,
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 20.0,
@@ -782,6 +820,7 @@
                     "control_type": "GAIN",
                     "value_type": "LINEAR_FLOAT",
                     "signal": "tone_8_frequency_hz",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": -100.0,
@@ -798,6 +837,7 @@
                     "control_type": "MUTE",
                     "value_type": "LINEAR_UINT8",
                     "signal": "tone_8_gain_dbfs",
+                    "block_latency": 10417,
                     "values": [
                       {
                         "min": 0,
