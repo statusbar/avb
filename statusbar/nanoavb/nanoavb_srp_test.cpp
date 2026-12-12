@@ -2426,27 +2426,67 @@ TEST(nanoavb_srp_msrp, a_record_kept_is_not_kept_twice_once_the_stream_is_declar
 }
 
 // The Listener records are shared in the same way. An input whose Listener
-// declaration the participant refuses is not attached: the call fails, the
-// handler has no record of the stream and nothing is declared. With room,
-// the same call attaches and declares.
-TEST(nanoavb_srp_msrp, a_listener_declaration_the_participant_refuses_attaches_nothing)
+// declaration the participant refuses is attached all the same and waits:
+// the call is taken, the stream reads Waiting with the input counted, and
+// nothing is declared. listener_waits_for_room() says why. tick() tries
+// again, and when the table has room the stream is declared as its talker's
+// registration calls for and the hook is told once.
+TEST(nanoavb_srp_msrp, a_listener_attach_the_participant_refuses_waits_and_is_declared_when_there_is_room)
 {
     ListenerLink link{};
+    EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     other_listeners_arrive(link, LISTENER_RECORDS);
+    EXPECT_EQ(link.listener.listener_state_wanted(link.sid), ListenerReservationState::Ready);
 
-    EXPECT_FALSE(link.listener.listener_ready(link.sid, link.now).has_value());
-    EXPECT_TRUE(link.listener.get_listener_stream(link.sid) == nullptr);
-    EXPECT_FALSE(link.listener.listener_asking_failed(link.sid, link.now).has_value());
-    EXPECT_TRUE(link.listener.get_listener_stream(link.sid) == nullptr);
-    link.run(8);
+    auto const attached = link.listener.listener_attach(link.sid, link.now);
+    EXPECT_TRUE(attached.has_value());
+    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Waiting);
+    EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
+    EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1U);
+    EXPECT_TRUE(link.listener.listener_waits_for_room(link.sid));
+    link.run(16);
+    EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
+    EXPECT_TRUE(link.states.empty());
     EXPECT_FALSE(link.talker.listener_registered(link.sid));
 
     other_listeners_leave(link, LISTENER_RECORDS);
-    EXPECT_TRUE(link.listener.listener_ready(link.sid, link.now).has_value());
-    EXPECT_EQ(link.state(), ListenerReservationState::Ready);
-    EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1U);
     link.run(8);
+    EXPECT_EQ(link.state(), ListenerReservationState::Ready);
+    EXPECT_FALSE(link.listener.listener_waits_for_room(link.sid));
+    EXPECT_EQ(link.states.size(), 1U);
+    EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1U);
     EXPECT_TRUE(link.talker.listener_registered(link.sid));
+}
+
+// listener_ready() and listener_asking_failed() share the path: refused,
+// each leaves its input attached and Waiting, and the call is taken. An
+// input that lets go while it waits is not declared when room comes, and a
+// listener that waits for its talker, with nothing refused, does not wait
+// for room.
+TEST(nanoavb_srp_msrp, a_refused_listener_ready_or_asking_failed_attaches_waiting_and_a_withdrawal_ends_the_wait)
+{
+    for (bool const ready : {true, false}) {
+        ListenerLink link{};
+        EXPECT_TRUE(link.listener.listener_attach(other_stream(900), link.now).has_value());
+        EXPECT_FALSE(link.listener.listener_waits_for_room(other_stream(900)));
+        other_listeners_arrive(link, static_cast<uint16_t>(LISTENER_RECORDS));
+
+        bool const taken = ready ? link.listener.listener_ready(link.sid, link.now).has_value()
+                                 : link.listener.listener_asking_failed(link.sid, link.now).has_value();
+        EXPECT_TRUE(taken);
+        EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
+        EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1U);
+        link.run(8);
+        EXPECT_FALSE(link.talker.listener_registered(link.sid));
+
+        EXPECT_TRUE(link.listener.listener_withdraw(link.sid, link.now).has_value());
+        EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
+        other_listeners_leave(link, LISTENER_RECORDS);
+        link.run(16);
+        EXPECT_EQ(link.state(), ListenerReservationState::Idle);
+        EXPECT_FALSE(link.talker.listener_registered(link.sid));
+        EXPECT_TRUE(link.states.empty());
+    }
 }
 
 // An attached listener that waits for its talker declares when the Talker

@@ -717,6 +717,10 @@ struct ListenerStreams
     auto attach_ready(
         uint16_t avb_interface, ieee::Eui64 const& stream_id, sm::TimePoint now, std::optional<nanoavb::TalkerMatch> const& only)
         -> bool;
+    /// What an attach left short, logged: the input not attached at all, or
+    /// attached with its Listener waiting for a record in the MSRP table.
+    void log_attach_shortfall(
+        uint16_t avb_interface, ieee::Eui64 const& stream_id, StatusValue<nanoavb::ListenerReservationState> const& result);
     /// The declaration already standing for @p stream_id follows @p only from
     /// now on (MsrpHandler::listener_follow); true when the reservation is
     /// Ready under it.

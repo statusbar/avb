@@ -864,17 +864,21 @@ class MsrpHandler
     /// port has one declaration per stream however many inputs are bound to
     /// it: the record counts the inputs and the declaration follows the
     /// count (see listener_withdraw). Returns the record's index.
-    /// A failure is the handler's table being full, or the participant
-    /// refusing the declaration because its attribute table is (it also
-    /// holds the Listeners registered from the network): the input is then
-    /// not attached and nothing is declared.
+    ///
+    /// A declaration the participant refuses (its attribute table, which
+    /// also holds the Listeners registered from the network, is full) leaves
+    /// the input attached and the stream Waiting with nothing declared: the
+    /// call is taken, listener_waits_for_room() says so, and each tick()
+    /// tries again, declaring what the talker's registration then calls for
+    /// (listener_state_wanted). A failure is the handler's own table being
+    /// full: the input is then not attached.
     [[nodiscard]] auto listener_ready(StreamId const& stream_id, TimePoint now) -> StatusValue<size_t>
     {
         return attach_declared_listener(stream_id, ListenerReservationState::Ready, now);
     }
 
     /// One more input attached to @p stream_id, declared Asking Failed. It
-    /// fails as listener_ready() does.
+    /// waits for room, and fails, as listener_ready() does.
     [[nodiscard]] auto listener_asking_failed(StreamId const& stream_id, TimePoint now) -> Status
     {
         auto const idx = attach_declared_listener(stream_id, ListenerReservationState::AskingFailed, now);
@@ -1056,9 +1060,11 @@ class MsrpHandler
     /// the first declaration is made when the talker's attribute arrives, so
     /// a bridge first learns of this listener as a new registration of the
     /// type that holds, and the declaration is withdrawn when the talker's
-    /// attribute has gone. Returns the state held. Use instead of
-    /// listener_ready() when the talker may not be up yet, as with an ACMP
-    /// fast-connect at boot.
+    /// attribute has gone. Returns the state held: Waiting too when the
+    /// participant refused the declaration the registration calls for (see
+    /// listener_ready(); listener_waits_for_room() tells the two apart). Use
+    /// instead of listener_ready() when the talker may not be up yet, as
+    /// with an ACMP fast-connect at boot.
     ///
     /// With @p only the listener follows that Talker attribute alone, from
     /// the attach on: one of its StreamID on another destination address or
@@ -1075,8 +1081,20 @@ class MsrpHandler
         if (Status const attached = attach_listener_in(stream_id, want, now); !attached) {
             return failure(attached.error());
         }
-        listener_streams_[listener_index(stream_id)].follows = only;
-        return success(want);
+        auto& stream = listener_streams_[listener_index(stream_id)];
+        stream.follows = only;
+        return success(stream.state);
+    }
+
+    /// Whether @p stream_id is attached and declares nothing though its
+    /// talker's registration calls for a declaration: the participant
+    /// refused it for want of a record (its table also holds the Listeners
+    /// registered from the network), and each tick() tries again.
+    [[nodiscard]] auto listener_waits_for_room(StreamId const& stream_id) const noexcept -> bool
+    {
+        auto const* const stream = get_listener_stream(stream_id);
+        return stream != nullptr && stream->state == ListenerReservationState::Waiting &&
+            listener_state_wanted(stream_id, stream->follows) != ListenerReservationState::Waiting;
     }
 
     /// An attached stream follows @p only from @p now on, with no input
@@ -1444,40 +1462,22 @@ class MsrpHandler
 
     /// One more input attached to @p stream_id and the stream declared in
     /// @p state, Ready or Asking Failed. A declaration the participant
-    /// refuses leaves the listener table as it was before the call.
+    /// refuses (a first one, its attribute table full) leaves the input
+    /// attached and the stream Waiting, which is what is true of it, and
+    /// tick() tries again (retry_refused_listeners).
     [[nodiscard]] auto attach_declared_listener(
         StreamId const& stream_id, ListenerReservationState const state, TimePoint const now) -> StatusValue<size_t>
     {
-        auto const before = listener_record(stream_id);
         auto const idx = attach_listener_record(stream_id, state);
         if (!idx) {
             return idx;
         }
         ensure_started(now);
-        if (Status const declared = participant_.declare_listener(stream_id, listener_declaration(state), now); !declared) {
-            put_listener_back(*idx, before);
-            return failure(declared.error());
+        if (!participant_.declare_listener(stream_id, listener_declaration(state), now)) {
+            listener_streams_[*idx].state = ListenerReservationState::Waiting;
+            listener_refused_ = true;
         }
         return idx;
-    }
-
-    /// A copy of @p stream_id's entry in the listener table, when it has one.
-    [[nodiscard]] auto listener_record(StreamId const& stream_id) const -> std::optional<ListenerStreamSrpInfo>
-    {
-        size_t const idx = listener_index(stream_id);
-        return idx != listener_streams_.size() ? std::optional<ListenerStreamSrpInfo>{listener_streams_[idx]} : std::nullopt;
-    }
-
-    /// The listener table as it was before an attach the participant
-    /// refused: @p before back in entry @p idx, or the entry gone when the
-    /// stream was new to the table (a new entry is the last one).
-    void put_listener_back(size_t const idx, std::optional<ListenerStreamSrpInfo> const& before)
-    {
-        if (before.has_value()) {
-            listener_streams_[idx] = *before;
-        } else {
-            listener_streams_.erase(listener_streams_.begin() + idx, listener_streams_.end());
-        }
     }
 
     /// The Listener declaration that goes with @p state, Ready or Asking Failed.
