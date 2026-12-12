@@ -596,6 +596,41 @@ def test_blob_round_trip():
     print("  [+] blob round-trip: OK")
 
 
+def test_the_committed_test_blobs_are_their_models():
+    """statusbar/avb_entity/testdata holds the blobs of models the C++ tests
+    load (its README lists them). Each is what json2bin makes of its model
+    now, so a change to a model or to the generator that leaves a blob
+    behind fails here and not in the field."""
+    from aemxml.json_reader import read_json
+
+    top = Path(__file__).parent.parent.parent
+    testdata = top / "statusbar" / "avb_entity" / "testdata"
+    models = {
+        "entity_audio": "examples/dual.json",
+        "entity_audio_aaf": "examples/audio-aaf.json",
+        "entity_audio_tones_aaf": "examples/audio-tones-aaf.json",
+        "entity_tone": "examples/tone.json",
+        "entity_tone_aaf": "examples/tone-aaf.json",
+        "entity_tone_aaf_crf": "examples/tone-aaf-crf.json",
+        "entity_am824_aaf_bridge_mac": "examples/am824-aaf-bridge-mac.json",
+        "entity_am824_aaf_bridge_redundant": "examples/am824-aaf-bridge-redundant.json",
+        "entity_crf_generator": "examples/crf-generator.json",
+        "entity_tone_controls": "statusbar/avb_entity/testdata/entity_tone_controls.json",
+        "entity_rates": "statusbar/avb_entity/testdata/entity_rates.json",
+    }
+    stale = []
+    for blob, model in models.items():
+        entity = read_json(str(top / model), variables={"version": "0.0.0-test"})
+        descs, syms = flatten(entity)
+        if write_blob(descs, syms) != (testdata / f"{blob}.bin").read_bytes():
+            stale.append(f"{blob}.bin")
+    assert not stale, (
+        f"not what their models compile to: {stale}; write them again as "
+        f"statusbar/avb_entity/testdata/README.md says"
+    )
+    print(f"  [+] the committed test blobs are their models ({len(models)}): OK")
+
+
 def test_read_bareminimum():
     """Test reading the bareminimum.aemxml file."""
     aemxml_path = str(
@@ -3738,6 +3773,7 @@ def main():
         test_identify_capability_and_base_control_zeroing,
         test_json_variable_expansion,
         test_blob_round_trip,
+        test_the_committed_test_blobs_are_their_models,
         test_read_bareminimum,
         test_read_bareminimum_2021,
         test_write_2013_compat,

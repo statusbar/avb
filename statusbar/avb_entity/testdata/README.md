@@ -41,6 +41,11 @@ for pair in dual:entity_audio audio-aaf:entity_audio_aaf audio-tones-aaf:entity_
 done
 ```
 
+`python/aemxml/aemxml_test.py` holds each blob of this directory that has a
+model to what the model compiles to
+(`test_the_committed_test_blobs_are_their_models`), so a blob left behind
+by a change to its model or to the generator fails there.
+
 ## `entity_crf_generator.bin`
 
 `examples/crf-generator.json` compiled the same way: one CRF stream
