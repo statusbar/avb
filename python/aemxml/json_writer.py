@@ -23,6 +23,7 @@ from .model import (
     PtpPort,
     Stream,
     Timing,
+    DESCRIPTOR_INVALID,
     DESCRIPTOR_TYPE_VALUES,
     ENTITY_CAPABILITIES_NAMES,
     TALKER_CAPABILITIES_NAMES,
@@ -75,6 +76,20 @@ def _decode_sampling_rate(rate: int) -> int | dict:
     return {"base": base, "pull": pull_name}
 
 
+def _write_signal(obj) -> dict:
+    """The signal source of a control or cluster as the reader takes it.
+    The reader's default, INVALID 0, is left out. A type that has no name
+    is no descriptor a signal comes from, and is written INVALID."""
+    result: dict = {}
+    if obj.signal_type != DESCRIPTOR_INVALID or obj.signal_index:
+        result["signal_type"] = DESCRIPTOR_TYPE_VALUES.get(obj.signal_type, "INVALID")
+        if obj.signal_index:
+            result["signal_index"] = obj.signal_index
+    if obj.signal_output:
+        result["signal_output"] = obj.signal_output
+    return result
+
+
 def _write_cluster(cluster: AudioCluster) -> dict:
     """Write an audio cluster to JSON dict."""
     result: dict = {}
@@ -82,15 +97,7 @@ def _write_cluster(cluster: AudioCluster) -> dict:
         result["name"] = cluster.object_name
     if cluster.channel_count:
         result["channels"] = cluster.channel_count
-    # The reader's default source is ENTITY 0, so that one is left out.
-    if cluster.signal_type or cluster.signal_index:
-        result["signal_type"] = DESCRIPTOR_TYPE_VALUES.get(
-            cluster.signal_type, "ENTITY"
-        )
-        if cluster.signal_index:
-            result["signal_index"] = cluster.signal_index
-    if cluster.signal_output:
-        result["signal_output"] = cluster.signal_output
+    result.update(_write_signal(cluster))
     if cluster.path_latency:
         result["path_latency"] = cluster.path_latency
     if cluster.block_latency:
@@ -184,12 +191,7 @@ def _write_control(ctrl: Control) -> dict:
         result["control_type"] = f"0x{ctrl.control_type:016x}"
     if ctrl.control_value_type:
         result["value_type"] = ctrl.control_value_type
-    sig_type = DESCRIPTOR_TYPE_VALUES.get(ctrl.signal_type, "ENTITY")
-    result["signal_type"] = sig_type
-    if ctrl.signal_index:
-        result["signal_index"] = ctrl.signal_index
-    if ctrl.signal_output:
-        result["signal_output"] = ctrl.signal_output
+    result.update(_write_signal(ctrl))
     if ctrl.value_details:
         result["value_details"] = f"0x{ctrl.value_details.hex()}"
     if ctrl.symbol:

@@ -422,9 +422,14 @@ the same thing in numbers; the two forms are not mixed in one descriptor.
 `signal_output` goes with either form (the output of a splitter or
 demultiplexer, the column of a matrix).
 
-A control that acts on no signal has `"signal_type": "INVALID"`, as has a
-cluster of a stream input port. A model that gives no source gets ENTITY 0,
-the value these models have always had.
+A control, control block or cluster that gives no source reads INVALID 0.
+That is what IEEE 1722.1-2021 has for a control that acts on no signal, an
+IDENTIFY control say (7.2.22), and for a cluster of a stream input port
+(7.2.16), so neither needs a word in the model. A cluster of a stream
+output port has a source, and one whose model names none reads INVALID too:
+the model has not said where its signal comes from. ENTITY, which these
+fields read before, is no signal source in the standard; a model may still
+write `"signal_type": "ENTITY"` to get it.
 
 A control block names the last control of its internal chain with
 `final_control`, the symbol of one of its own controls, or with the number

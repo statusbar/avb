@@ -345,7 +345,9 @@ class AudioCluster:
     localized_description: LocalizedStringRef = field(
         default_factory=LocalizedStringRef
     )
-    signal_type: int = 0
+    # No source given is INVALID 0, which IEEE 1722.1-2021 7.2.16 has for a
+    # cluster of a STREAM_PORT_INPUT.
+    signal_type: int = DESCRIPTOR_INVALID
     signal_index: int = 0
     signal_output: int = 0
     path_latency: int = 0
@@ -382,7 +384,9 @@ class Control:
     control_value_type: int = 0
     control_type: int = 0  # EUI64
     reset_time: int = 0
-    signal_type: int = 0
+    # No source given is INVALID 0, which IEEE 1722.1-2021 7.2.22 has for a
+    # control that acts on no signal.
+    signal_type: int = DESCRIPTOR_INVALID
     signal_index: int = 0
     signal_output: int = 0
     value_details: bytes = b""
@@ -607,7 +611,7 @@ class ControlBlock:
     number_of_controls: int = 0
     base_control: int = 0
     final_control_index: int = 0
-    signal_type: int = 0
+    signal_type: int = DESCRIPTOR_INVALID  # no source given (7.2.33)
     signal_index: int = 0
     signal_output: int = 0
     controls: list[Control] = field(default_factory=list)

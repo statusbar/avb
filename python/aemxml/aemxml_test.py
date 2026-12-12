@@ -3153,7 +3153,7 @@ def test_json_signal_sources_by_symbol():
         2000000,
         20833,
     )
-    assert struct.unpack_from(">HHHII", wire[CLUSTER, 2], 70) == (0, 0, 0, 0, 0)
+    assert struct.unpack_from(">HHHII", wire[CLUSTER, 2], 70) == (0xFFFF, 0, 0, 0, 0)
 
     # Flattening again gives the same bytes: the symbols stay in the model.
     again, _ = flatten(entity)
@@ -3227,6 +3227,114 @@ def test_json_signal_sources_by_symbol():
         [{"name": "B", "final_control": "a", "final_control_index": 1, "controls": one}]
     )
     print("  [+] json signal sources by symbol: OK")
+
+
+def test_json_signal_source_defaults_to_invalid():
+    """A control, control block or cluster whose model gives no signal
+    source reads INVALID 0: IEEE 1722.1-2021 has that for a control that
+    acts on no signal (7.2.22, 7.2.33) and for a cluster of a
+    STREAM_PORT_INPUT (7.2.16). ENTITY, which these read before, is no
+    signal source in any of the three lists."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+    from aemxml.json_writer import write_json
+    from aemxml.model import AudioCluster, Control, ControlBlock
+
+    INVALID, ENTITY, UNIT = 0xFFFF, 0x0000, 0x0002
+    CLUSTER, CONTROL, BLOCK = 0x0014, 0x001A, 0x0025
+    for built in (Control(), ControlBlock(), AudioCluster()):
+        assert (built.signal_type, built.signal_index) == (INVALID, 0), built
+
+    blocks = [
+        {"name": "Silent", "controls": [_chain_control("none")]},
+        {
+            "name": "Old",
+            "signal_type": "ENTITY",
+            "controls": [_chain_control("entity", signal_type="ENTITY")],
+        },
+        {
+            "name": "Made here",
+            "signal_type": "AUDIO_UNIT",
+            "controls": [_chain_control("unit", signal_type="AUDIO_UNIT")],
+        },
+    ]
+    clusters = [
+        {"name": "Nothing said", "channels": 1},
+        {"name": "Old", "channels": 1, "signal_type": "ENTITY"},
+        {"name": "Index alone", "channels": 1, "signal_index": 3},
+    ]
+    entity = read_json(_signal_chain_model(blocks, clusters))
+    descs, _ = flatten(entity)
+    wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+
+    def source(desc_type: int, index: int, offset: int) -> tuple:
+        return struct.unpack_from(">HHH", wire[desc_type, index], offset)
+
+    # CONTROL 0 is the model's IDENTIFY, which acts on no signal.
+    assert source(CONTROL, 0, 98) == (INVALID, 0, 0)
+    assert source(CONTROL, 1, 98) == (INVALID, 0, 0)
+    assert source(CONTROL, 2, 98) == (ENTITY, 0, 0)
+    assert source(CONTROL, 3, 98) == (UNIT, 0, 0)
+    assert source(BLOCK, 0, 76) == (INVALID, 0, 0)
+    assert source(BLOCK, 1, 76) == (ENTITY, 0, 0)
+    assert source(BLOCK, 2, 76) == (UNIT, 0, 0)
+    assert source(CLUSTER, 0, 70) == (INVALID, 0, 0)
+    assert source(CLUSTER, 1, 70) == (ENTITY, 0, 0)
+    # An index with no type is still no source.
+    assert source(CLUSTER, 2, 70) == (INVALID, 3, 0)
+
+    # The writer leaves the default out and writes anything else, ENTITY
+    # included, so what it writes reads back the same.
+    written = json.loads(write_json(entity))
+    config = (
+        written["entity"].get("configuration") or written["entity"]["configurations"][0]
+    )
+    unit = (config.get("audio_units") or [config.get("audio_unit")])[0]
+    port = (unit.get("output_ports") or [unit.get("output_port")])[0]
+    assert "signal_type" not in port["clusters"][0]
+    assert port["clusters"][1]["signal_type"] == "ENTITY"
+    assert port["clusters"][2] == {
+        "name": "Index alone",
+        "channels": 1,
+        "signal_type": "INVALID",
+        "signal_index": 3,
+    }
+    assert "signal_type" not in config["controls"][0]
+    reread, _ = flatten(read_json(json.dumps(written)))
+    again = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in reread}
+    for i in range(3):
+        assert again[CLUSTER, i] == wire[CLUSTER, i]
+    assert again[CONTROL, 0] == wire[CONTROL, 0]
+
+    # No shipped model names ENTITY as a source, and every cluster of a
+    # stream input port of every one reads INVALID 0.
+    examples = Path(__file__).parent.parent.parent / "examples"
+    input_clusters = 0
+    for path in sorted(examples.glob("*.json")):
+        model = read_json(str(path), variables={"version": "0.0.0-test"})
+        shipped, _ = flatten(model)
+        for d in shipped:
+            offset = {CONTROL: 98, BLOCK: 76, CLUSTER: 70}.get(d.descriptor_type)
+            if offset is not None:
+                assert struct.unpack_from(">H", d.wire_bytes, offset)[0] != ENTITY, (
+                    f"{path.stem}: {d.descriptor_type:#06x} {d.descriptor_index}"
+                )
+        for config in model.configurations:
+            for unit in config.audio_units:
+                for port in unit.input_stream_ports:
+                    for cluster in port.clusters:
+                        input_clusters += 1
+                        assert (cluster.signal_type, cluster.signal_index) == (
+                            INVALID,
+                            0,
+                        ), f"{path.stem}: input cluster '{cluster.object_name}'"
+    assert input_clusters > 0
+    print(
+        f"  [+] json signal source defaults to INVALID "
+        f"({input_clusters} shipped input clusters): OK"
+    )
 
 
 def _counts_of(config_wire: bytes) -> dict[int, int]:
@@ -3959,6 +4067,7 @@ def main():
         test_json_control_values,
         test_json_signal_selector_and_control_grouping,
         test_json_signal_sources_by_symbol,
+        test_json_signal_source_defaults_to_invalid,
         test_json_control_blocks_in_an_audio_unit,
         test_the_tone_model_has_a_signal_path_to_every_stream_channel,
         test_json_matrix,

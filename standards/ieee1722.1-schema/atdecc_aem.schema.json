@@ -372,7 +372,7 @@
         "CONTROL_BLOCK",
         "INVALID"
       ],
-      "description": "Descriptor type name for signal routing references. INVALID is the type of a control that acts on no signal, and of a cluster of a STREAM_PORT_INPUT."
+      "description": "Descriptor type name for signal routing references. INVALID is the type of a control that acts on no signal, and of a cluster of a STREAM_PORT_INPUT; a control, control block or cluster that gives no source reads INVALID."
     },
     "control_value_type_name": {
       "type": "string",

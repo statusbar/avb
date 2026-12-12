@@ -248,11 +248,16 @@ def _parse_signal(obj: dict, context: str) -> tuple[int, int, int, str | None]:
     It is authored either as "signal", the symbol of the source descriptor,
     or as the "signal_type" / "signal_index" pair. A symbol is left for
     resolve_signal_symbols() once the whole model is read, since the index
-    of a descriptor is only known then; until then the type reads INVALID."""
+    of a descriptor is only known then; until then the type reads INVALID.
+
+    With neither, the source is INVALID 0: IEEE 1722.1-2021 has that for a
+    control that acts on no signal (7.2.22, 7.2.33) and for a cluster of a
+    STREAM_PORT_INPUT (7.2.16), and it is the one value that claims nothing
+    for a descriptor whose model does not say."""
     output = obj.get("signal_output", 0)
     if "signal" not in obj:
         sig_type = _parse_enum(
-            obj.get("signal_type", "ENTITY"),
+            obj.get("signal_type", "INVALID"),
             DESCRIPTOR_TYPE_NAMES,
             f"{context}.signal_type",
         )
