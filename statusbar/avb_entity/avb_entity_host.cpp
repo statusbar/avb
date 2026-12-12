@@ -611,12 +611,20 @@ void AvbEntityHost::on_link_down(uint16_t const avb_interface, TimePoint const t
 
 void AvbEntityHost::register_vlan(uint16_t const avb_interface, uint16_t const vlan_id, TimePoint const now)
 {
-    if (auto const declared = components_.mvrp(avb_interface).register_vlan(vlan_id, now); !declared) {
+    auto const declared = components_.mvrp(avb_interface).register_vlan(vlan_id, now);
+    if (declared.has_value()) {
+        return;
+    }
+    // No record for it yet is not a failure of the VLAN: the handler holds it and declares it at a
+    // tick when a record is free (after a Domain adoption, the next one). Anything else is.
+    if (declared.error() == make_error_code(nanoavb::NanoAvbError::VlanTableFull)) {
         ctl_log().warning(
-            "mvrp: VLAN {} is not declared on AVB interface {} (error {}); one there was no room for is declared when there is",
+            "mvrp: VLAN {} waits for a record on AVB interface {}: it is declared when the VLAN table has one free",
             vlan_id,
-            avb_interface,
-            declared.error().value());
+            avb_interface);
+    } else {
+        ctl_log().warning(
+            "mvrp: VLAN {} is not declared on AVB interface {} (error {})", vlan_id, avb_interface, declared.error().value());
     }
 }
 
