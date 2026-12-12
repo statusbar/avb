@@ -625,10 +625,14 @@ class MsrpHandler
     /// forgotten, each with its Leave (a listener stream goes back to waiting for its Talker
     /// attribute), and every declaration of ours goes out again with a LeaveAll, so the bridge
     /// declares again at once instead of at its own next LeaveAll (MsrpParticipant::restart_port).
-    /// Nothing before the first start.
+    /// Nothing before the first start. The hooks the flush calls
+    /// (on_talker_listener, on_listener_state_change, on_remote_talker) are
+    /// told @p now, and a Listener withdrawn with its Talker attribute
+    /// leaves at @p now.
     void restart_port(TimePoint const now)
     {
         if (started_) {
+            last_event_time_ = now;
             participant_.restart_port(now);
         }
     }

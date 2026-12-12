@@ -2118,6 +2118,108 @@ TEST(nanoavb_srp_msrp, a_handover_with_a_listener_registered_and_no_hook_tells_n
     EXPECT_TRUE(link.registered());
 }
 
+// A link that came back (restart_port) flushes what the port had registered,
+// and the flush tells the hooks: a Listener gone is told to the talker, at
+// the time the restart was called with. No tick() or packet came at that
+// time: the hook's time is the restart's own, not the last event's. When the
+// bridge declares the Listener again, that is told as any registration is.
+TEST(nanoavb_srp_msrp, a_link_restart_tells_the_talker_its_listener_went_at_the_time_of_the_restart)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    for (bool const waits : {true, false}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(waits);
+        ListenerReports reports{};
+        reports.watch(link);
+        (void)link.talker.talker_advertise(link.info(), link.now);
+        EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+        link.run(ROUNDS_PER_SECOND);
+        EXPECT_TRUE(reports.last_ready());
+        size_t const told = reports.count();
+
+        link.now += std::chrono::milliseconds{700};  // a time no tick() or packet came at
+        link.talker.restart_port(link.now);
+        EXPECT_EQ(reports.count(), told + 1);
+        EXPECT_FALSE(reports.last_ready());
+        EXPECT_EQ(reports.last_at(), link.now);
+
+        link.run(2 * ROUNDS_PER_SECOND);  // the restart's LeaveAll has the bridge declare again
+        EXPECT_TRUE(reports.last_ready());
+        EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+        EXPECT_TRUE(link.registered());
+    }
+}
+
+// The same flush on a listener's port: the Talker Advertise it had
+// registered is gone, so the attached stream goes back to Waiting and its
+// Listener leaves, both at the time of the restart; on_remote_talker hears
+// of the stream then too. The talker answers the restart's LeaveAll, and the
+// stream is Ready again.
+TEST(nanoavb_srp_msrp, a_link_restart_takes_a_listener_back_to_waiting_at_the_time_of_the_restart)
+{
+    ListenerLink link{};
+    std::vector<std::pair<ListenerReservationState, TimePoint>> moves{};
+    std::vector<TimePoint> talker_told{};
+    link.listener.set_on_listener_state_change(
+        [&moves](StreamId const&, ListenerReservationState const state, TimePoint const at) { moves.emplace_back(state, at); });
+    link.listener.set_on_remote_talker([&talker_told](StreamId const&, TimePoint const at) { talker_told.push_back(at); });
+    EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
+    link.run(8);
+    auto const attached = link.listener.listener_attach(link.sid, link.now);
+    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Ready);
+    link.run(8);
+    EXPECT_TRUE(moves.empty());  // attached Ready: the attach said so, no move followed
+
+    link.now += std::chrono::milliseconds{700};  // a time no tick() or packet came at
+    link.listener.restart_port(link.now);
+    EXPECT_EQ(moves.size(), 1U);
+    EXPECT_TRUE(!moves.empty() && moves.back().first == ListenerReservationState::Waiting);
+    EXPECT_TRUE(!moves.empty() && moves.back().second == link.now);
+    EXPECT_TRUE(!talker_told.empty() && talker_told.back() == link.now);
+
+    link.run(16);
+    EXPECT_EQ(link.state(), ListenerReservationState::Ready);
+    EXPECT_TRUE(moves.size() == 2 && moves.back().first == ListenerReservationState::Ready);
+    EXPECT_TRUE(link.talker.listener_registered(link.sid));
+}
+
+// A run ended by withdraw_all() leaves the port's registrations as they
+// were: the participant stops, it does not forget. A stream handed over in
+// the next run is told of the Listener the port still holds, as a stream new
+// to the handler is. (An entity's Link Up, which every start brings, flushes
+// them first: restart_port.)
+TEST(nanoavb_srp_msrp, a_stream_handed_over_in_a_new_run_is_told_of_the_listener_still_registered)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    TalkerLink link{};
+    ListenerReports reports{};
+    reports.watch(link);
+    (void)link.talker.talker_advertise(link.info(), link.now);
+    EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+    link.run(ROUNDS_PER_SECOND);
+    size_t const told = reports.count();
+    EXPECT_TRUE(reports.last_ready());
+
+    link.talker.withdraw_all(link.now);
+    EXPECT_FALSE(link.talker.started());
+    EXPECT_EQ(reports.count(), told);
+
+    link.now += std::chrono::seconds{1};
+    (void)link.talker.talker_advertise(link.info(), link.now);
+    EXPECT_EQ(reports.count(), told + 1);
+    EXPECT_TRUE(reports.last_ready());
+    EXPECT_EQ(reports.last_at(), link.now);
+
+    // With the port restarted first, as an entity's Link Up does, nothing is
+    // registered at the handover and nothing is told until the bridge declares again.
+    link.talker.withdraw_all(link.now);
+    link.talker.tick(link.now);  // the next run begins
+    link.talker.restart_port(link.now);
+    size_t const before = reports.count();
+    (void)link.talker.talker_advertise(link.info(), link.now);
+    EXPECT_EQ(reports.count(), before);
+}
+
 namespace {
 
 /// The number of Talker Advertise records, and of Listener records, a
