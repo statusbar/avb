@@ -271,10 +271,16 @@ class MvrpHandler
 
     /// Register a VLAN
     /// @param vlan_id The VLAN ID to register (1-4094)
-    /// @return Error if VLAN ID is invalid
+    /// @return InvalidVlanId for an id that is no VLAN, and VlanTableFull
+    /// when there is no room for it: every slot of the handler holds a VLAN
+    /// declared, or the participant refused the declaration because its
+    /// table, which also holds every VLAN the port has registered from the
+    /// network, is full. A VLAN there was no room for is not declared and
+    /// declares_vlan() says so; it waits, and a tick() declares it once there
+    /// is room, until withdraw_vlan() or withdraw_all() lets go of it.
     [[nodiscard]] auto register_vlan(uint16_t vlan_id, TimePoint now) -> Status;
 
-    /// Withdraw a VLAN registration
+    /// Withdraw a VLAN registration, or stop waiting for the room to make it
     /// @param vlan_id The VLAN ID to withdraw
     [[nodiscard]] auto withdraw_vlan(uint16_t vlan_id, TimePoint now) -> Status;
 
@@ -298,8 +304,10 @@ class MvrpHandler
     /// register_vlan() and this hold a VLAN each on their own: it is declared
     /// while either holds it, so a sink that leaves the entity's own VLAN
     /// takes nothing away, and withdraw_vlan() leaves a sink's VLAN declared.
-    /// An id outside 1 to 4094, a repeat and an id the table has no room for
-    /// are left out of the list.
+    /// An id outside 1 to 4094, a repeat and an id there is no room for (see
+    /// register_vlan) are left out of the list. The last waits: a tick()
+    /// declares it and puts it in the list once there is room, while the
+    /// sinks still use it.
     void set_sink_vlans(std::span<uint16_t const> vlans, TimePoint now);
 
     /// The VLANs set_sink_vlans() last took.
@@ -361,17 +369,30 @@ class MvrpHandler
 
     using VlanIds = statusbar::sg14::inplace_vector<uint16_t, statusbar::srp::mvrp::DefaultMvrpLimits::max_vlans>;
 
-    /// Declare @p vlan_id, whoever holds it: its slot in vlans_ and the participant's Join.
+    /// Declare @p vlan_id, whoever holds it: the participant's Join, then its
+    /// slot in vlans_. A declaration the participant refuses leaves vlans_
+    /// saying what is true: the VLAN is not declared.
     [[nodiscard]] auto declare(uint16_t vlan_id, TimePoint now) -> Status;
+    /// The participant's Join for @p vlan_id, the participant started for
+    /// it when this is the run's first use. False when it was refused.
+    [[nodiscard]] auto join(uint16_t vlan_id, TimePoint now) -> bool;
+    /// The slot @p vlan_id is declared in: its own, a free one, or one a
+    /// withdrawn VLAN left. Null when every slot holds a VLAN declared.
+    [[nodiscard]] auto slot_for(uint16_t vlan_id) noexcept -> VlanInfo*;
     /// Withdraw @p vlan_id, which nobody holds any more.
     auto undeclare(uint16_t vlan_id, TimePoint now) -> Status;
-    /// @p vlan_id of a new sink list goes into @p next, declared when nobody held it.
-    void take_sink_vlan(VlanIds& next, uint16_t vlan_id, TimePoint now);
-    /// The end of a run: nobody holds a VLAN.
+    /// @p vlan_id of a new sink list goes into @p next, declared when nobody
+    /// held it, or into @p waiting when there was no room to declare it.
+    void take_sink_vlan(VlanIds& next, VlanIds& waiting, uint16_t vlan_id, TimePoint now);
+    /// The VLANs of @p waiting there is now room for, declared and moved to @p held.
+    void declare_waiting(VlanIds& waiting, VlanIds& held, TimePoint now);
+    /// The end of a run: nobody holds a VLAN or waits for one.
     void release_holds() noexcept
     {
         entity_vlans_.clear();
         sink_vlans_.clear();
+        entity_waiting_.clear();
+        sink_waiting_.clear();
     }
 
     MvrpCallbacks callbacks_;
@@ -382,6 +403,10 @@ class MvrpHandler
     VlanIds entity_vlans_{};
     /// The VLANs set_sink_vlans() holds.
     VlanIds sink_vlans_{};
+    /// The VLANs register_vlan() was asked for with no room to declare them.
+    VlanIds entity_waiting_{};
+    /// The VLANs of the sinks' list there was no room to declare.
+    VlanIds sink_waiting_{};
     statusbar::srp::mvrp::MvrpParticipant participant_;
     bool started_{false};
 };

@@ -126,7 +126,7 @@ TEST(nanoavb_srp_mvrp, register_vlan_table_full)
 TEST(nanoavb_srp_mvrp, register_vlan_reclaims_withdrawn_slot)
 {
     MvrpHandler handler{statusbar::srp::mvrp::MvrpConfig{}};
-    auto const now = TimePoint{std::chrono::seconds{1}};
+    auto now = TimePoint{std::chrono::seconds{1}};
 
     for (uint16_t vid = 1; vid <= 16; ++vid) {
         EXPECT_TRUE(handler.register_vlan(vid, now).has_value());
@@ -138,8 +138,16 @@ TEST(nanoavb_srp_mvrp, register_vlan_reclaims_withdrawn_slot)
     EXPECT_EQ(handler.get_vlan_state(8), VlanState::Unregistered);
     EXPECT_EQ(handler.vlans().size(), 16);
 
-    // A new VLAN reclaims the withdrawn slot instead of being rejected.
-    EXPECT_TRUE(handler.register_vlan(17, now).has_value());
+    // The participant holds the withdrawn VLAN's record until its Leave has
+    // gone out: a new VLAN asked for before then has no record to go into,
+    // and is not said to be declared. It waits, and takes the withdrawn
+    // VLAN's slot at the tick() after the Leave.
+    EXPECT_FALSE(handler.register_vlan(17, now).has_value());
+    EXPECT_EQ(handler.get_vlan_state(17), VlanState::Unregistered);
+    for (int tick = 0; tick < 10; ++tick) {
+        now += std::chrono::milliseconds{100};
+        handler.tick(now);
+    }
     EXPECT_EQ(handler.get_vlan_state(17), VlanState::Pending);
     EXPECT_EQ(handler.vlans().size(), 16);
     // The withdrawn VLAN is gone; a live VLAN is untouched.
@@ -1453,7 +1461,7 @@ TEST(nanoavb_srp_mvrp, a_repeat_and_an_id_that_is_no_vlan_are_left_out_of_the_si
 TEST(nanoavb_srp_mvrp, a_sink_vlan_the_table_has_no_room_for_is_taken_once_there_is_room)
 {
     MvrpHandler handler{statusbar::srp::mvrp::MvrpConfig{}};
-    auto const now = TimePoint{std::chrono::seconds{1}};
+    auto now = TimePoint{std::chrono::seconds{1}};
     for (uint16_t vid = 1; vid <= 16; ++vid) {
         EXPECT_TRUE(handler.register_vlan(vid, now).has_value());
     }
@@ -1461,8 +1469,12 @@ TEST(nanoavb_srp_mvrp, a_sink_vlan_the_table_has_no_room_for_is_taken_once_there
     EXPECT_EQ(handler.sink_vlans().size(), 1U);  // 3 is declared already; 17 has no slot
     EXPECT_EQ(handler.get_vlan_state(17), VlanState::Unregistered);
 
+    // Room is made, and the tick() after the withdrawn VLAN's Leave takes it.
     EXPECT_TRUE(handler.withdraw_vlan(8, now).has_value());
-    handler.set_sink_vlans(std::array<uint16_t, 2>{17, 3}, now);
+    for (int tick = 0; tick < 10; ++tick) {
+        now += std::chrono::milliseconds{100};
+        handler.tick(now);
+    }
     EXPECT_EQ(handler.sink_vlans().size(), 2U);
     EXPECT_EQ(handler.get_vlan_state(17), VlanState::Pending);
     EXPECT_EQ(handler.get_vlan_state(3), VlanState::Pending);
@@ -1485,6 +1497,165 @@ TEST(nanoavb_srp_mvrp, withdraw_all_leaves_nobody_holding_a_vlan)
     EXPECT_EQ(handler.get_vlan_state(2), VlanState::Pending);
     handler.set_sink_vlans({}, now);
     EXPECT_EQ(handler.get_vlan_state(2), VlanState::Unregistered);
+}
+
+//
+// A VLAN the participant has no record for
+//
+namespace {
+
+/// The number of VLAN records a participant made with the default
+/// configuration holds: its own declarations and what it registers from the
+/// network share them.
+constexpr auto VLAN_RECORDS = static_cast<uint16_t>(statusbar::srp::mvrp::MvrpConfig{}.max_vlans);
+
+/// An MVRPDU (IEEE 802.1Q 11.2.3.1) with one VID vector of one value: @p vid
+/// with @p event, three-packed alone (the event times 36).
+[[nodiscard]] auto vid_pdu(uint16_t const vid, statusbar::srp::mrp::AttributeEvent const event) -> std::array<uint8_t, 12>
+{
+    auto const packed = static_cast<uint8_t>(static_cast<uint8_t>(event) * 36);
+    return {
+        0x00,
+        0x01,
+        0x02,
+        0x00,
+        0x01,
+        static_cast<uint8_t>(vid >> 8),
+        static_cast<uint8_t>(vid & 0xFFU),
+        packed,
+        0x00,
+        0x00,
+        0x00,
+        0x00};
+}
+
+/// An MvrpHandler on a port whose bridge declares VLANs to it, and every PDU
+/// the handler sent.
+struct VlanPort
+{
+    static constexpr uint16_t OTHER_VLANS = 0x200;  ///< the first of the VLANs the bridge declares
+    static constexpr uint16_t OURS = 0x123;
+    TimePoint now{std::chrono::seconds{1}};
+    std::vector<std::vector<uint8_t>> sent{};
+    MvrpHandler handler{statusbar::srp::mvrp::MvrpConfig{}, MvrpCallbacks{.send_packet = [this](std::span<uint8_t const> pdu) {
+                            sent.emplace_back(pdu.begin(), pdu.end());
+                            return true;
+                        }}};
+
+    /// The bridge sends @p event for @p count other VLANs.
+    void bridge_says(statusbar::srp::mrp::AttributeEvent const event, uint16_t const count)
+    {
+        for (uint16_t n = 0; n < count; ++n) {
+            handler.receive_packet(vid_pdu(static_cast<uint16_t>(OTHER_VLANS + n), event), now);
+        }
+    }
+
+    void run(std::chrono::milliseconds const span)
+    {
+        for (auto const end = now + span; now < end;) {
+            now += std::chrono::milliseconds{100};
+            handler.tick(now);
+        }
+    }
+
+    /// Whether a PDU sent since the last call names VLAN OURS.
+    [[nodiscard]] auto took_ours_to_the_wire() -> bool
+    {
+        std::array<uint8_t, 2> const vid{static_cast<uint8_t>(OURS >> 8), static_cast<uint8_t>(OURS & 0xFFU)};
+        auto const pdus = std::exchange(sent, {});
+        return std::ranges::any_of(pdus, [&vid](auto const& pdu) { return !std::ranges::search(pdu, vid).empty(); });
+    }
+};
+
+}  // namespace
+
+// The participant's VLAN records hold what the port registers from the
+// network as well as what it declares. When the network's VLANs have filled
+// them the participant refuses a VLAN of ours it has no record of.
+// register_vlan() then fails, the VLAN is not declared and nothing of it
+// reaches the wire: the handler does not say Pending of a VLAN no Join will
+// go out for. The VLAN waits, and a tick() declares it when the network's
+// VLANs have left their records.
+TEST(nanoavb_srp_mvrp, a_vlan_the_participant_refuses_is_not_declared_until_there_is_room)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    VlanPort port{};
+    port.bridge_says(AttributeEvent::JoinIn, VLAN_RECORDS);
+    EXPECT_TRUE(port.handler.peer_declares_vlan(VlanPort::OTHER_VLANS));
+
+    auto const refused = port.handler.register_vlan(VlanPort::OURS, port.now);
+    EXPECT_FALSE(refused.has_value());
+    EXPECT_TRUE(!refused.has_value() && refused.error() == make_error_code(NanoAvbError::VlanTableFull));
+    EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
+    port.run(std::chrono::seconds{2});
+    EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
+    EXPECT_FALSE(port.took_ours_to_the_wire());
+
+    port.bridge_says(AttributeEvent::Lv, VLAN_RECORDS);
+    port.run(std::chrono::seconds{3});  // the Lv and the LeaveTime
+    EXPECT_TRUE(port.handler.declares_vlan(VlanPort::OURS));
+    EXPECT_TRUE(port.took_ours_to_the_wire());
+
+    // Held by the entity from then on: withdrawn, it goes.
+    EXPECT_TRUE(port.handler.withdraw_vlan(VlanPort::OURS, port.now).has_value());
+    EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
+}
+
+// One record left is enough: the refusal is the full table's and nothing else's.
+TEST(nanoavb_srp_mvrp, a_vlan_is_declared_while_the_participant_has_one_record_left)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    VlanPort port{};
+    port.bridge_says(AttributeEvent::JoinIn, static_cast<uint16_t>(VLAN_RECORDS - 1));
+    EXPECT_TRUE(port.handler.register_vlan(VlanPort::OURS, port.now).has_value());
+    EXPECT_TRUE(port.handler.declares_vlan(VlanPort::OURS));
+    port.run(std::chrono::seconds{1});
+    EXPECT_TRUE(port.took_ours_to_the_wire());
+}
+
+// A VLAN that waits for room is let go of by withdraw_vlan() and by
+// withdraw_all(): the room that comes later declares nothing.
+TEST(nanoavb_srp_mvrp, a_vlan_withdrawn_while_it_waits_for_room_is_not_declared_later)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    for (bool const all : {false, true}) {
+        VlanPort port{};
+        port.bridge_says(AttributeEvent::JoinIn, VLAN_RECORDS);
+        EXPECT_FALSE(port.handler.register_vlan(VlanPort::OURS, port.now).has_value());
+        if (all) {
+            port.handler.withdraw_all(port.now);
+        } else {
+            EXPECT_TRUE(port.handler.withdraw_vlan(VlanPort::OURS, port.now).has_value());
+        }
+        port.bridge_says(AttributeEvent::Lv, VLAN_RECORDS);
+        port.run(std::chrono::seconds{3});
+        EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
+        EXPECT_FALSE(port.took_ours_to_the_wire());
+    }
+}
+
+// The same for a sink's VLAN (Milan v1.3 4.4.1), which has no caller to fail
+// to: it stays out of the list while it is not declared, enters it at the
+// tick() that declares it, and is forgotten when the sinks no longer use it.
+TEST(nanoavb_srp_mvrp, a_sink_vlan_the_participant_refuses_enters_the_list_when_there_is_room)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    for (bool const still_used : {true, false}) {
+        VlanPort port{};
+        port.bridge_says(AttributeEvent::JoinIn, VLAN_RECORDS);
+        port.handler.set_sink_vlans(std::array<uint16_t, 1>{VlanPort::OURS}, port.now);
+        EXPECT_TRUE(port.handler.sink_vlans().empty());
+        EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
+        if (!still_used) {
+            port.handler.set_sink_vlans({}, port.now);
+        }
+
+        port.bridge_says(AttributeEvent::Lv, VLAN_RECORDS);
+        port.run(std::chrono::seconds{3});
+        EXPECT_EQ(port.handler.declares_vlan(VlanPort::OURS), still_used);
+        EXPECT_EQ(port.handler.sink_vlans().size(), still_used ? 1U : 0U);
+        EXPECT_EQ(port.took_ours_to_the_wire(), still_used);
+    }
 }
 
 //
