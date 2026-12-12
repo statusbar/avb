@@ -262,19 +262,25 @@ class MvrpParticipantT
         if (vid == 0 || vid > 4094) {
             return failure(make_error_code(tsn::TsnError::invalid_vlan_id));
         }
-        auto* rec_ptr = find_or_create_vlan(vid);
+        auto* rec_ptr = find_or_create_vlan(vid, config_.max_vlans);
         if (rec_ptr == nullptr) {
             return failure(make_error_code(tsn::TsnError::attribute_table_full));
         }
-        auto& rec = *rec_ptr;
+        declare_on(*rec_ptr, now);
+        port_.timers().start_join(now);
+        return success();
+    }
+
+    /// The Applicant of @p rec is told New! for a VLAN the port did not
+    /// declare, Join! for one it did.
+    static void declare_on(AttributeRecord<VlanIdentifierFirstValue>& rec, TimePoint now)
+    {
         bool const is_new = (rec.operation == Operation::Register) &&
             (rec.applicant_sm.current_state() == applicant_sm::Def::State::Start ||
              rec.applicant_sm.current_state() == applicant_sm::Def::State::Vo);
         rec.operation = Operation::Declare;
         auto const event = is_new ? applicant_sm::Def::Event::New : applicant_sm::Def::Event::Join;
         mrp::dispatch_applicant(rec, event, now);
-        port_.timers().start_join(now);
-        return success();
     }
 
     /// Withdraw @p vid: its Leave goes out at the next opportunity. A VID
@@ -289,6 +295,21 @@ class MvrpParticipantT
             }
         }
     }
+
+    /// Keep @p count of the VLAN records for the VLANs this port declares
+    /// itself. The table also holds every VLAN the port registers from the
+    /// network, from link-up on, and a station may declare its own later
+    /// (after a Domain adopted from the wire moved it to another VLAN, at
+    /// the latest): on a network with as many VLANs as the table has records
+    /// there would be none left for it. A record is kept only while the
+    /// port declares fewer VLANs than @p count: each VLAN it declares, or is
+    /// still to send the Leave of, is one of them. While one is kept the
+    /// network's VLANs hold the others and no more: a VLAN the port has
+    /// withdrawn, which the bridge still declares, would be one too many of
+    /// them and is forgotten once its Leave has gone, so the VLAN that
+    /// replaces it has its record. Zero, the default, keeps nothing.
+    void set_own_vlan_records(size_t const count) noexcept { own_vlan_records_ = count; }
+    [[nodiscard]] auto own_vlan_records() const noexcept -> size_t { return own_vlan_records_; }
 
     // -------------------- Query API --------------------
 
@@ -394,7 +415,42 @@ class MvrpParticipantT
         }
     }
 
+    /// Whether @p rec is of a VLAN this port declares, or still owes the Leave of.
+    [[nodiscard]] static auto is_own(AttributeRecord<VlanIdentifierFirstValue> const& rec) noexcept -> bool
+    {
+        using S = applicant_sm::Def::State;
+        auto const s = rec.applicant_sm.current_state();
+        return rec.operation == Operation::Declare && s != S::Start && s != S::Lo && !applicant_sm::Def::is_observer(s);
+    }
+
+    /// The records the network's VLANs may fill: all but those kept for
+    /// VLANs of the port's own that have no record yet (set_own_vlan_records).
+    [[nodiscard]] auto vlan_records_for_peer() const noexcept -> size_t
+    {
+        auto const present = static_cast<size_t>(std::ranges::count_if(vlans_, is_own));
+        size_t const kept = own_vlan_records_ - std::min(own_vlan_records_, present);
+        return config_.max_vlans - std::min(config_.max_vlans, kept);
+    }
+
+    /// A VLAN this port withdrew and the bridge still declares becomes one
+    /// of the network's records. When that makes them more than they may
+    /// fill, it is forgotten: the record it held is the one kept for the
+    /// VLAN the port declares next.
+    void forget_a_withdrawn_vlan_over_the_networks_share()
+    {
+        auto const others = static_cast<size_t>(std::ranges::count_if(vlans_, [](auto const& rec) { return !is_own(rec); }));
+        if (others <= vlan_records_for_peer()) {
+            return;
+        }
+        auto const withdrawn = [](auto const& rec) { return rec.operation == Operation::Declare && !is_own(rec); };
+        if (auto* const rec = std::ranges::find_if(vlans_, withdrawn); rec != vlans_.end()) {
+            vlans_.erase(rec);
+        }
+    }
+
     MvrpConfig config_;
+    // VLAN records kept for the port's own declarations (set_own_vlan_records).
+    size_t own_vlan_records_{0};
     statusbar::sg14::inplace_vector<AttributeRecord<VlanIdentifierFirstValue>, Limits::max_vlans> vlans_;
     PortState port_;
     SendPduFn send_pdu_{};
@@ -618,11 +674,17 @@ class MvrpParticipantT
         if (rx.applicant == applicant_sm::Def::Event::Count) {
             return;
         }
-        auto* rec_ptr = find_or_create_vlan(vid);
-        if (rec_ptr == nullptr) {
-            return;  // peer attribute, table full — silently drop
+        // A peer's VLAN with no record to be had is dropped in silence.
+        if (auto* const rec = find_or_create_vlan(vid, vlan_records_for_peer()); rec != nullptr) {
+            apply_rx_events(*rec, rx, now);
         }
-        auto& rec = *rec_ptr;
+    }
+
+    /// The Applicant and Registrar events of one received value, on its
+    /// record, and the observers told of what the Registrar made of it.
+    void apply_rx_events(AttributeRecord<VlanIdentifierFirstValue>& rec, detail_mvrp::RxEvents const& rx, TimePoint now)
+    {
+        uint16_t const vid = rec.first_value.get_vid();
         bool const was_registered = (rec.registrar_sm.current_state() == registrar_sm::Def::State::In);
         mrp::dispatch_applicant(rec, rx.applicant, now);
         if (rx.registrar != registrar_sm::Def::Event::Count) {
@@ -750,14 +812,17 @@ class MvrpParticipantT
         }
     }
 
-    auto find_or_create_vlan(uint16_t vid) -> AttributeRecord<VlanIdentifierFirstValue>*
+    /// The record of @p vid, made when there is none and the table holds
+    /// fewer than @p limit: all of it for a VLAN this port declares,
+    /// vlan_records_for_peer() for one registered from the network.
+    auto find_or_create_vlan(uint16_t vid, size_t const limit) -> AttributeRecord<VlanIdentifierFirstValue>*
     {
         for (auto& rec : vlans_) {
             if (rec.first_value.get_vid() == vid) {
                 return &rec;
             }
         }
-        if (vlans_.size() >= config_.max_vlans) {
+        if (vlans_.size() >= limit) {
             return nullptr;
         }
         AttributeRecord<VlanIdentifierFirstValue> rec{};
@@ -770,6 +835,7 @@ class MvrpParticipantT
     {
         auto const new_end = std::remove_if(vlans_.begin(), vlans_.end(), [](auto const& rec) { return rec.is_dead(); });
         vlans_.erase(new_end, vlans_.end());
+        forget_a_withdrawn_vlan_over_the_networks_share();
     }
 
     void notify_vlan_registered(uint16_t vid, Operation op)

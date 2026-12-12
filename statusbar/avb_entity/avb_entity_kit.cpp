@@ -137,6 +137,17 @@ void AvbEntityKit::route_streams_by_interface()
         components.set_listener_stream_interface(spec.index, spec.avb_interface_index < count ? spec.avb_interface_index : 0);
     }
     keep_talker_records();
+    keep_vlan_records();
+}
+
+void AvbEntityKit::keep_vlan_records()
+{
+    // The VLANs a bridge declares arrive from link-up on, in the records the entity's own VLAN
+    // needs one of. The VLAN it registers at a start has its record then; the one a Domain adopted
+    // from the wire moves it to (follow_domain) comes later, to a table the network may have filled.
+    for (uint16_t i = 0; i < host_.avb_interface_count(); ++i) {
+        host_.components().mvrp(i).keep_vlan_records(1);
+    }
 }
 
 void AvbEntityKit::keep_talker_records()

@@ -1658,6 +1658,97 @@ TEST(nanoavb_srp_mvrp, a_sink_vlan_the_participant_refuses_enters_the_list_when_
     }
 }
 
+namespace {
+
+/// How many of the first @p count other VLANs the bridge declares the port has registered.
+[[nodiscard]] auto other_vlans_registered(VlanPort const& port, uint16_t const count) -> int
+{
+    int registered = 0;
+    for (uint16_t n = 0; n < count; ++n) {
+        registered += port.handler.peer_declares_vlan(static_cast<uint16_t>(VlanPort::OTHER_VLANS + n)) ? 1 : 0;
+    }
+    return registered;
+}
+
+}  // namespace
+
+// A port told to keep a VLAN record for its own VLAN has one the network
+// cannot take: the bridge's VLANs fill the others and no more. The entity's
+// VLAN is then declared at once on a network that would have filled the
+// table, where a port that keeps nothing is refused and waits.
+TEST(nanoavb_srp_mvrp, a_record_kept_for_the_ports_own_vlan_outlasts_a_network_that_fills_the_table)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    for (size_t const kept : {size_t{0}, size_t{1}}) {
+        VlanPort port{};
+        port.handler.keep_vlan_records(kept);
+        EXPECT_EQ(port.handler.vlan_records_kept(), kept);
+        port.bridge_says(AttributeEvent::JoinIn, VLAN_RECORDS);
+        EXPECT_EQ(other_vlans_registered(port, VLAN_RECORDS), static_cast<int>(VLAN_RECORDS - kept));
+
+        EXPECT_EQ(port.handler.register_vlan(VlanPort::OURS, port.now).has_value(), kept == 1);
+        EXPECT_EQ(port.handler.declares_vlan(VlanPort::OURS), kept == 1);
+        port.run(std::chrono::seconds{1});
+        EXPECT_EQ(port.took_ours_to_the_wire(), kept == 1);
+        EXPECT_EQ(other_vlans_registered(port, VLAN_RECORDS), static_cast<int>(VLAN_RECORDS - kept));
+    }
+}
+
+// A record is kept only while the port declares no VLAN. With its own
+// declared first, the network's VLANs take every other record, as they do
+// on a port that keeps nothing.
+TEST(nanoavb_srp_mvrp, a_vlan_record_kept_is_not_kept_twice_once_the_vlan_is_declared)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    for (size_t const kept : {size_t{0}, size_t{1}}) {
+        VlanPort port{};
+        port.handler.keep_vlan_records(kept);
+        EXPECT_TRUE(port.handler.register_vlan(VlanPort::OURS, port.now).has_value());
+        port.bridge_says(AttributeEvent::JoinIn, VLAN_RECORDS);
+        EXPECT_EQ(other_vlans_registered(port, VLAN_RECORDS), VLAN_RECORDS - 1);
+        EXPECT_TRUE(port.handler.declares_vlan(VlanPort::OURS));
+    }
+}
+
+// A Domain adopted from the wire moves the entity to another VLAN: the old
+// one is withdrawn and the new one registered in one call. The bridge goes
+// on declaring the old VLAN, as it does while any other station is in it,
+// so its record stays, the network's from then on, and on a full table the
+// new VLAN has none. A port that keeps a record forgets the VLAN it
+// withdrew once its Leave has gone, the network's VLANs being one too many
+// with it, and the new VLAN is declared within the second. A port that
+// keeps none waits for a VLAN of the network's to leave.
+TEST(nanoavb_srp_mvrp, the_vlan_that_replaces_the_ports_own_takes_the_record_kept_for_it)
+{
+    using statusbar::srp::mrp::AttributeEvent;
+    constexpr uint16_t NEXT = 0x124;
+    for (size_t const kept : {size_t{0}, size_t{1}}) {
+        VlanPort port{};
+        port.handler.keep_vlan_records(kept);
+        EXPECT_TRUE(port.handler.register_vlan(VlanPort::OURS, port.now).has_value());
+        auto const bridge_declares = [&port] {
+            port.handler.receive_packet(vid_pdu(VlanPort::OURS, AttributeEvent::JoinIn), port.now);
+            port.bridge_says(AttributeEvent::JoinIn, VLAN_RECORDS);  // one more than there are records for
+        };
+        bridge_declares();
+        port.run(std::chrono::seconds{1});
+        EXPECT_EQ(other_vlans_registered(port, VLAN_RECORDS), VLAN_RECORDS - 1);
+
+        (void)port.took_ours_to_the_wire();
+        EXPECT_TRUE(port.handler.withdraw_vlan(VlanPort::OURS, port.now).has_value());
+        EXPECT_FALSE(port.handler.register_vlan(NEXT, port.now).has_value());  // the old VLAN's Leave has yet to go
+        for (int tenth = 0; tenth < 10; ++tenth) {
+            port.run(std::chrono::milliseconds{100});
+            bridge_declares();
+        }
+        EXPECT_TRUE(port.took_ours_to_the_wire());  // its Leave, sent before it was forgotten
+        EXPECT_EQ(port.handler.declares_vlan(NEXT), kept == 1);
+        EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
+        EXPECT_EQ(port.handler.peer_declares_vlan(VlanPort::OURS), kept == 0);
+        EXPECT_EQ(other_vlans_registered(port, VLAN_RECORDS), VLAN_RECORDS - 1);
+    }
+}
+
 //
 // Sender lifetime: one trampoline to the callbacks in force
 //

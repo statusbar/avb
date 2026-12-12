@@ -285,6 +285,18 @@ class MvrpHandler
     /// is room, until withdraw_vlan() or withdraw_all() lets go of it.
     [[nodiscard]] auto register_vlan(uint16_t vlan_id, TimePoint now) -> Status;
 
+    /// Keep @p vlans of the participant's VLAN records for the VLANs this
+    /// port declares (MvrpParticipant::set_own_vlan_records): the VLANs the
+    /// bridge declares, which arrive from link-up on, cannot take them. An
+    /// entity keeps one, for the VLAN of its SR class Domain, told before
+    /// the link comes up; a VLAN that replaces it (a Domain adopted from the
+    /// wire) then has the record of the one it replaces once that one's
+    /// Leave has gone, and a tick() declares it. A sink's VLAN counts as the
+    /// port's own while it is declared and has no record kept for it: it
+    /// waits for room when there is none. Zero, the default, keeps nothing.
+    void keep_vlan_records(size_t const vlans) noexcept { participant_.set_own_vlan_records(vlans); }
+    [[nodiscard]] auto vlan_records_kept() const noexcept -> size_t { return participant_.own_vlan_records(); }
+
     /// Withdraw a VLAN registration, or stop waiting for the room to make it
     /// @param vlan_id The VLAN ID to withdraw
     [[nodiscard]] auto withdraw_vlan(uint16_t vlan_id, TimePoint now) -> Status;
