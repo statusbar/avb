@@ -2627,6 +2627,25 @@ namespace {
 
 }  // namespace
 
+// The Talker Failed records are the network's too, and a listener learns of
+// a failed talker from one alone. A port holds sixteen by default, as many
+// as the participant can: the fifth failed stream of a network is registered
+// like the first, and an input attached to it asks failed and reports why.
+TEST(nanoavb_srp_msrp, a_listener_of_the_fifth_failed_stream_of_the_network_asks_failed)
+{
+    EXPECT_EQ(statusbar::srp::msrp::MsrpConfig{}.max_talker_failed, statusbar::srp::msrp::DefaultMsrpLimits::max_talker_failed);
+    TalkerLink link{};
+    for (uint16_t n = 0; n < 5; ++n) {
+        EXPECT_TRUE(link.bridge.declare_talker_failed(other_failed(n), link.now).has_value());
+    }
+    link.run(ROUNDS_PER_SECOND);
+
+    auto const attached = link.talker.listener_attach(other_stream(4), link.now);
+    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::AskingFailed);
+    auto const talker = link.talker.registered_talker(other_stream(4));
+    EXPECT_TRUE(talker.has_value() && talker->failed);
+}
+
 namespace {
 
 /// A TalkerLink's stream handed over and a Listener Ready declared for it by

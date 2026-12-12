@@ -164,10 +164,15 @@ struct MsrpConfig
     /// (max_local_talker_streams + max_interesting_stream_ids).
     size_t max_talker_advertise = std::max<size_t>(16, MAX_ENTITY_STREAMS + 8);  // the entity's streams and peers
 
-    /// Maximum TalkerFailed records. Almost always peer-observed —
-    /// a bridge or upstream endpoint reporting a reservation failure
-    /// for a stream it could not forward.
-    size_t max_talker_failed = 4;
+    /// Maximum TalkerFailed records. Almost always peer-observed: a bridge
+    /// or upstream endpoint reporting a reservation failure for a stream it
+    /// could not forward, whether or not this station listens to it. A
+    /// Talker Failed with no record is dropped in silence, and an input
+    /// bound to that stream then waits where it should declare Asking
+    /// Failed: so as many as the participant can hold. The port's own
+    /// Talker Failed for a latency that grew (declare_talker_advertise)
+    /// takes one too.
+    size_t max_talker_failed = DefaultMsrpLimits::max_talker_failed;
 
     /// Maximum Listener attribute records (both locally declared
     /// and peer-observed). Sizing guidance:
