@@ -2082,6 +2082,63 @@ TEST(nanoavb_srp_msrp, a_waiting_talker_the_participant_refuses_stays_waiting_un
     EXPECT_TRUE(link.bridge.find_registered_talker_advertise(link.sid)->destination_address == link.info().dest_address);
 }
 
+namespace {
+
+/// How many of the first @p count other streams the talker's port has registered.
+[[nodiscard]] auto other_streams_registered(TalkerLink const& link, uint16_t const count) -> int
+{
+    int registered = 0;
+    for (uint16_t n = 0; n < count; ++n) {
+        registered += link.talker.listener_state_wanted(other_stream(n)) == ListenerReservationState::Ready ? 1 : 0;
+    }
+    return registered;
+}
+
+}  // namespace
+
+// A port told how many talker streams it will be handed keeps a record for
+// each: the network's streams take the others and no more. The handover is
+// then taken on a network that would have filled the table, the Listener
+// registered for the stream is told of, and the bridge registers the stream.
+TEST(nanoavb_srp_msrp, records_kept_for_the_talkers_streams_outlast_a_network_that_fills_the_table)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    for (bool const waits : {true, false}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(waits);
+        link.talker.keep_talker_records(1);
+        EXPECT_EQ(link.talker.talker_records_kept(), 1U);
+        ListenerReports reports{};
+        reports.watch(link);
+        EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+        other_streams_arrive(link, TALKER_RECORDS);
+        EXPECT_EQ(other_streams_registered(link, TALKER_RECORDS), TALKER_RECORDS - 1);
+
+        EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+        EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+        EXPECT_EQ(reports.count(), 1U);
+        link.run(ROUNDS_PER_SECOND);
+        EXPECT_TRUE(link.registered());
+        EXPECT_EQ(other_streams_registered(link, TALKER_RECORDS), TALKER_RECORDS - 1);
+    }
+}
+
+// A record is kept only for a stream that has none yet. With the port's
+// stream declared first, the network's streams take every other record, as
+// they do on a port that keeps nothing.
+TEST(nanoavb_srp_msrp, a_record_kept_is_not_kept_twice_once_the_stream_is_declared)
+{
+    for (size_t const kept : {size_t{0}, size_t{1}}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(false);
+        link.talker.keep_talker_records(kept);
+        EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+        other_streams_arrive(link, TALKER_RECORDS);
+        EXPECT_EQ(other_streams_registered(link, TALKER_RECORDS), TALKER_RECORDS - 1);
+        EXPECT_TRUE(link.registered());
+    }
+}
+
 // The Listener records are shared in the same way. An input whose Listener
 // declaration the participant refuses is not attached: the call fails, the
 // handler has no record of the stream and nothing is declared. With room,

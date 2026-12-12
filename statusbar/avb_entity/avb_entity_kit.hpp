@@ -579,6 +579,9 @@ class AvbEntityKit
     /// kept for start() to report (check_avb_interfaces).
     void add_further_interfaces();
     void route_streams_by_interface();
+    /// Each interface's MSRP keeps a Talker Advertise record for every talker stream routed to it
+    /// (MsrpHandler::keep_talker_records). route_streams_by_interface() calls it.
+    void keep_talker_records();
     /// start() refuses an entity that could not add its interfaces, whose further interface is the
     /// first one again (check_distinct_interfaces), or whose model puts a stream on an AVB_INTERFACE no
     /// network interface is configured for: invalid_argument, said in the log.

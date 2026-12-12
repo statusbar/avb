@@ -649,6 +649,18 @@ class MsrpHandler
     void set_talker_addresses_valid(bool const valid) noexcept { talker_addresses_valid_ = valid; }
     [[nodiscard]] auto talker_addresses_valid() const noexcept -> bool { return talker_addresses_valid_; }
 
+    /// Keep @p streams of the participant's Talker Advertise records for the
+    /// talker streams this port will be handed. The participant registers
+    /// every stream its bridge declares, from link-up on, in the table its
+    /// own declarations go into, and an entity hands its streams over later
+    /// (after gPTP has a grandmaster and its addresses are defended): on a
+    /// network with as many streams as the table has records there would be
+    /// none left for talker_advertise(). Told before the link comes up, with
+    /// the number of talker streams the entity has on this port. Zero, the
+    /// default, keeps nothing.
+    void keep_talker_records(size_t const streams) noexcept { participant_.set_own_talker_advertise_records(streams); }
+    [[nodiscard]] auto talker_records_kept() const noexcept -> size_t { return participant_.own_talker_advertise_records(); }
+
     /// A PROBE_TX_COMMAND (IEEE 1722.1's CONNECT_TX_COMMAND) for talker
     /// stream @p stream_id arrived at @p now. Remembered for
     /// TALKER_PROBE_VALIDITY whether or not the stream has been handed to

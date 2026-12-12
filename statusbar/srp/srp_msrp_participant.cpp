@@ -434,6 +434,31 @@ auto MsrpParticipantT<Limits>::find_or_create_talker_advertise(tsn::StreamId con
 }
 
 template <class Limits>
+auto MsrpParticipantT<Limits>::find_or_create_registered_talker_advertise(tsn::StreamId const& id)
+    -> AttributeRecord<TalkerAdvertiseFirstValue>*
+{
+    return find_or_create(
+        talker_adv_,
+        talker_advertise_records_for_peer(),
+        id,
+        [](auto const& r) { return r.first_value.stream_id; },
+        [](auto& r, auto const& k) { r.first_value.stream_id = k; });
+}
+
+/// A record is the port's own while the port declares its value, or holds
+/// the StreamID for a value that waits or has left (35.2.2.8).
+template <class Limits>
+auto MsrpParticipantT<Limits>::talker_advertise_records_for_peer() const noexcept -> size_t
+{
+    auto const own = [](auto const& rec) {
+        return is_actively_declared(rec) || rec.pending_first_value.has_value() || rec.pending_not_before.has_value();
+    };
+    auto const present = static_cast<size_t>(std::count_if(talker_adv_.begin(), talker_adv_.end(), own));
+    size_t const kept = own_talker_advertise_records_ - std::min(own_talker_advertise_records_, present);
+    return config_.max_talker_advertise - std::min(config_.max_talker_advertise, kept);
+}
+
+template <class Limits>
 auto MsrpParticipantT<Limits>::find_or_create_talker_failed(tsn::StreamId const& id) -> AttributeRecord<TalkerFailedFirstValue>*
 {
     return find_or_create(
@@ -1393,7 +1418,7 @@ void MsrpParticipantT<Limits>::handle_talker_advertise_rx(
         [this, registrar_event](TalkerAdvertiseFirstValue const& fv) {
             supersede_talker_registration(
                 talker_failed_, fv.stream_id, registrar_event, [](auto const& rec) { return rec.first_value.advertise.stream_id; });
-            return find_or_create_talker_advertise(fv.stream_id);
+            return find_or_create_registered_talker_advertise(fv.stream_id);
         },
         [this](TalkerAdvertiseFirstValue const& fv) { notify_talker_advertise(fv, Operation::Register); },
         [this](TalkerAdvertiseFirstValue const& fv) { defer_talker_leave(fv.stream_id); });

@@ -537,6 +537,22 @@ class MsrpParticipantT
     /// no timers are running. Use to schedule a poll/epoll wait.
     [[nodiscard]] auto next_deadline() const noexcept -> TimePoint;
 
+    // -------------------- Records kept for the port's own declarations --------------------
+
+    /// Keep @p count Talker Advertise records for this port's own
+    /// declarations. The table holds what the port declares and what it
+    /// registers from its peer alike, and a bridge declares every stream of
+    /// its network to an end station, from link-up on: on a network with as
+    /// many streams as the table has records, they would take every one
+    /// before the port declares its own. A Talker Advertise registered from
+    /// the peer is given a record only while that leaves @p count free, less
+    /// the port's own that already have one. One that is not is dropped, as
+    /// it is when the table is full: the peer declares it again at the next
+    /// LeaveAll. Zero, the default, keeps nothing.
+    void set_own_talker_advertise_records(size_t const count) noexcept { own_talker_advertise_records_ = count; }
+
+    [[nodiscard]] auto own_talker_advertise_records() const noexcept -> size_t { return own_talker_advertise_records_; }
+
     // -------------------- Interesting Stream ID pruning --------------------
 
     /// Enable or disable the optional Interesting Stream ID pruning
@@ -654,6 +670,8 @@ class MsrpParticipantT
     // insert-sorted for add(). Capacity fixed at compile time.
     //
     bool pruning_enabled_{false};
+    // Talker Advertise records kept for the port's own declarations (set_own_talker_advertise_records).
+    size_t own_talker_advertise_records_{0};
     // Sticky-Listener workaround (see set_redeclare_registered_listeners). When
     // true, registered Listener attributes are re-declared like our own.
     bool redeclare_registered_listeners_{false};
@@ -1072,6 +1090,14 @@ class MsrpParticipantT
     // servicing a peer-observed attribute should silently drop.
     //
     auto find_or_create_talker_advertise(tsn::StreamId const& id) -> AttributeRecord<TalkerAdvertiseFirstValue>*;
+    /// The same for a Talker Advertise registered from the peer: nullptr
+    /// also when a new record would take one of those kept for the port's
+    /// own declarations (set_own_talker_advertise_records).
+    auto find_or_create_registered_talker_advertise(tsn::StreamId const& id) -> AttributeRecord<TalkerAdvertiseFirstValue>*;
+    /// How many records the Talker Advertise table may hold once a record
+    /// new to it is the peer's: all of them, less those kept for the port's
+    /// own declarations that have no record yet.
+    [[nodiscard]] auto talker_advertise_records_for_peer() const noexcept -> size_t;
     auto find_or_create_talker_failed(tsn::StreamId const& id) -> AttributeRecord<TalkerFailedFirstValue>*;
     auto find_or_create_listener(tsn::StreamId const& id) -> ListenerRecord*;
     auto find_or_create_domain(uint8_t sr_class_id) -> AttributeRecord<DomainFirstValue>*;

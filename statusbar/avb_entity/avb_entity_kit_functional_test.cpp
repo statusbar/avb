@@ -6960,6 +6960,33 @@ TEST(avb_entity_kit_two_interfaces, a_stream_on_the_second_interface_is_routed_a
     EXPECT_EQ(single->host().components().aem_handler.milan_info()->features_flags & atdecc::MVU_FEATURE_REDUNDANCY, 0U);
 }
 
+// Each interface's MSRP is told, before any link is up, how many talker
+// streams it will be handed, and keeps a Talker Advertise record for each:
+// the streams a large network declares arrive from link-up on and would
+// otherwise take every record before the entity hands its own over. What is
+// kept is what is handed over later, interface by interface.
+TEST(avb_entity_kit_two_interfaces, each_interface_keeps_a_talker_record_for_each_stream_it_is_handed)
+{
+    using std::chrono::seconds;
+    for (char const* const profile : {"classic", "milan13"}) {
+        KitUnderTest kit{two_interface_config(profile), std::nullopt, second_stream_on_interface_1};
+        auto const& components = kit->host().components();
+        auto const kept_0 = components.msrp(0).talker_records_kept();
+        auto const kept_1 = components.msrp(1).talker_records_kept();
+        EXPECT_EQ(kept_1, size_t{1});
+        EXPECT_EQ(kept_0 + kept_1, kit.talker_specs().size());
+
+        EXPECT_TRUE(kit.start(TimePoint{seconds{1}}));
+        for (uint16_t const i : {uint16_t{0}, uint16_t{1}}) {
+            kit->on_link_up(i, TimePoint{seconds{2}});
+            kit->on_gptp_announce(i, TimePoint{seconds{3}}, true);
+        }
+        EXPECT_EQ(components.msrp(0).talker_streams().size(), kept_0);
+        EXPECT_EQ(components.msrp(1).talker_streams().size(), kept_1);
+        EXPECT_TRUE(kit.stop(TimePoint{seconds{4}}));
+    }
+}
+
 // Two interfaces whose MACs cannot be read fall back on the entity id alike: the interface in the
 // StreamID keeps their streams apart.
 TEST(avb_entity_kit_two_interfaces, two_unreadable_macs_still_name_the_streams_apart)
