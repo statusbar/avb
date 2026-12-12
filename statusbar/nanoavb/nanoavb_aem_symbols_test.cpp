@@ -369,7 +369,88 @@ TEST(aem_symbols, generator_version_is_current)
 {
     // Every refinement above bumps the version so stored tables and
     // project files authored against v1 keep resolving through v1.
-    EXPECT_EQ(AEM_SYMBOL_GENERATOR_VERSION, 3U);
+    EXPECT_EQ(AEM_SYMBOL_GENERATOR_VERSION, 4U);
+}
+
+namespace {
+
+/// A configuration that owns CONTROL 0 (IDENTIFY) and 1 (GAIN) itself and
+/// two CONTROL_BLOCKs, each of a GAIN and a MUTE: CONTROL 2 and 3, 4 and 5.
+/// No unit. The counts are what the configuration declares.
+auto strips_of_a_configuration(std::uint16_t const counted_controls, std::uint16_t const counted_blocks) -> TestModel
+{
+    TestModel m;
+    DescriptorEntity e;
+    m.add(DESCRIPTOR_ENTITY, 0, make_const_span(e));
+    DescriptorConfiguration cfg;
+    (void)cfg.push_descriptor_count({.descriptor_type = DESCRIPTOR_CONTROL, .count = counted_controls});
+    (void)cfg.push_descriptor_count({.descriptor_type = DESCRIPTOR_CONTROL_BLOCK, .count = counted_blocks});
+    m.add(DESCRIPTOR_CONFIGURATION, 0, make_const_span(cfg).first(cfg.wire_size()));
+    std::uint16_t index = 0;
+    for (auto const& type :
+         {CONTROL_TYPE_IDENTIFY, CONTROL_TYPE_GAIN, CONTROL_TYPE_GAIN, CONTROL_TYPE_MUTE, CONTROL_TYPE_GAIN, CONTROL_TYPE_MUTE}) {
+        m.add_control(index++, type);
+    }
+    for (std::uint16_t b = 0; b < 2; ++b) {
+        DescriptorControlBlock block;
+        block.base_control = static_cast<std::uint16_t>(2 + 2 * b);
+        block.number_of_controls = 2;
+        m.add(DESCRIPTOR_CONTROL_BLOCK, b, make_const_span(block));
+    }
+    return m;
+}
+
+}  // namespace
+
+// IEEE 1722.1-2021 7.2.2 has the configuration count the descriptors it owns
+// itself. Its control blocks are cfgN/cb<ordinal>, and a block's controls are
+// the block's alone: scoped under it, with the configuration's own controls
+// beside the blocks.
+TEST(aem_symbols, a_configurations_control_blocks_scope_their_controls)
+{
+    auto const m = strips_of_a_configuration(2, 2);
+    auto const symbols = derive_aem_symbols(m.descriptors);
+    auto ctl = control_symbols(symbols);
+    EXPECT_TRUE(ctl[0] == "cfg0/ctl:identify/0");
+    EXPECT_TRUE(ctl[1] == "cfg0/ctl:gain/0");
+    EXPECT_TRUE(ctl[2] == "cfg0/cb0/ctl:gain/0");
+    EXPECT_TRUE(ctl[3] == "cfg0/cb0/ctl:mute/0");
+    EXPECT_TRUE(ctl[4] == "cfg0/cb1/ctl:gain/0");
+    EXPECT_TRUE(ctl[5] == "cfg0/cb1/ctl:mute/0");
+    for (std::uint16_t b = 0; b < 2; ++b) {
+        auto const* block = find_symbol(symbols, DESCRIPTOR_CONTROL_BLOCK, b);
+        EXPECT_TRUE(block != nullptr && !block->orphan && block->symbol == "cfg0/cb" + std::to_string(b));
+    }
+    EXPECT_TRUE(std::ranges::none_of(symbols, [](AemSymbol const& s) { return s.orphan; }));
+}
+
+// An entity that counts every CONTROL of the configuration, the blocks' among
+// them, names the same descriptors the same way: a control a block names is
+// the block's whichever way the entity reads 7.2.2.
+TEST(aem_symbols, an_entity_that_counts_the_blocks_controls_too_gets_the_same_symbols)
+{
+    auto const owned_only = strips_of_a_configuration(2, 2);
+    auto const counted_all = strips_of_a_configuration(6, 2);
+    EXPECT_TRUE(
+        control_symbols(derive_aem_symbols(owned_only.descriptors)) ==
+        control_symbols(derive_aem_symbols(counted_all.descriptors)));
+}
+
+// A block the configuration does not count and no unit names is reached by
+// nothing: it and the controls it alone names are orphans (rule 6).
+TEST(aem_symbols, a_control_block_no_owner_counts_is_an_orphan_with_its_controls)
+{
+    auto const m = strips_of_a_configuration(2, 1);
+    auto const symbols = derive_aem_symbols(m.descriptors);
+    auto ctl = control_symbols(symbols);
+    EXPECT_TRUE(ctl[2] == "cfg0/cb0/ctl:gain/0");
+    EXPECT_TRUE(ctl[3] == "cfg0/cb0/ctl:mute/0");
+    auto const* second = find_symbol(symbols, DESCRIPTOR_CONTROL_BLOCK, 1);
+    EXPECT_TRUE(second != nullptr && second->orphan);
+    for (std::uint16_t index : {std::uint16_t{4}, std::uint16_t{5}}) {
+        auto const* control = find_symbol(symbols, DESCRIPTOR_CONTROL, index);
+        EXPECT_TRUE(control != nullptr && control->orphan);
+    }
 }
 
 //

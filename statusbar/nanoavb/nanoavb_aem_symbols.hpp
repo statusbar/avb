@@ -41,10 +41,14 @@
 //      JDKS) take their registry name as the segment —
 //      ctl:meyer_erase_identity/0 where v2 wrote ctl:001cab000010002f/0.
 //      Unregistered vendor types keep the EUI-64.
+//   4  The CONTROL_BLOCKs the CONFIGURATION declares in descriptor_counts
+//      become cfgN/cb<ordinal> (v3 left them orphans), and the controls
+//      such a block names are scoped under it, cfgN/cb<b>/ctl:<type>/<n>,
+//      where v3 took them for the configuration's own (cfgN/ctl:...).
 
 namespace statusbar::nanoavb {
 
-inline constexpr std::uint32_t AEM_SYMBOL_GENERATOR_VERSION = 3;
+inline constexpr std::uint32_t AEM_SYMBOL_GENERATOR_VERSION = 4;
 
 struct AemSymbol
 {

@@ -162,6 +162,17 @@ struct Walker
         }
     }
 
+    /// CONTROL_BLOCK @p block_index is @p block_symbol, and the controls it
+    /// names are its own, scoped under it.
+    void claim_block(
+        std::uint16_t config, std::uint16_t block_index, std::string const& block_symbol, AemRawDescriptor const& block_raw)
+    {
+        (void)claim(config, DESCRIPTOR_CONTROL_BLOCK, block_index, block_symbol);
+        DescriptorControlBlock block;
+        span_load_padded(block, block_raw.bytes);
+        claim_controls(config, block_symbol, block.base_control.get(), block.number_of_controls.get());
+    }
+
     /// Descriptors of @p type in [base, base+count) get "<owner>/<segment><ordinal>".
     void claim_range(
         std::uint16_t config,
@@ -382,50 +393,105 @@ struct Walker
         }
     }
 
-    /// Top-level controls: the CONFIGURATION's descriptor_counts declares
-    /// how many CONTROLs it owns directly (Clause 7.2.2) but not which
-    /// indexes, so the first `count` controls no owner reached — in index
-    /// order — are the configuration's; anything beyond stays an orphan.
-    void claim_configuration_controls(std::uint16_t config, std::string const& cfg_symbol)
+    /// The CONFIGURATION descriptor of @p config, whatever index it was
+    /// stored under.
+    AemRawDescriptor const* configuration_descriptor(std::uint16_t config) const
     {
-        AemRawDescriptor const* raw = find(config, DESCRIPTOR_CONFIGURATION, config);
-        if (raw == nullptr) {
-            for (auto const& [key, candidate] : by_key) {
-                if (std::get<0>(key) == config && std::get<1>(key) == DESCRIPTOR_CONFIGURATION) {
-                    raw = candidate;
-                    break;
-                }
+        if (auto const* raw = find(config, DESCRIPTOR_CONFIGURATION, config); raw != nullptr) {
+            return raw;
+        }
+        for (auto const& [key, candidate] : by_key) {
+            if (std::get<0>(key) == config && std::get<1>(key) == DESCRIPTOR_CONFIGURATION) {
+                return candidate;
             }
         }
+        return nullptr;
+    }
+
+    /// How many descriptors of @p type the CONFIGURATION's descriptor_counts
+    /// declare: the ones it owns directly (Clause 7.2.2).
+    std::uint16_t declared_by_configuration(std::uint16_t config, std::uint16_t type) const
+    {
+        auto const* raw = configuration_descriptor(config);
         if (raw == nullptr) {
-            return;
+            return 0;
         }
         DescriptorConfiguration cfg;
         span_load_padded(cfg, raw->bytes);
-        std::uint16_t declared = 0;
         for (auto const& entry : cfg.used_descriptor_counts()) {
-            if (entry.descriptor_type.get() == DESCRIPTOR_CONTROL) {
-                declared = entry.count.get();
-                break;
+            if (entry.descriptor_type.get() == type) {
+                return entry.count.get();
             }
         }
+        return 0;
+    }
 
+    /// Whether @p key is a descriptor of @p type in @p config that no owner
+    /// has claimed.
+    bool unclaimed(Key const& key, std::uint16_t config, std::uint16_t type) const
+    {
+        return std::get<0>(key) == config && std::get<1>(key) == type && !symbols.contains(key);
+    }
+
+    /// The configuration's own CONTROL_BLOCKs. descriptor_counts declares
+    /// how many it owns directly but not which indexes, so the first
+    /// `count` blocks no unit reached, in index order, are its own; a
+    /// block beyond that stays an orphan. Each is cfgN/cb<ordinal> and
+    /// claims the controls it names: they are the block's alone, scoped
+    /// under it as under a unit's block, whether the entity counts them
+    /// with the configuration's own or not.
+    void claim_configuration_blocks(std::uint16_t config, std::string const& cfg_symbol)
+    {
+        std::uint16_t const declared = declared_by_configuration(config, DESCRIPTOR_CONTROL_BLOCK);
+        std::uint16_t ordinal = 0;
+        for (auto const& [key, block_raw] : by_key) {
+            if (ordinal == declared) {
+                break;
+            }
+            if (unclaimed(key, config, DESCRIPTOR_CONTROL_BLOCK)) {
+                claim_block(config, std::get<2>(key), cfg_symbol + "/cb" + std::to_string(ordinal), *block_raw);
+                ++ordinal;
+            }
+        }
+    }
+
+    /// "<control_type>/<ordinal>" for the CONTROL @p raw, the ordinal
+    /// counted in @p ordinals among its siblings of the same type (rule 3).
+    static std::string type_and_ordinal(AemRawDescriptor const& raw, std::map<std::string, unsigned>& ordinals)
+    {
+        DescriptorControl c;
+        span_load_padded(c, raw.bytes);
+        auto segment = control_type_segment(c.control_type);
+        return segment + "/" + std::to_string(ordinals[segment]++);
+    }
+
+    /// The configuration's own CONTROLs: descriptor_counts declares how
+    /// many it owns directly (Clause 7.2.2) but not which indexes, so the
+    /// first `count` controls no owner reached, in index order, are the
+    /// configuration's; anything beyond stays an orphan.
+    void claim_own_controls(std::uint16_t config, std::string const& cfg_symbol)
+    {
+        std::uint16_t declared = declared_by_configuration(config, DESCRIPTOR_CONTROL);
         std::map<std::string, unsigned> ordinals;
         for (auto const& [key, control_raw] : by_key) {
             if (declared == 0) {
                 break;
             }
-            auto [key_config, type, index] = key;
-            if (key_config != config || type != DESCRIPTOR_CONTROL || symbols.contains(key)) {
-                continue;
+            if (unclaimed(key, config, DESCRIPTOR_CONTROL)) {
+                auto symbol = cfg_symbol + "/ctl:" + type_and_ordinal(*control_raw, ordinals);
+                (void)claim(config, DESCRIPTOR_CONTROL, std::get<2>(key), std::move(symbol));
+                --declared;
             }
-            DescriptorControl c;
-            span_load_padded(c, control_raw->bytes);
-            auto segment = control_type_segment(c.control_type);
-            auto ordinal = ordinals[segment]++;
-            (void)claim(config, DESCRIPTOR_CONTROL, index, cfg_symbol + "/ctl:" + segment + "/" + std::to_string(ordinal));
-            --declared;
         }
+    }
+
+    /// What the configuration owns directly. Its control blocks come
+    /// first, so a control a block names is the block's and what is left
+    /// for the configuration's count is its own.
+    void claim_configuration_controls(std::uint16_t config, std::string const& cfg_symbol)
+    {
+        claim_configuration_blocks(config, cfg_symbol);
+        claim_own_controls(config, cfg_symbol);
     }
 };
 
