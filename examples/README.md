@@ -126,6 +126,28 @@ the configuration's. A CONTROL_BLOCK holds controls and cannot hold another
 block, so there is no one descriptor for the eight together; a controller
 that wants them under one heading makes it from their names.
 
+The model also says how a tone's signal runs, in the signal source fields of
+the descriptors it passes (`signal_type`, `signal_index`). Read from the
+stream back to the oscillator, for tone *n*:
+
+```
+STREAM_OUTPUT 0 (aaf_out), channel n-1
+  AUDIO_MAP of STREAM_PORT_OUTPUT 0: stream 0 channel n-1 = cluster n-1 channel 0
+    AUDIO_CLUSTER "Output n"     signal: CONTROL_BLOCK n-1
+      CONTROL_BLOCK "Tone n"     final_control_index: the mute; signal: AUDIO_UNIT 0
+        CONTROL "Tone n Mute"        signal: CONTROL "Tone n Gain"
+        CONTROL "Tone n Gain"        signal: CONTROL "Tone n Frequency"
+        CONTROL "Tone n Frequency"   signal: AUDIO_UNIT 0
+```
+
+The frequency control stands for the oscillator. Its signal and the block's
+are the audio unit's, which is what IEEE 1722.1-2021 has for "a signal which
+is sourced internally from the Unit". A cluster that takes a control block
+as its source takes the output of the block's final control. Every latency
+field of the path (`block_latency` of the controls and the cluster,
+`path_latency` of the cluster) is zero: none has been measured or worked out
+yet.
+
 `AvbEntityAudioIO` binds the three symbols of each of its first eight tones
 (`statusbar/avb_entity/avb_entity_tone_controls.hpp`). A tone that has a
 control starts at the value the control holds in the model, and a

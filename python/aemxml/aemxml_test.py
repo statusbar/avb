@@ -3194,6 +3194,69 @@ def test_json_signal_sources_by_symbol():
     print("  [+] json signal sources by symbol: OK")
 
 
+def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
+    """audio-tones-aaf: each channel of the AAF stream output is mapped to a
+    cluster whose signal is one tone's control block, and the chain inside
+    the block runs from the mute back through the gain to the oscillator's
+    frequency control, whose signal is made in the audio unit."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+
+    path = Path(__file__).parent.parent.parent / "examples" / "audio-tones-aaf.json"
+    entity = read_json(path.read_text(), variables={"version": "0.0.0-test"})
+    descs, symbols = flatten(entity)
+    wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+    name = {(s.descriptor_type, s.descriptor_index): s.symbol_name for s in symbols}
+    UNIT, PORT_OUT, CLUSTER, MAP, CONTROL, BLOCK = 0x02, 0x0F, 0x14, 0x17, 0x1A, 0x25
+    aaf_out = next(i for (t, i), n in name.items() if t == 0x0006 and n == "aaf_out")
+
+    def chain_of(cluster_index: int) -> list[str]:
+        """The symbols of the controls a cluster's signal passes, from the
+        cluster back to the audio unit."""
+        source = struct.unpack_from(">HHH", wire[CLUSTER, cluster_index], 70)
+        assert source[0] == BLOCK and source[2] == 0, source
+        count, base, final = struct.unpack_from(">HHH", wire[BLOCK, source[1]], 70)
+        block_source = struct.unpack_from(">HHH", wire[BLOCK, source[1]], 76)
+        chain = []
+        at = (CONTROL, final, 0)
+        while at[0] == CONTROL:
+            assert base <= at[1] < base + count, (at, base, count)
+            assert at[1] not in [c for c, _ in chain], "a loop in the chain"
+            chain.append((at[1], name[CONTROL, at[1]]))
+            at = struct.unpack_from(">HHH", wire[CONTROL, at[1]], 98)
+        # The chain takes in every control of the block and starts where the
+        # block says its signal comes from.
+        assert len(chain) == count and at == block_source == (UNIT, 0, 0), (at, chain)
+        assert name[BLOCK, source[1]] == chain[0][1].rsplit("_", 1)[0], chain
+        return [symbol for _, symbol in chain]
+
+    # STREAM_PORT_OUTPUT: clusters count/base @12, maps count/base @16.
+    n_clusters, base_cluster, n_maps, base_map = struct.unpack_from(
+        ">HHHH", wire[PORT_OUT, 0], 12
+    )
+    assert (n_clusters, n_maps) == (8, 1)
+    audio_map = wire[MAP, base_map]
+    offset, n_mappings = struct.unpack_from(">HH", audio_map, 4)
+    assert n_mappings == 8
+    seen = set()
+    for m in range(n_mappings):
+        stream, stream_ch, cluster, cluster_ch = struct.unpack_from(
+            ">HHHH", audio_map, offset + 8 * m
+        )
+        assert stream == aaf_out and cluster_ch == 0 and cluster < n_clusters
+        tone = stream_ch + 1
+        assert chain_of(base_cluster + cluster) == [
+            f"tone_{tone}_mute",
+            f"tone_{tone}_gain_dbfs",
+            f"tone_{tone}_frequency_hz",
+        ]
+        seen.add(stream_ch)
+    assert seen == set(range(8))
+    print("  [+] The tone model has a signal path to every stream channel: OK")
+
+
 def test_json_matrix():
     """MATRIX + MATRIX_SIGNAL authoring: typed values, derived
     number_of_values, and contiguous MATRIX_SIGNAL indices with derived
@@ -3712,6 +3775,7 @@ def main():
         test_json_control_values,
         test_json_signal_selector_and_control_grouping,
         test_json_signal_sources_by_symbol,
+        test_the_tone_model_has_a_signal_path_to_every_stream_channel,
         test_json_matrix,
         test_json_mixer_and_inline_controls,
         test_duplicate_symbols_rejected,
