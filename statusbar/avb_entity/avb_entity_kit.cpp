@@ -1322,7 +1322,7 @@ void AvbEntityKit::follow_domain(uint16_t const avb_interface, DomainInfo const&
     // on the interface whose Domain it is.
     if (uint16_t const old_vlan = current_vlan_id(avb_interface); domain.sr_class_vid != old_vlan) {
         (void)host_.components().mvrp(avb_interface).withdraw_vlan(old_vlan, now);
-        (void)host_.components().mvrp(avb_interface).register_vlan(domain.sr_class_vid, now);
+        host_.register_vlan(avb_interface, domain.sr_class_vid, now);
     }
     move_talker_streams_to(avb_interface, domain, now);
     (void)host_.components().aem_handler.notify_avb_info_changed(avb_interface);
@@ -2338,7 +2338,7 @@ void AvbEntityKit::restore_srp_state(TimePoint const now)
         // The VID in force, registered on every start: stop() withdraws it with
         // the rest, but the Domain adopted from the wire outlives a stop, and
         // MVRP must say what the MSRP Domain declares.
-        (void)host_.components().mvrp(i).register_vlan(current_vlan_id(i), now);
+        host_.register_vlan(i, current_vlan_id(i), now);
     }
 }
 
@@ -2545,7 +2545,12 @@ void AvbEntityKit::restore_talker_holds(TimePoint const now)
     kept_talker_advertises_ = *saved;
     for (auto const& one : kept_talker_advertises_) {
         auto const info = talker_srp_info(one);
-        (void)msrp_of_stream_id(info.stream_id).talker_hold_after_restart(info, now);
+        if (auto const held = msrp_of_stream_id(info.stream_id).talker_hold_after_restart(info, now); !held) {
+            // No Talker Advertise record for it: more streams saved than this entity has (the port keeps
+            // one for each of its own). The stream, handed over with other parameters, is not held back.
+            host_.ctl_log().warning(
+                "msrp: a saved Talker Advertise could not be held (error {}); its stream is not held back", held.error().value());
+        }
     }
 }
 

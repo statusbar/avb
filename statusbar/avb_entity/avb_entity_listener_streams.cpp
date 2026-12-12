@@ -1619,6 +1619,15 @@ auto ListenerStreams::attach_ready(
     // the handler waits with nothing declared and declares Ready when it
     // appears; a registered Talker Failed gets Asking Failed.
     auto const result = components_.msrp(avb_interface).listener_attach(to_stream_id(stream_id), now, only);
+    if (!result.has_value() && logger_) {
+        // Not "waits for that Talker attribute": the input is not attached at all, and no Talker
+        // attribute arriving later declares anything for it.
+        logger_->warning(
+            "msrp: stream {:016x} could not be attached on AVB interface {} (error {}): no Listener is declared for it",
+            stream_id.to_uint64(),
+            avb_interface,
+            result.error().value());
+    }
     return result.has_value() && *result == nanoavb::ListenerReservationState::Ready;
 }
 

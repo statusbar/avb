@@ -414,6 +414,11 @@ class AvbEntityHost
         return components_.mvrp_handler.peer_declares_vlan(vlan_id);
     }
 
+    /// Declare @p vlan_id over MVRP on @p avb_interface (MvrpHandler::register_vlan). A VLAN that is
+    /// not declared is logged: the bridge keeps the port out of it, and the streams on it are dropped.
+    /// One there was no room for is declared by the handler when there is. Reactor thread.
+    void register_vlan(uint16_t avb_interface, uint16_t vlan_id, TimePoint now);
+
     // --- Typed stream hooks (the stream-specific bits of the SM wiring) ---------
 
     /// Called when MSRP enters the advertise state, AFTER the host has declared the

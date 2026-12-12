@@ -609,6 +609,17 @@ void AvbEntityHost::on_link_down(uint16_t const avb_interface, TimePoint const t
     r.supervisor.handle_event(r.supervisor_ctx, nanoavb::supervisor_sm::Def::Event::LinkDown, time);
 }
 
+void AvbEntityHost::register_vlan(uint16_t const avb_interface, uint16_t const vlan_id, TimePoint const now)
+{
+    if (auto const declared = components_.mvrp(avb_interface).register_vlan(vlan_id, now); !declared) {
+        ctl_log().warning(
+            "mvrp: VLAN {} is not declared on AVB interface {} (error {}); one there was no room for is declared when there is",
+            vlan_id,
+            avb_interface,
+            declared.error().value());
+    }
+}
+
 void AvbEntityHost::restart_srp(uint16_t const i, TimePoint const time)
 {
     // A Link Up after a Link Down: what the bridge declared before is gone with the link, and it

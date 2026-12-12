@@ -241,7 +241,7 @@ auto AvbEntityStereoIO::bring_up_control_plane(net::MessageReactor& reactor, Tim
     }
     wire_stream_callbacks();
     // The VID, registered on every start: stop() withdraws it with the rest.
-    (void)host_.components().mvrp_handler.register_vlan(config_.vlan_id, now);
+    host_.register_vlan(0, config_.vlan_id, now);
     return success();
 }
 

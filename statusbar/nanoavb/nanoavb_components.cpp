@@ -986,7 +986,9 @@ auto NanoAvbComponentsBuilder::build(sm::TimePoint const now) -> StatusValue<std
         std::move(entity_model_), adp_config_, talker_max_streams_, talker_max_listeners_, listener_max_streams_);
 
     // Post-construction setup that needs builder-supplied values.
-    (void)components->mvrp_handler.register_vlan(default_vlan_id_, now);
+    if (auto const declared = components->mvrp_handler.register_vlan(default_vlan_id_, now); !declared) {
+        return failure(declared.error());
+    }
     components->msrp_handler.set_domain(sr_domain_);
 
     return success(std::move(components));
