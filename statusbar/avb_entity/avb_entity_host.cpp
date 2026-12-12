@@ -627,7 +627,9 @@ void AvbEntityHost::restart_srp(uint16_t const i, TimePoint const time)
     (void)components_.msrp(i).return_to_configured_domain(time);
     components_.msrp(i).restart_port(time);
     components_.mvrp(i).restart_port(time);
-    (void)components_.msrp(i).declare_domain(time);
+    if (!components_.msrp(i).declare_domain(time)) {
+        ctl_log().warning("msrp: an SR class Domain was refused on AVB interface {}: its attribute table is full", i);
+    }
 }
 
 void AvbEntityHost::release_adp(uint16_t const avb_interface, TimePoint const time)
@@ -856,7 +858,9 @@ void AvbEntityHost::wire_msrp_talker_callbacks(uint16_t const i)
             // includes this port in the SRP domain; otherwise inbound Talker Advertise
             // declarations are converted to Talker Failed (failure_code 8). This is
             // generic; the per-stream reservations are the entity's job (the hook).
-            (void)components_.msrp(i).declare_domain(time);
+            if (!components_.msrp(i).declare_domain(time)) {
+                ctl_log().warning("msrp: an SR class Domain was refused on AVB interface {}: its attribute table is full", i);
+            }
             advertise_streams(i, time);
         },
         // A listener ready for one of our streams: the kit's talker gate and

@@ -1495,7 +1495,7 @@ struct TalkerLink
     std::vector<std::vector<uint8_t>> talker_out{};
     std::vector<std::vector<uint8_t>> bridge_out{};
     statusbar::tsn::StreamId sid{Eui48{0x00, 0x01, 0x02, 0x03, 0x04, 0x05}, 3};
-    statusbar::srp::msrp::MsrpParticipant bridge{statusbar::srp::msrp::MsrpConfig{}, 0x7a12};
+    statusbar::srp::msrp::MsrpParticipant bridge{bridge_config(), 0x7a12};
     MsrpHandler<> talker{statusbar::srp::msrp::MsrpConfig{}, MsrpCallbacks{.send_packet = [this](std::span<uint8_t const> p) {
                              talker_out.emplace_back(p.begin(), p.end());
                              return true;
@@ -1509,6 +1509,18 @@ struct TalkerLink
         });
         bridge.start(now);
         talker.set_talker_waits_for_listener(true);
+    }
+
+    /// The bridge holds more Talker Advertise records than the talker does,
+    /// as many as the participant can be built with: it can declare enough
+    /// streams to fill the talker's table and still register the talker's
+    /// own. A value it withdrew keeps its record for the hold of IEEE 802.1Q
+    /// 35.2.2.8.
+    [[nodiscard]] static auto bridge_config() -> statusbar::srp::msrp::MsrpConfig
+    {
+        statusbar::srp::msrp::MsrpConfig config{};
+        config.max_talker_advertise = statusbar::srp::msrp::DefaultMsrpLimits::max_talker_advertise;
+        return config;
     }
 
     void run(int const rounds)
@@ -1920,6 +1932,231 @@ TEST(nanoavb_srp_msrp, a_handover_with_a_listener_registered_and_no_hook_tells_n
     EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
     link.run(ROUNDS_PER_SECOND);
     EXPECT_TRUE(link.registered());
+}
+
+namespace {
+
+/// The number of Talker Advertise records, and of Listener records, a
+/// participant made with the default configuration holds: its own
+/// declarations and what it registers from the network share them.
+constexpr auto TALKER_RECORDS = static_cast<uint16_t>(statusbar::srp::msrp::MsrpConfig{}.max_talker_advertise);
+constexpr auto LISTENER_RECORDS = static_cast<uint16_t>(statusbar::srp::msrp::MsrpConfig{}.max_listeners);
+
+/// Stream @p n of another station of the network.
+[[nodiscard]] auto other_stream(uint16_t const n) -> statusbar::tsn::StreamId
+{
+    return statusbar::tsn::StreamId{Eui48{0x00, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e}, n};
+}
+
+[[nodiscard]] auto other_advertise(uint16_t const n) -> statusbar::srp::msrp::TalkerAdvertiseFirstValue
+{
+    statusbar::srp::msrp::TalkerAdvertiseFirstValue fv{};
+    fv.stream_id = other_stream(n);
+    fv.destination_address = Eui48{0x91, 0xe0, 0xf0, 0x00, 0x40, static_cast<uint8_t>(n)};
+    fv.vlan_identifier = statusbar::srp::msrp::default_sr_class_vid;
+    fv.max_frame_size = 416;
+    fv.max_interval_frames = 1;
+    return fv;
+}
+
+/// The bridge declares the Talker Advertises of @p count other streams, and
+/// the talker's port has registered them a second later.
+void other_streams_arrive(TalkerLink& link, uint16_t const count)
+{
+    for (uint16_t n = 0; n < count; ++n) {
+        EXPECT_TRUE(link.bridge.declare_talker_advertise(other_advertise(n), link.now).has_value());
+    }
+    link.run(ROUNDS_PER_SECOND);
+}
+
+/// The bridge withdraws them, and two seconds later (the Lv and the
+/// LeaveTime) the talker's port holds none.
+void other_streams_leave(TalkerLink& link, uint16_t const count)
+{
+    for (uint16_t n = 0; n < count; ++n) {
+        EXPECT_TRUE(link.bridge.withdraw_talker(other_stream(n), link.now).has_value());
+    }
+    link.run(2 * ROUNDS_PER_SECOND);
+}
+
+/// The talker of a ListenerLink declares the Listeners of @p count other
+/// streams, and the listener's port has registered them a second later.
+void other_listeners_arrive(ListenerLink& link, uint16_t const count)
+{
+    for (uint16_t n = 0; n < count; ++n) {
+        EXPECT_TRUE(
+            link.talker.declare_listener(other_stream(n), statusbar::srp::msrp::ListenerDeclaration::Ready, link.now).has_value());
+    }
+    link.run(8);
+}
+
+void other_listeners_leave(ListenerLink& link, uint16_t const count)
+{
+    for (uint16_t n = 0; n < count; ++n) {
+        EXPECT_TRUE(link.talker.withdraw_listener(other_stream(n), link.now).has_value());
+    }
+    link.run(16);
+}
+
+}  // namespace
+
+// The participant's Talker Advertise records hold what the port registers
+// from the network as well as what it declares, and the network's arrive
+// from link-up on, before the entity hands its streams over. When they have
+// filled the table the declaration is refused. talker_advertise() then fails
+// and leaves the handler as it was: the stream is not one of its talkers,
+// nothing of it reaches the wire, and the Listener registered for it is told
+// to nobody. When there is room the same call is taken.
+TEST(nanoavb_srp_msrp, a_handover_the_participant_refuses_declares_and_tells_nothing)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    for (bool const waits : {true, false}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(waits);
+        ListenerReports reports{};
+        reports.watch(link);
+        EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+        other_streams_arrive(link, TALKER_RECORDS);
+
+        auto const refused = link.talker.talker_advertise(link.info(), link.now);
+        EXPECT_FALSE(refused.has_value());
+        EXPECT_TRUE(link.talker.get_talker_stream(link.sid) == nullptr);
+        link.run(2 * ROUNDS_PER_SECOND);
+        EXPECT_FALSE(link.registered());
+        EXPECT_EQ(reports.count(), 0U);
+
+        other_streams_leave(link, TALKER_RECORDS);
+        auto const taken = link.talker.talker_advertise(link.info(), link.now);
+        EXPECT_TRUE(taken.has_value());
+        EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+        EXPECT_EQ(reports.count(), 1U);
+        EXPECT_TRUE(reports.last_ready());
+        link.run(ROUNDS_PER_SECOND);
+        EXPECT_TRUE(link.registered());
+    }
+}
+
+// One record left is enough: the refusal is the full table's and nothing else's.
+TEST(nanoavb_srp_msrp, a_handover_is_taken_while_the_participant_has_one_record_left)
+{
+    TalkerLink link{};
+    link.talker.set_talker_waits_for_listener(false);
+    other_streams_arrive(link, static_cast<uint16_t>(TALKER_RECORDS - 1));
+    EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    link.run(ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.registered());
+}
+
+// A stream that waits for a listener is declared when one asks, at a tick()
+// and with no caller to fail to. Refused then, it stays Waiting, which is
+// what is true of it, and every tick() tries again while it is wanted: it is
+// declared when the table has room. Handed over again meanwhile with other
+// parameters, the refusal leaves the table with the ones it had.
+TEST(nanoavb_srp_msrp, a_waiting_talker_the_participant_refuses_stays_waiting_until_there_is_room)
+{
+    TalkerLink link{};
+    EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+    EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
+    other_streams_arrive(link, TALKER_RECORDS);
+
+    link.talker.note_talker_probe(link.sid, link.now);
+    EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
+    EXPECT_FALSE(link.registered());
+
+    EXPECT_FALSE(link.talker.talker_advertise(link.info(0x35), link.now).has_value());
+    auto const* const kept = link.talker.get_talker_stream(link.sid);
+    EXPECT_TRUE(kept != nullptr);
+    if (kept == nullptr) {
+        return;
+    }
+    EXPECT_EQ(kept->state, TalkerReservationState::Waiting);
+    EXPECT_TRUE(kept->dest_address == link.info().dest_address);
+
+    other_streams_leave(link, TALKER_RECORDS);  // the probe is five seconds old: it still counts
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    link.run(ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.registered());
+    EXPECT_TRUE(link.bridge.find_registered_talker_advertise(link.sid)->destination_address == link.info().dest_address);
+}
+
+// The Listener records are shared in the same way. An input whose Listener
+// declaration the participant refuses is not attached: the call fails, the
+// handler has no record of the stream and nothing is declared. With room,
+// the same call attaches and declares.
+TEST(nanoavb_srp_msrp, a_listener_declaration_the_participant_refuses_attaches_nothing)
+{
+    ListenerLink link{};
+    other_listeners_arrive(link, LISTENER_RECORDS);
+
+    EXPECT_FALSE(link.listener.listener_ready(link.sid, link.now).has_value());
+    EXPECT_TRUE(link.listener.get_listener_stream(link.sid) == nullptr);
+    EXPECT_FALSE(link.listener.listener_asking_failed(link.sid, link.now).has_value());
+    EXPECT_TRUE(link.listener.get_listener_stream(link.sid) == nullptr);
+    link.run(8);
+    EXPECT_FALSE(link.talker.listener_registered(link.sid));
+
+    other_listeners_leave(link, LISTENER_RECORDS);
+    EXPECT_TRUE(link.listener.listener_ready(link.sid, link.now).has_value());
+    EXPECT_EQ(link.state(), ListenerReservationState::Ready);
+    EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1U);
+    link.run(8);
+    EXPECT_TRUE(link.talker.listener_registered(link.sid));
+}
+
+// An attached listener that waits for its talker declares when the Talker
+// Advertise is registered, inside the event and with no caller to fail to.
+// Refused then, it stays Waiting and its hook is not called, and tick()
+// tries again: when the table has room it is declared Ready and the hook is
+// told once.
+TEST(nanoavb_srp_msrp, a_waiting_listener_the_participant_refuses_is_declared_when_there_is_room)
+{
+    ListenerLink link{};
+    auto const attached = link.listener.listener_attach(link.sid, link.now);
+    EXPECT_TRUE(attached.has_value());
+    EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
+    other_listeners_arrive(link, LISTENER_RECORDS);
+
+    EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
+    link.run(16);
+    EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
+    EXPECT_TRUE(link.states.empty());
+    EXPECT_FALSE(link.talker.listener_registered(link.sid));
+
+    other_listeners_leave(link, LISTENER_RECORDS);
+    link.run(8);
+    EXPECT_EQ(link.state(), ListenerReservationState::Ready);
+    EXPECT_EQ(link.states.size(), 1U);
+    EXPECT_TRUE(link.talker.listener_registered(link.sid));
+}
+
+// The Domain records are two, and classes registered from the network take
+// them as the port's own do. declare_domain() says so when a class of its
+// own is refused, and still declares the one there is room for.
+TEST(nanoavb_srp_msrp, a_domain_the_participant_refuses_fails_the_declaration)
+{
+    auto const foreign_class = [](uint8_t const id) {
+        statusbar::srp::msrp::DomainFirstValue fv{};
+        fv.sr_class_id = id;
+        fv.sr_class_priority = 1;
+        fv.sr_class_vid = statusbar::srp::msrp::default_sr_class_vid;
+        return fv;
+    };
+    for (int const foreign : {0, 1, 2}) {
+        TalkerLink link{};
+        for (int n = 0; n < foreign; ++n) {
+            EXPECT_TRUE(link.bridge.declare_domain(foreign_class(static_cast<uint8_t>(3 + n)), link.now).has_value());
+        }
+        link.run(ROUNDS_PER_SECOND);
+
+        EXPECT_EQ(link.talker.declare_domain(link.now).has_value(), foreign == 0);
+        link.run(ROUNDS_PER_SECOND);
+        // Class B is declared first and takes the record that is left.
+        EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_B) != nullptr, foreign < 2);
+        EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_A) != nullptr, foreign < 1);
+    }
 }
 
 namespace {
