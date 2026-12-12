@@ -82,6 +82,19 @@ def _write_cluster(cluster: AudioCluster) -> dict:
         result["name"] = cluster.object_name
     if cluster.channel_count:
         result["channels"] = cluster.channel_count
+    # The reader's default source is ENTITY 0, so that one is left out.
+    if cluster.signal_type or cluster.signal_index:
+        result["signal_type"] = DESCRIPTOR_TYPE_VALUES.get(
+            cluster.signal_type, "ENTITY"
+        )
+        if cluster.signal_index:
+            result["signal_index"] = cluster.signal_index
+    if cluster.signal_output:
+        result["signal_output"] = cluster.signal_output
+    if cluster.path_latency:
+        result["path_latency"] = cluster.path_latency
+    if cluster.block_latency:
+        result["block_latency"] = cluster.block_latency
     if cluster.symbol:
         result["symbol"] = cluster.symbol
     return result

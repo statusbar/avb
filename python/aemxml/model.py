@@ -355,6 +355,9 @@ class AudioCluster:
     aes3_data_type_reference: int = 0
     aes3_data_type: int = 0
     symbol: str | None = None
+    # The symbol of the signal source (JSON "signal"); flatten() resolves it
+    # into signal_type / signal_index.
+    signal_symbol: str | None = None
 
 
 @dataclass
@@ -384,6 +387,9 @@ class Control:
     signal_output: int = 0
     value_details: bytes = b""
     symbol: str | None = None
+    # The symbol of the signal source (JSON "signal"); flatten() resolves it
+    # into signal_type / signal_index.
+    signal_symbol: str | None = None
 
 
 @dataclass
@@ -606,6 +612,11 @@ class ControlBlock:
     signal_output: int = 0
     controls: list[Control] = field(default_factory=list)
     symbol: str | None = None
+    # Symbols resolved by flatten(): the signal source of the block (JSON
+    # "signal") and the member control that ends its signal chain (JSON
+    # "final_control", into final_control_index).
+    signal_symbol: str | None = None
+    final_control_symbol: str | None = None
 
 
 @dataclass

@@ -369,9 +369,10 @@
         "SIGNAL_MULTIPLEXER",
         "SIGNAL_TRANSCODER",
         "CLOCK_DOMAIN",
-        "CONTROL_BLOCK"
+        "CONTROL_BLOCK",
+        "INVALID"
       ],
-      "description": "Descriptor type name for signal routing references."
+      "description": "Descriptor type name for signal routing references. INVALID is the type of a control that acts on no signal, and of a cluster of a STREAM_PORT_INPUT."
     },
     "control_value_type_name": {
       "type": "string",
@@ -697,6 +698,10 @@
           "$ref": "#/$defs/hex_string",
           "description": "Raw hex bytes for the value payload — for value types the typed 'values' form does not cover. Mutually exclusive with values."
         },
+        "signal": {
+          "$ref": "#/$defs/symbol",
+          "description": "The signal source, named by the symbol of a descriptor in the same configuration. signal_type and signal_index are filled in from it when the blob is built. Mutually exclusive with signal_type and signal_index."
+        },
         "signal_type": {
           "$ref": "#/$defs/signal_type"
         },
@@ -715,12 +720,12 @@
         "block_latency": {
           "type": "integer",
           "default": 0,
-          "description": "Block latency in nanoseconds."
+          "description": "Latency in nanoseconds from the output of the signal source to the output of this control."
         },
         "control_latency": {
           "type": "integer",
           "default": 0,
-          "description": "Control latency in nanoseconds."
+          "description": "Worst case time in microseconds from a value change being received to the control having switched to the new value."
         },
         "control_domain": {
           "type": "integer",
@@ -730,7 +735,7 @@
         "reset_time": {
           "type": "integer",
           "default": 0,
-          "description": "Auto-reset time in milliseconds (0 = no auto-reset)."
+          "description": "Auto-reset time in microseconds (0 = no auto-reset)."
         },
         "symbol": {
           "$ref": "#/$defs/symbol"
@@ -782,6 +787,37 @@
           "type": "integer",
           "minimum": 1,
           "description": "Number of channels."
+        },
+        "signal": {
+          "$ref": "#/$defs/symbol",
+          "description": "The signal source, named by the symbol of a descriptor in the same configuration. signal_type and signal_index are filled in from it when the blob is built. Mutually exclusive with signal_type and signal_index."
+        },
+        "signal_type": {
+          "$ref": "#/$defs/signal_type"
+        },
+        "signal_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "default": 0
+        },
+        "signal_output": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "default": 0
+        },
+        "path_latency": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Latency in nanoseconds between the IEEE 1722 timing reference plane and the opposite end of the signal path."
+        },
+        "block_latency": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Latency in nanoseconds between the timing reference plane and the output of the cluster (input port), or between the output of the signal source and the timing reference plane (output port)."
         },
         "symbol": {
           "$ref": "#/$defs/symbol"
@@ -1477,6 +1513,14 @@
           "maximum": 65535,
           "default": 0,
           "description": "Index of the final CONTROL descriptor in the block's internal signal chain (IEEE 1722.1-2021 Table 7-62). Zero when the block has no internal signal chain."
+        },
+        "final_control": {
+          "$ref": "#/$defs/symbol",
+          "description": "The final control of the block's internal signal chain, named by the symbol of one of the block's controls. final_control_index is filled in from it when the blob is built. Mutually exclusive with final_control_index."
+        },
+        "signal": {
+          "$ref": "#/$defs/symbol",
+          "description": "The signal source, named by the symbol of a descriptor in the same configuration. signal_type and signal_index are filled in from it when the blob is built. Mutually exclusive with signal_type and signal_index."
         },
         "signal_type": {
           "$ref": "#/$defs/signal_type"

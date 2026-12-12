@@ -374,6 +374,40 @@ value item's `string_ref` accepts the dict form. `unit` takes a UnitsCode name
 `block_latency`, `control_latency`, `control_domain`, and `reset_time` are plain
 integers. The schema completes and validates all of these names in the editor.
 
+## Signal paths
+
+A control, a control block and an audio cluster each say where their signal
+comes from. The source is authored in one of two ways:
+
+```json
+{ "name": "Gain", "symbol": "ch1_gain", "signal": "ch1_oscillator", ... }
+{ "name": "Gain", "signal_type": "CONTROL", "signal_index": 6, ... }
+```
+
+`signal` names the source by its `symbol`, which any descriptor of the same
+configuration may carry. When the blob is built the symbol becomes the
+source's descriptor type and index, so the reference holds when a descriptor
+added elsewhere moves the indices. The source may come before or after the
+descriptor that names it. A symbol that nothing has, a descriptor naming
+itself, and a source of a type IEEE 1722.1-2021 does not list as a signal
+source for the descriptor are refused. `signal_type` with `signal_index` gives
+the same thing in numbers; the two forms are not mixed in one descriptor.
+`signal_output` goes with either form (the output of a splitter or
+demultiplexer, the column of a matrix).
+
+A control that acts on no signal has `"signal_type": "INVALID"`, as has a
+cluster of a stream input port. A model that gives no source gets ENTITY 0,
+the value these models have always had.
+
+A control block names the last control of its internal chain with
+`final_control`, the symbol of one of its own controls, or with the number
+`final_control_index`. A descriptor whose source is the block takes the
+output of that control.
+
+An audio cluster also takes `path_latency` and `block_latency`, both in
+nanoseconds. `block_latency` of a control is in nanoseconds too;
+`control_latency` and `reset_time` are in microseconds.
+
 ## Descriptor fields that are not authored content
 
 A handful of per-descriptor bytes are *not* authored by these models and are filled in

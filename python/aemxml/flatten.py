@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 
 from .control_values import count_values
 from .model import (
+    DESCRIPTOR_TYPE_NAMES,
+    DESCRIPTOR_TYPE_VALUES,
     DESCRIPTOR_ENTITY,
     DESCRIPTOR_CONFIGURATION,
     DESCRIPTOR_AUDIO_UNIT,
@@ -1099,11 +1101,140 @@ def _add_symbol(
         )
 
 
+# The descriptor types a signal may be sourced from: the signal_type values
+# IEEE 1722.1-2021 lists for the CONTROL and CONTROL_BLOCK descriptors. The
+# AUDIO_CLUSTER descriptor lists the same without the video and sensor ones.
+_SIGNAL_SOURCE_TYPES = frozenset(
+    DESCRIPTOR_TYPE_NAMES[name]
+    for name in (
+        "AUDIO_UNIT",
+        "VIDEO_UNIT",
+        "SENSOR_UNIT",
+        "AUDIO_CLUSTER",
+        "VIDEO_CLUSTER",
+        "SENSOR_CLUSTER",
+        "EXTERNAL_PORT_INPUT",
+        "INTERNAL_PORT_INPUT",
+        "CONTROL",
+        "SIGNAL_SELECTOR",
+        "MIXER",
+        "MATRIX",
+        "SIGNAL_SPLITTER",
+        "SIGNAL_COMBINER",
+        "SIGNAL_DEMULTIPLEXER",
+        "SIGNAL_MULTIPLEXER",
+        "SIGNAL_TRANSCODER",
+        "CONTROL_BLOCK",
+    )
+)
+_AUDIO_SIGNAL_SOURCE_TYPES = _SIGNAL_SOURCE_TYPES - frozenset(
+    DESCRIPTOR_TYPE_NAMES[name]
+    for name in ("VIDEO_UNIT", "SENSOR_UNIT", "VIDEO_CLUSTER", "SENSOR_CLUSTER")
+)
+
+
+def _signal_referrers(node) -> list:
+    """Every object at or under @p node that names its signal source, or the
+    end of its signal chain, by symbol."""
+    found = []
+    if isinstance(node, (list, tuple)):
+        for item in node:
+            found.extend(_signal_referrers(item))
+    elif is_dataclass(node) and not isinstance(node, type):
+        if (
+            getattr(node, "signal_symbol", None) is not None
+            or getattr(node, "final_control_symbol", None) is not None
+        ):
+            found.append(node)
+        for f in fields(node):
+            found.extend(_signal_referrers(getattr(node, f.name)))
+    return found
+
+
+def _describe_referrer(obj) -> str:
+    name = obj.symbol or obj.object_name or "<unnamed>"
+    return f"{type(obj).__name__} '{name}'"
+
+
+def _resolve_signal_source(obj, by_name: dict[str, FlatSymbol]) -> None:
+    source = by_name.get(obj.signal_symbol)
+    if source is None:
+        raise ValueError(
+            f"{_describe_referrer(obj)}: signal '{obj.signal_symbol}' is not "
+            f"the symbol of a descriptor in its configuration"
+        )
+    if obj.symbol is not None and obj.symbol == obj.signal_symbol:
+        raise ValueError(f"{_describe_referrer(obj)}: it is its own signal source")
+    allowed = (
+        _AUDIO_SIGNAL_SOURCE_TYPES
+        if isinstance(obj, AudioCluster)
+        else _SIGNAL_SOURCE_TYPES
+    )
+    if source.descriptor_type not in allowed:
+        type_name = DESCRIPTOR_TYPE_VALUES.get(
+            source.descriptor_type, f"0x{source.descriptor_type:04X}"
+        )
+        raise ValueError(
+            f"{_describe_referrer(obj)}: signal '{obj.signal_symbol}' is a "
+            f"{type_name}, which is not a signal source"
+        )
+    obj.signal_type = source.descriptor_type
+    obj.signal_index = source.descriptor_index
+
+
+def _resolve_final_control(block, by_name: dict[str, FlatSymbol]) -> None:
+    final = by_name.get(block.final_control_symbol)
+    if final is None or final.descriptor_type != DESCRIPTOR_CONTROL:
+        raise ValueError(
+            f"{_describe_referrer(block)}: final_control "
+            f"'{block.final_control_symbol}' is not the symbol of a control"
+        )
+    block.final_control_index = final.descriptor_index
+
+
+def resolve_signal_symbols(entity: Entity) -> None:
+    """Turn every symbolic signal source into descriptor indices.
+
+    A model may name the source of a control, control block or cluster by
+    the source's symbol, and the end of a control block's signal chain by
+    the symbol of a member control. Indices exist only once the tree has
+    been walked, so the tree is walked once for its symbol table and the
+    references are filled in from that. A symbol is looked up within the
+    configuration of the object that names it.
+
+    read_json() does this for the model it returns, so that every writer
+    sees the numbers; flatten() does it again for a model built in code."""
+    pending = [
+        (config_idx, obj)
+        for config_idx, config in enumerate(entity.configurations)
+        for obj in _signal_referrers(config)
+    ]
+    if not pending:
+        return
+    _, symbols = _flatten_walk(entity)
+    tables: dict[int, dict[str, FlatSymbol]] = {}
+    for sym in symbols:
+        if sym.symbol_name is not None:
+            tables.setdefault(sym.config_index, {})[sym.symbol_name] = sym
+    for config_idx, obj in pending:
+        by_name = tables.get(config_idx, {})
+        if obj.signal_symbol is not None:
+            _resolve_signal_source(obj, by_name)
+        if getattr(obj, "final_control_symbol", None) is not None:
+            _resolve_final_control(obj, by_name)
+
+
 def flatten(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol]]:
     """Flatten an entity model tree into wire-format descriptors with computed indices.
 
     Returns (descriptors, symbols) sorted by (config, type, index).
     """
+    resolve_signal_symbols(entity)
+    return _flatten_walk(entity)
+
+
+def _flatten_walk(entity: Entity) -> tuple[list[FlatDescriptor], list[FlatSymbol]]:
+    """One walk of the tree: assign the indices and serialize each descriptor."""
     descriptors: list[FlatDescriptor] = []
     symbols: list[FlatSymbol] = []
 

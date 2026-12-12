@@ -62,6 +62,7 @@ from .control_values import (
     linear_item_size,
     serialize_value_details,
 )
+from .flatten import resolve_signal_symbols
 from .stream_formats import parse_stream_format
 
 
@@ -240,6 +241,33 @@ def _parse_stream_format_field(fmt_obj, context: str) -> int:
         raise ValueError(f"Invalid stream format in {context}: {e}") from e
 
 
+def _parse_signal(obj: dict, context: str) -> tuple[int, int, int, str | None]:
+    """The signal source of a control, control block or cluster, as
+    (signal_type, signal_index, signal_output, symbol).
+
+    It is authored either as "signal", the symbol of the source descriptor,
+    or as the "signal_type" / "signal_index" pair. A symbol is left for
+    resolve_signal_symbols() once the whole model is read, since the index
+    of a descriptor is only known then; until then the type reads INVALID."""
+    output = obj.get("signal_output", 0)
+    if "signal" not in obj:
+        sig_type = _parse_enum(
+            obj.get("signal_type", "ENTITY"),
+            DESCRIPTOR_TYPE_NAMES,
+            f"{context}.signal_type",
+        )
+        return sig_type, obj.get("signal_index", 0), output, None
+    symbol = obj["signal"]
+    if not isinstance(symbol, str) or not symbol:
+        raise ValueError(f"{context}.signal: expected the symbol of a descriptor")
+    if "signal_type" in obj or "signal_index" in obj:
+        raise ValueError(
+            f"{context}: 'signal' names the source by symbol; "
+            f"give it or 'signal_type' / 'signal_index', never both"
+        )
+    return DESCRIPTOR_TYPE_NAMES["INVALID"], 0, output, symbol
+
+
 def _parse_mapping(m: dict, context: str) -> AudioMapping:
     """Parse an audio mapping entry from JSON."""
     return AudioMapping(
@@ -252,12 +280,19 @@ def _parse_mapping(m: dict, context: str) -> AudioMapping:
 
 def _parse_cluster(c: dict, strings: _LocalizedStrings, context: str) -> AudioCluster:
     """Parse an audio cluster from JSON."""
+    sig_type, sig_index, sig_output, sig_symbol = _parse_signal(c, context)
     return AudioCluster(
         object_name=c.get("name", ""),
         localized_description=_parse_localized(c, strings, context=context),
+        signal_type=sig_type,
+        signal_index=sig_index,
+        signal_output=sig_output,
+        path_latency=c.get("path_latency", 0),
+        block_latency=c.get("block_latency", 0),
         channel_count=c.get("channels", 0),
         format=0x40,  # MBLA default
         symbol=c.get("symbol"),
+        signal_symbol=sig_symbol,
     )
 
 
@@ -478,11 +513,7 @@ def _parse_control_values(
 
 def _parse_control(c: dict, strings: _LocalizedStrings, context: str) -> Control:
     """Parse a control descriptor from JSON."""
-    sig_type = _parse_enum(
-        c.get("signal_type", "ENTITY"),
-        DESCRIPTOR_TYPE_NAMES,
-        f"{context}.signal_type",
-    )
+    sig_type, sig_index, sig_output, sig_symbol = _parse_signal(c, context)
     value_type = _parse_control_value_type(c, context)
     return Control(
         object_name=c.get("name", ""),
@@ -494,10 +525,11 @@ def _parse_control(c: dict, strings: _LocalizedStrings, context: str) -> Control
         control_type=_parse_control_type(c, context),
         reset_time=c.get("reset_time", 0),
         signal_type=sig_type,
-        signal_index=c.get("signal_index", 0),
-        signal_output=c.get("signal_output", 0),
+        signal_index=sig_index,
+        signal_output=sig_output,
         value_details=_parse_control_values(c, value_type, strings, context),
         symbol=c.get("symbol"),
+        signal_symbol=sig_symbol,
     )
 
 
@@ -650,19 +682,32 @@ def _parse_control_block(
 ) -> ControlBlock:
     """Parse a CONTROL_BLOCK descriptor from JSON. Member controls are
     authored inline; flatten assigns their indices and fills the
-    number_of_controls / base_control fields. final_control_index is
-    author-supplied (default 0 = no internal signal chain)."""
+    number_of_controls / base_control fields. The end of the block's
+    internal signal chain is author-supplied: "final_control", the symbol
+    of a member control, or the numeric final_control_index (default 0 =
+    no internal signal chain)."""
     controls = [
         _parse_control(c, strings, f"{context}.controls[{i}]")
         for i, c in enumerate(cb.get("controls", []))
     ]
     if not controls:
         raise ValueError(f"{context}: a control block needs at least one control")
-    sig_type = _parse_enum(
-        cb.get("signal_type", "ENTITY"),
-        DESCRIPTOR_TYPE_NAMES,
-        f"{context}.signal_type",
-    )
+    sig_type, sig_index, sig_output, sig_symbol = _parse_signal(cb, context)
+    final_symbol = cb.get("final_control")
+    if final_symbol is not None:
+        if not isinstance(final_symbol, str) or not final_symbol:
+            raise ValueError(
+                f"{context}.final_control: expected the symbol of a member control"
+            )
+        if "final_control_index" in cb:
+            raise ValueError(
+                f"{context}: give 'final_control' or 'final_control_index', never both"
+            )
+        if all(c.symbol != final_symbol for c in controls):
+            raise ValueError(
+                f"{context}.final_control: '{final_symbol}' is not the symbol "
+                f"of a control in this block"
+            )
     return ControlBlock(
         object_name=cb.get("name", ""),
         localized_description=_parse_localized(cb, strings, context=context),
@@ -671,10 +716,12 @@ def _parse_control_block(
         # derivable from the control count, so it is author-supplied.
         final_control_index=cb.get("final_control_index", 0),
         signal_type=sig_type,
-        signal_index=cb.get("signal_index", 0),
-        signal_output=cb.get("signal_output", 0),
+        signal_index=sig_index,
+        signal_output=sig_output,
         controls=controls,
         symbol=cb.get("symbol"),
+        signal_symbol=sig_symbol,
+        final_control_symbol=final_symbol,
     )
 
 
@@ -1178,7 +1225,7 @@ def read_json(path_or_string: str, variables: dict[str, str] | None = None) -> E
         for i, c in enumerate(config_list)
     ]
 
-    return Entity(
+    entity = Entity(
         entity_id=entity_id,
         entity_model_id=model_id,
         entity_capabilities=entity_caps,
@@ -1194,3 +1241,7 @@ def read_json(path_or_string: str, variables: dict[str, str] | None = None) -> E
         serial_number=entity_obj.get("serial", ""),
         configurations=configurations,
     )
+    # Sources named by symbol become descriptor types and indices here, so
+    # that the XML and JSON writers see the same numbers the blob gets.
+    resolve_signal_symbols(entity)
+    return entity

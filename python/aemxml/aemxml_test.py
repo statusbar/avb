@@ -2997,6 +2997,203 @@ def test_json_signal_selector_and_control_grouping():
     print("  [+] json signal selector + control grouping: OK")
 
 
+def _signal_chain_model(control_blocks, clusters=None):
+    """A one-configuration model with an audio unit, @p control_blocks and an
+    output port holding @p clusters."""
+    return json.dumps(
+        {
+            "entity": {
+                "vendor": "V",
+                "model": "M",
+                "name": "N",
+                "configuration": {
+                    "name": "C",
+                    "streams_out": [{"name": "Out", "symbol": "out"}],
+                    "audio_units": [
+                        {
+                            "name": "Unit",
+                            "rates": [48000],
+                            "output_ports": [{"clusters": clusters or []}],
+                        }
+                    ],
+                    "controls": [
+                        {
+                            "name": "Identify",
+                            "control_type": "IDENTIFY",
+                            "value_type": "LINEAR_UINT8",
+                            "values": [
+                                {"min": 0, "max": 255, "step": 255, "default": 0}
+                            ],
+                        }
+                    ],
+                    "control_blocks": control_blocks,
+                },
+            }
+        }
+    )
+
+
+def _chain_control(name, **more):
+    return {
+        "name": name,
+        "symbol": name,
+        "control_type": "GAIN",
+        "value_type": "LINEAR_INT32",
+        "values": [{"min": -60, "max": 12, "step": 1, "default": 0}],
+        **more,
+    }
+
+
+def test_json_signal_sources_by_symbol():
+    """A control, control block or cluster may name its signal source by the
+    source's symbol, and a control block the end of its chain by the symbol
+    of a member control. flatten() fills in the descriptor type and index,
+    whatever the order the descriptors come in."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+    from aemxml.json_writer import write_json
+
+    # The chain inside the block is written back to front, and the cluster
+    # that takes the block's output comes before the block in the walk.
+    block = {
+        "name": "Strip",
+        "symbol": "strip",
+        "signal_type": "AUDIO_UNIT",
+        "signal_index": 0,
+        "final_control": "last",
+        "controls": [
+            _chain_control("last", signal="middle"),
+            _chain_control("middle", signal="first", signal_output=0),
+            _chain_control("first", signal_type="AUDIO_UNIT"),
+        ],
+    }
+    other = {
+        "name": "After",
+        "symbol": "after",
+        "signal": "strip",
+        "controls": [_chain_control("tail", signal="strip")],
+    }
+    clusters = [
+        {"name": "By symbol", "channels": 1, "signal": "after"},
+        {
+            "name": "By number",
+            "channels": 2,
+            "signal_type": "CONTROL",
+            "signal_index": 3,
+            "path_latency": 2000000,
+            "block_latency": 20833,
+        },
+        {"name": "Plain", "channels": 1},
+    ]
+    entity = read_json(_signal_chain_model([block, other], clusters))
+    # The reader has turned the symbols into numbers already, for the
+    # writers that take the model as it was read.
+    strip = entity.configurations[0].control_blocks[0]
+    port = entity.configurations[0].audio_units[0].output_stream_ports[0]
+    assert (port.clusters[0].signal_type, port.clusters[0].signal_index) == (0x25, 1)
+    assert strip.final_control_index == 1
+    descs, _ = flatten(entity)
+    wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+    CONTROL, CLUSTER, BLOCK, UNIT = 0x001A, 0x0014, 0x0025, 0x0002
+
+    # Controls: Identify 0, then the block members 1 (last), 2 (middle),
+    # 3 (first), then the second block's member 4.
+    assert struct.unpack_from(">HHH", wire[CONTROL, 1], 98) == (CONTROL, 2, 0)
+    assert struct.unpack_from(">HHH", wire[CONTROL, 2], 98) == (CONTROL, 3, 0)
+    assert struct.unpack_from(">HHH", wire[CONTROL, 3], 98) == (UNIT, 0, 0)
+    assert struct.unpack_from(">HHH", wire[CONTROL, 4], 98) == (BLOCK, 0, 0)
+    # CONTROL_BLOCK: count, base, final @70; source @76.
+    assert struct.unpack_from(">HHH", wire[BLOCK, 0], 70) == (3, 1, 1)
+    assert struct.unpack_from(">HHH", wire[BLOCK, 0], 76) == (UNIT, 0, 0)
+    assert struct.unpack_from(">HHH", wire[BLOCK, 1], 70) == (1, 4, 0)
+    assert struct.unpack_from(">HHH", wire[BLOCK, 1], 76) == (BLOCK, 0, 0)
+    # AUDIO_CLUSTER: source @70, path_latency @76, block_latency @80.
+    assert struct.unpack_from(">HHHII", wire[CLUSTER, 0], 70) == (BLOCK, 1, 0, 0, 0)
+    assert struct.unpack_from(">HHHII", wire[CLUSTER, 1], 70) == (
+        CONTROL,
+        3,
+        0,
+        2000000,
+        20833,
+    )
+    assert struct.unpack_from(">HHHII", wire[CLUSTER, 2], 70) == (0, 0, 0, 0, 0)
+
+    # Flattening again gives the same bytes: the symbols stay in the model.
+    again, _ = flatten(entity)
+    assert [d.wire_bytes for d in again] == [d.wire_bytes for d in descs]
+    # A model built in code, with its symbols not yet turned into numbers,
+    # gets them in flatten().
+    strip.final_control_index = 0
+    strip.controls[0].signal_type, strip.controls[0].signal_index = 0xFFFF, 0
+    port.clusters[0].signal_type, port.clusters[0].signal_index = 0xFFFF, 0
+    rebuilt, _ = flatten(entity)
+    assert [d.wire_bytes for d in rebuilt] == [d.wire_bytes for d in descs]
+
+    # The writer keeps a cluster's source and latencies.
+    written = json.loads(write_json(entity))
+    config = (
+        written["entity"].get("configuration") or written["entity"]["configurations"][0]
+    )
+    unit = (config.get("audio_units") or [config.get("audio_unit")])[0]
+    port = (unit.get("output_ports") or [unit.get("output_port")])[0]
+    assert port["clusters"][0]["signal_type"] == "CONTROL_BLOCK"
+    assert port["clusters"][0]["signal_index"] == 1
+    assert port["clusters"][1]["path_latency"] == 2000000
+    assert port["clusters"][1]["block_latency"] == 20833
+    assert "signal_type" not in port["clusters"][2]
+
+    def rejected(blocks, clusters=None) -> str:
+        try:
+            flatten(read_json(_signal_chain_model(blocks, clusters)))
+        except ValueError as e:
+            return str(e)
+        raise AssertionError(f"not rejected: {blocks} {clusters}")
+
+    one = [_chain_control("a")]
+    # A symbol nothing has.
+    assert "nowhere" in rejected(
+        [{"name": "B", "controls": [_chain_control("a", signal="nowhere")]}]
+    )
+    # A symbol and a number for the same source.
+    for extra in ({"signal_type": "CONTROL"}, {"signal_index": 1}):
+        assert "never both" in rejected(
+            [
+                {
+                    "name": "B",
+                    "controls": [
+                        _chain_control("a"),
+                        _chain_control("b", signal="a", **extra),
+                    ],
+                }
+            ]
+        )
+    assert "never both" in rejected(
+        [{"name": "B", "controls": one}],
+        [{"name": "X", "channels": 1, "signal": "a", "signal_type": "CONTROL"}],
+    )
+    # Its own source.
+    assert "own signal source" in rejected(
+        [{"name": "B", "controls": [_chain_control("a", signal="a")]}]
+    )
+    # A descriptor a signal cannot come from.
+    assert "not a signal source" in rejected(
+        [{"name": "B", "controls": [_chain_control("a", signal="out")]}]
+    )
+    # The end of the chain is a member of the block, given one way only.
+    assert "not the symbol of a control in this block" in rejected(
+        [
+            {"name": "B", "symbol": "b", "final_control": "c", "controls": one},
+            {"name": "D", "controls": [_chain_control("c")]},
+        ]
+    )
+    assert "never both" in rejected(
+        [{"name": "B", "final_control": "a", "final_control_index": 1, "controls": one}]
+    )
+    print("  [+] json signal sources by symbol: OK")
+
+
 def test_json_matrix():
     """MATRIX + MATRIX_SIGNAL authoring: typed values, derived
     number_of_values, and contiguous MATRIX_SIGNAL indices with derived
@@ -3514,6 +3711,7 @@ def main():
         test_json_localized_dict,
         test_json_control_values,
         test_json_signal_selector_and_control_grouping,
+        test_json_signal_sources_by_symbol,
         test_json_matrix,
         test_json_mixer_and_inline_controls,
         test_duplicate_symbols_rejected,
