@@ -3552,6 +3552,233 @@ def test_json_control_blocks_in_an_audio_unit():
     print("  [+] json control blocks in an audio unit: OK")
 
 
+def _strips_model() -> dict:
+    """A model with a control at every owner the writers must keep: the
+    configuration, a block of the configuration, a unit, a block of the
+    unit and a stream port."""
+
+    def strip(name, *members, **more):
+        return {
+            "name": name,
+            "symbol": name,
+            "controls": [_chain_control(m) for m in members],
+            **more,
+        }
+
+    return {
+        "entity": {
+            "vendor": "V",
+            "model": "M",
+            "name": "N",
+            "configuration": {
+                "name": "C",
+                "streams_out": [{"name": "Out", "symbol": "out"}],
+                "audio_units": [
+                    {
+                        "name": "Unit",
+                        "rates": [48000],
+                        "controls": [_chain_control("of_unit", block_latency=7)],
+                        "control_blocks": [
+                            strip("unit_strip", "u1", "u2", final_control="u2")
+                        ],
+                        "output_ports": [
+                            {
+                                "clusters": [
+                                    {"name": "X", "channels": 1, "signal": "strip_2"}
+                                ],
+                                "controls": [_chain_control("of_port")],
+                            }
+                        ],
+                    },
+                ],
+                "controls": [_chain_control("top_1"), _chain_control("top_2")],
+                "control_blocks": [
+                    strip("strip_1", "s1", "s2", final_control="s2"),
+                    strip("strip_2", "s3", signal="strip_1", final_control="s3"),
+                ],
+            },
+        }
+    }
+
+
+def _block_models():
+    """(name, JSON text, variables) of the models the control block
+    round trips run on."""
+    top = Path(__file__).parent.parent.parent
+    tones = (top / "examples" / "audio-tones-aaf.json").read_text()
+    return [
+        ("strips", json.dumps(_strips_model()), None),
+        ("audio-tones-aaf", tones, {"version": "0.0.0-test"}),
+    ]
+
+
+def test_control_blocks_survive_json_to_blob_to_json():
+    """json -> descriptors -> model -> json -> descriptors: read back from
+    its descriptors and written as JSON, a model keeps its control blocks,
+    each with its own controls inside it, at the configuration and in a
+    unit, and the controls of a unit and of a port. Every CONTROL and
+    CONTROL_BLOCK descriptor comes out as it went in, a control's values
+    among them, but for its localized_description, which the JSON writer
+    writes for no descriptor. So do the configuration's counts and the
+    counts and bases by which a unit and a stream port name their own."""
+    import struct
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+    from aemxml.json_writer import write_json
+    from aemxml.unflatten import unflatten
+
+    CONTROL, BLOCK = 0x001A, 0x0025
+    # (count, base) of controls @96 and of control blocks @132 in a unit,
+    # of controls @8 in a stream port.
+    names_its_own = {0x0002: (96, 132), 0x000E: (8,), 0x000F: (8,)}
+
+    def unlocalized(octets: bytes) -> bytes:
+        """A CONTROL or CONTROL_BLOCK without localized_description @68."""
+        return octets[:68] + octets[70:]
+
+    for label, text, variables in _block_models():
+        entity = read_json(text, variables=variables)
+        descs, symbols = flatten(entity)
+        back = unflatten(descs, symbols)
+        config, back_config = entity.configurations[0], back.configurations[0]
+
+        # The model read back owns what the model written owned.
+        def owned(c):
+            return (
+                [x.object_name for x in c.controls],
+                [(b.object_name, [x.object_name for x in b.controls])
+                 for b in c.control_blocks],
+                [
+                    (
+                        [x.object_name for x in u.controls],
+                        [(b.object_name, [x.object_name for x in b.controls])
+                         for b in u.control_blocks],
+                        [[x.object_name for x in p.controls]
+                         for p in u.output_stream_ports],
+                    )
+                    for u in c.audio_units
+                ],
+            )  # fmt: skip
+
+        assert owned(back_config) == owned(config), label
+        blocks = sum(len(u.control_blocks) for u in config.audio_units)
+        blocks += len(config.control_blocks)
+        assert blocks > 0, label
+
+        written = json.loads(write_json(back))
+        again, _ = flatten(read_json(json.dumps(written)))
+        wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+        wire_again = {
+            (d.descriptor_type, d.descriptor_index): d.wire_bytes for d in again
+        }
+        for key, octets in wire.items():
+            if key[0] in (CONTROL, BLOCK):
+                assert unlocalized(wire_again.get(key, b"")) == unlocalized(octets), (
+                    label,
+                    key,
+                )
+            for offset in names_its_own.get(key[0], ()):
+                assert struct.unpack_from(">HH", wire_again[key], offset) == (
+                    struct.unpack_from(">HH", octets, offset)
+                ), (label, key, offset)
+        counts, counts_again = _counts_of(wire[1, 0]), _counts_of(wire_again[1, 0])
+        for counted in (CONTROL, BLOCK):
+            assert counts_again.get(counted) == counts.get(counted), (label, counted)
+    print("  [+] control blocks survive json -> blob -> json: OK")
+
+
+def test_a_control_a_block_names_is_the_blocks_when_a_unit_names_it_too():
+    """Read back from descriptors, a control has one owner. An entity whose
+    unit counts the controls of the unit's blocks among its own (its
+    base_control / number_of_controls span them) still gives each of those
+    controls to its block, and the unit keeps the rest."""
+    import struct
+    from dataclasses import replace
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+    from aemxml.unflatten import unflatten
+
+    descs, symbols = flatten(read_json(json.dumps(_strips_model())))
+    UNIT, CONTROL = 0x0002, 0x001A
+    unit = next(d for d in descs if d.descriptor_type == UNIT)
+    # As flattened the unit names its one control, "of_unit", and its block
+    # the two after it. Make the unit name all three.
+    count, base = struct.unpack_from(">HH", unit.wire_bytes, 96)
+    assert count == 1
+    wide = bytearray(unit.wire_bytes)
+    struct.pack_into(">HH", wide, 96, 3, base)
+    descs = [replace(d, wire_bytes=bytes(wide)) if d is unit else d for d in descs]
+    assert sum(1 for d in descs if d.descriptor_type == CONTROL) == 9
+
+    back = unflatten(descs, symbols).configurations[0].audio_units[0]
+    assert [c.object_name for c in back.controls] == ["of_unit"]
+    assert [[c.object_name for c in b.controls] for b in back.control_blocks] == [
+        ["u1", "u2"]
+    ]
+    print("  [+] a control a block names is the block's when a unit names it too: OK")
+
+
+def test_control_blocks_survive_json_to_xml():
+    """json -> model -> AEMXML -> model: a control block is written with
+    its controls inside it, the count and base its descriptor has, and a
+    unit's blocks inside the unit. Read again, the model compiles to the
+    same CONTROL_BLOCKs, the same units and counts, and the same CONTROLs
+    but for their values, which AEMXML written by this tool does not
+    carry."""
+    import struct
+    import xml.etree.ElementTree as ET
+
+    from aemxml.flatten import flatten
+    from aemxml.json_reader import read_json
+
+    for label, text, variables in _block_models():
+        entity = read_json(text, variables=variables)
+        xml = write_aemxml(entity)
+        descs, _ = flatten(entity)
+        again, _ = flatten(read_aemxml(xml))
+        wire = {(d.descriptor_type, d.descriptor_index): d.wire_bytes for d in descs}
+        wire_again = {
+            (d.descriptor_type, d.descriptor_index): d.wire_bytes for d in again
+        }
+        blocks = sorted(i for t, i in wire if t == 0x0025)
+        assert blocks, label
+        for key, octets in wire.items():
+            if key[0] in (0x0002, 0x0025):
+                assert wire_again.get(key) == octets, (label, key)
+            if key[0] == 0x001A:
+                # All but number_of_values @96 and the values from @104.
+                other = wire_again.get(key, b"")
+                assert other[:96] == octets[:96], (label, key)
+                assert other[98:104] == octets[98:104], (label, key)
+        assert _counts_of(wire_again[1, 0]) == _counts_of(wire[1, 0]), label
+
+        # In the text each block holds its controls and says where they are.
+        written = [
+            el for el in ET.fromstring(xml).iter() if el.tag.endswith("}control_block")
+        ]
+        assert len(written) == len(blocks), label
+
+        def number(el, tag):
+            return int(next(c for c in el if c.tag.endswith("}" + tag)).text, 16)
+
+        said = sorted(
+            (
+                number(el, "base_control"),
+                number(el, "number_of_controls"),
+                len(next(c for c in el if c.tag.endswith("}controls"))),
+            )
+            for el in written
+        )
+        real = sorted(
+            struct.unpack_from(">HH", wire[0x0025, i], 70)[::-1] for i in blocks
+        )
+        assert [(base, n) for base, n, _ in said] == real, (label, said, real)
+        assert all(n == inside and n > 0 for _, n, inside in said), (label, said)
+    print("  [+] control blocks survive json -> xml: OK")
+
+
 def test_the_tone_model_has_a_signal_path_to_every_stream_channel():
     """audio-tones-aaf: each channel of the AAF stream output is mapped to a
     cluster whose signal is one tone's control block, and the chain inside
@@ -4236,6 +4463,9 @@ def main():
         test_json_signal_source_defaults_to_invalid,
         test_configuration_counts_the_descriptors_it_owns_itself,
         test_json_control_blocks_in_an_audio_unit,
+        test_control_blocks_survive_json_to_blob_to_json,
+        test_a_control_a_block_names_is_the_blocks_when_a_unit_names_it_too,
+        test_control_blocks_survive_json_to_xml,
         test_the_tone_model_has_a_signal_path_to_every_stream_channel,
         test_the_tone_model_declares_a_sample_of_latency_for_each_stage,
         test_json_matrix,

@@ -299,6 +299,10 @@ def _write_audio_unit(parent: ET.Element, unit: AudioUnit) -> None:
         ctrls = ET.SubElement(el, "controls")
         for ctrl in unit.controls:
             _write_control(ctrls, ctrl)
+    if unit.control_blocks:
+        cbs = ET.SubElement(el, "control_blocks")
+        for cb in unit.control_blocks:
+            _write_control_block(cbs, cb)
     _write_sampling_rate(el, "current_sampling_rate", unit.current_sampling_rate)
     rates = ET.SubElement(el, "sampling_rates")
     for rate in unit.sampling_rates:
@@ -589,6 +593,12 @@ def _write_control_block(parent: ET.Element, cb: ControlBlock) -> None:
     if cb.object_name:
         _set_text(el, "object_name", cb.object_name)
     _write_localized_ref(el, "localized_description", cb.localized_description)
+    # The block's controls are inside it, as the schema has them
+    # (ControlBlockDescriptor): they are the block's alone.
+    if cb.controls:
+        ctrls = ET.SubElement(el, "controls")
+        for ctrl in cb.controls:
+            _write_control(ctrls, ctrl)
     _hex16(el, "number_of_controls", cb.number_of_controls)
     _hex16(el, "base_control", cb.base_control)
     _hex16(el, "final_control_index", cb.final_control_index)

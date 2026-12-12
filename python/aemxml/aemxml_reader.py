@@ -296,6 +296,7 @@ def _parse_audio_unit(el: ET.Element) -> AudioUnit:
         input_internal_ports=_parse_internal_ports(el, "input_internal_ports"),
         output_internal_ports=_parse_internal_ports(el, "output_internal_ports"),
         controls=_parse_controls(el),
+        control_blocks=_parse_control_blocks(el),
         current_sampling_rate=_parse_sampling_rate(cur_rate_el)
         if cur_rate_el is not None
         else 0,
@@ -593,8 +594,19 @@ def _parse_control_block(el: ET.Element) -> ControlBlock:
         signal_type=_enum16(el, "signal_type", DESCRIPTOR_TYPE_NAMES),
         signal_index=_hex16(el, "signal_index"),
         signal_output=_hex16(el, "signal_output"),
+        # Controls written inside the block are the block's; flatten gives
+        # them their indices and the block its count and base.
+        controls=_parse_controls(el),
         symbol=_symbol(el),
     )
+
+
+def _parse_control_blocks(el: ET.Element) -> list[ControlBlock]:
+    """The control blocks written inside @p el, a unit."""
+    container = el.find(_ns("control_blocks"))
+    if container is None:
+        return []
+    return [_parse_control_block(c) for c in container.findall(_ns("control_block"))]
 
 
 def _parse_memory_object(el: ET.Element) -> MemoryObject:

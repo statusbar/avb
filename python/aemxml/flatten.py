@@ -1235,9 +1235,13 @@ def _flatten_control_block(
 ) -> int:
     """Emit the CONTROL_BLOCK @p block_index and the controls authored in it,
     which take the CONTROL indices from @p control_index on; the block's
-    number_of_controls / base_control point at them. Returns the next free
-    CONTROL index."""
-    base_control = control_index
+    number_of_controls / base_control point at them, in the descriptor and
+    in @p cb. Returns the next free CONTROL index."""
+    if cb.controls:
+        # The model takes the two numbers as well, so that a writer of the
+        # model (AEMXML, JSON) gives the block the count and base its
+        # descriptor has.
+        cb.number_of_controls, cb.base_control = len(cb.controls), control_index
     for ctrl in cb.controls:
         descriptors.append(
             FlatDescriptor(
@@ -1254,12 +1258,7 @@ def _flatten_control_block(
             config_idx,
             DESCRIPTOR_CONTROL_BLOCK,
             block_index,
-            _serialize_control_block(
-                cb,
-                block_index,
-                number_of_controls=len(cb.controls) if cb.controls else None,
-                base_control=base_control if cb.controls else None,
-            ),
+            _serialize_control_block(cb, block_index),
         )
     )
     _add_symbol(symbols, config_idx, DESCRIPTOR_CONTROL_BLOCK, block_index, cb.symbol)

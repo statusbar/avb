@@ -12,7 +12,12 @@ same base/count fields that ``flatten`` computes:
   CONTROLs via ``base_control``/``number_of_controls``.
 * STREAM_PORT_* owns AUDIO/VIDEO/SENSOR_CLUSTER + *_MAP via ``base_cluster`` /
   ``base_map`` and its port-level CONTROLs via ``base_control``.
-* CONTROLs not referenced by any unit or port are configuration-level controls.
+* CONTROL_BLOCK owns the CONTROLs its ``base_control``/``number_of_controls``
+  name; a unit owns the CONTROL_BLOCKs its ``base_control_block`` /
+  ``number_of_control_blocks`` name, and the rest are the configuration's.
+* A CONTROL has one owner: a block's controls are the block's alone, and a
+  unit or port takes of its range only what no block took.
+* CONTROLs no block, unit or port names are configuration-level controls.
 * CLOCK_DOMAIN references CLOCK_SOURCEs by index list.
 * LOCALE owns STRINGS via ``base_strings``/``number_of_strings``.
 * PTP_INSTANCE owns PTP_PORTs via ``base_ptp_port``/``number_of_ptp_ports``.
@@ -484,7 +489,9 @@ def _parse_sensor_cluster(d: bytes) -> SensorCluster:
 
 
 def _parse_control(d: bytes) -> Control:
-    val_len = unpack_u16(d, 96)
+    # The value details run from values_offset (@94) to the end of the
+    # descriptor; number_of_values (@96) counts values, not octets.
+    values_offset = unpack_u16(d, 94)
     return Control(
         object_name=unpack_string64(d, 4),
         localized_description=_loc(d, 68),
@@ -497,7 +504,7 @@ def _parse_control(d: bytes) -> Control:
         signal_type=unpack_u16(d, 98),
         signal_index=unpack_u16(d, 100),
         signal_output=unpack_u16(d, 102),
-        value_details=bytes(d[104 : 104 + val_len]),
+        value_details=bytes(d[values_offset:]),
     )
 
 
@@ -842,12 +849,23 @@ def _build_configuration(
     referenced_controls: set[int] = set()
 
     def take_controls(base: int, count: int) -> list[Control]:
+        """The controls of [base, base + count) that no owner took yet."""
         result = []
         for i in range(base, base + count):
-            referenced_controls.add(i)
-            if i in controls:
+            if i in controls and i not in referenced_controls:
                 result.append(controls[i])
+            referenced_controls.add(i)
         return result
+
+    # A CONTROL_BLOCK owns the controls it names, and takes them before a
+    # unit or a port whose range holds them as well can.
+    control_blocks = {
+        i: _parse_control_block(b)
+        for i, b in types.get(DESCRIPTOR_CONTROL_BLOCK, {}).items()
+    }
+    for i in sorted(control_blocks):
+        block = control_blocks[i]
+        block.controls = take_controls(block.base_control, block.number_of_controls)
 
     def build_audio_port(pd: dict) -> AudioStreamPort:
         return AudioStreamPort(
@@ -966,13 +984,7 @@ def _build_configuration(
                 )
 
     # Audio units. A unit owns the CONTROL_BLOCKs its base_control_block /
-    # number_of_control_blocks name; a block keeps the base_control /
-    # number_of_controls it was read with, and its controls stay where their
-    # indices put them.
-    control_blocks = {
-        i: _parse_control_block(b)
-        for i, b in types.get(DESCRIPTOR_CONTROL_BLOCK, {}).items()
-    }
+    # number_of_control_blocks name.
     unit_control_blocks: set[int] = set()
     for i in sorted(types.get(DESCRIPTOR_AUDIO_UNIT, {})):
         unit, rng = _parse_audio_unit(types[DESCRIPTOR_AUDIO_UNIT][i])
@@ -996,7 +1008,7 @@ def _build_configuration(
         fill_unit_ports(unit, rng, stream_ports_in, stream_ports_out, build_sensor_port)
         config.sensor_units.append(unit)
 
-    # Configuration-level controls = those not referenced by any unit/port.
+    # Configuration-level controls = those no block, unit or port names.
     config.controls = [
         controls[i] for i in sorted(controls) if i not in referenced_controls
     ]

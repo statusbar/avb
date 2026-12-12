@@ -487,6 +487,12 @@ reads every counted descriptor and then, from each descriptor read, the
 ones it owns, and shows a descriptor once however many times it is named,
 so it reads an entity that counts every control the same way.
 
+The conversions keep the hierarchy. `bin2json` and `bin2xml` give a block
+the controls it names, inside the block, and a unit the blocks it names;
+`json2xml` writes a block with its controls inside it and the
+`number_of_controls` and `base_control` its descriptor has. What they
+leave out is under "Known gaps" below.
+
 An audio cluster also takes `path_latency` and `block_latency`, both in
 nanoseconds. `block_latency` of a control is in nanoseconds too;
 `control_latency` and `reset_time` are in microseconds. A `block_latency`
@@ -518,3 +524,15 @@ elsewhere:
 - **`bin2json` flattens locales**: `json_writer.py` emits a single explicit `strings`
   table and does not reconstruct the dict form, so converting a *multi-locale* blob back
   to JSON loses the per-language grouping.
+- **AEMXML carries no control values**: `aemxml_writer.py` writes a control's type,
+  signal source and latencies and an empty `values` element, so a model that went
+  through `json2xml` or `bin2xml` has lost each control's minimum, maximum, step,
+  default and unit.
+- **`bin2json` writes no `localized_description`**: a descriptor's reference into the
+  strings is not written back, for controls and control blocks among the rest.
+- **`bin2json` writes no selector, mixer or matrix**: `json_writer.py` has no writer
+  for SIGNAL_SELECTOR, MIXER, MATRIX, the splitters, combiners, multiplexers,
+  demultiplexers and transcoders, or MEMORY_OBJECT. `bin2xml` keeps them.
+- **`bin2json` and `bin2xml` leave an AVB interface's controls at the configuration**:
+  `unflatten.py` gives a control block, a unit and a port the controls they name, and
+  not an AVB_INTERFACE, a JACK or a PTP_INSTANCE.

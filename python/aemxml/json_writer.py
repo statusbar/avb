@@ -16,6 +16,7 @@ from .model import (
     ClockSource,
     Configuration,
     Control,
+    ControlBlock,
     Entity,
     ExternalPort,
     Jack,
@@ -129,6 +130,8 @@ def _write_port(port: AudioStreamPort) -> dict:
             all_maps.extend([_write_mapping(m) for m in am.mappings])
         if all_maps:
             result["maps"] = all_maps
+    if port.controls:
+        result["controls"] = [_write_control(c) for c in port.controls]
     if port.symbol:
         result["symbol"] = port.symbol
     return result
@@ -192,10 +195,29 @@ def _write_control(ctrl: Control) -> dict:
     if ctrl.control_value_type:
         result["value_type"] = ctrl.control_value_type
     result.update(_write_signal(ctrl))
+    for key in ("block_latency", "control_latency", "control_domain", "reset_time"):
+        if getattr(ctrl, key):
+            result[key] = getattr(ctrl, key)
     if ctrl.value_details:
         result["value_details"] = f"0x{ctrl.value_details.hex()}"
     if ctrl.symbol:
         result["symbol"] = ctrl.symbol
+    return result
+
+
+def _write_control_block(cb: ControlBlock) -> dict:
+    """Write a control block to JSON dict, its controls inside it: they are
+    the block's alone. The end of its chain is written as the number the
+    model holds, final_control_index."""
+    result: dict = {}
+    if cb.object_name:
+        result["name"] = cb.object_name
+    result.update(_write_signal(cb))
+    if cb.final_control_index:
+        result["final_control_index"] = cb.final_control_index
+    result["controls"] = [_write_control(c) for c in cb.controls]
+    if cb.symbol:
+        result["symbol"] = cb.symbol
     return result
 
 
@@ -217,6 +239,12 @@ def _write_audio_unit(au: AudioUnit) -> dict:
     if au.output_external_ports:
         result["external_ports_out"] = [
             _write_external_port(ep) for ep in au.output_external_ports
+        ]
+    if au.controls:
+        result["controls"] = [_write_control(c) for c in au.controls]
+    if au.control_blocks:
+        result["control_blocks"] = [
+            _write_control_block(cb) for cb in au.control_blocks
         ]
     if au.symbol:
         result["symbol"] = au.symbol
@@ -422,6 +450,10 @@ def _write_configuration(config: Configuration, entity: Entity) -> dict:
     # Controls
     if config.controls:
         result["controls"] = [_write_control(c) for c in config.controls]
+    if config.control_blocks:
+        result["control_blocks"] = [
+            _write_control_block(cb) for cb in config.control_blocks
+        ]
 
     # Strings
     strings = _collect_strings_from_locales(config)
