@@ -828,15 +828,30 @@ class MsrpHandler
     /// (FirstValue {5,2,VID} with NumberOfValues=2). Idempotent; call on link-up.
     /// A failure is the participant refusing a class (its Domain table is
     /// full of classes registered from the network): the other class is
-    /// declared all the same, and the failure is the refused one's.
+    /// declared all the same, and the failure is the refused one's. With
+    /// one record left it goes to Class A, the class the streams use.
     [[nodiscard]] auto declare_domain(TimePoint now) -> Status
     {
         ensure_started(now);
         // Class B at its default priority 2; Class A at the domain's priority,
         // 3 unless set_domain() or an adoption said otherwise; both on its VLAN.
+        // Class B's record is made first, so the two go out as one vector
+        // from {5, 2, VID}, unless that would leave none for Class A.
+        if (class_a_takes_the_last_record()) {
+            Status const class_a = declare_sr_class(statusbar::srp::msrp::SR_CLASS_A, domain_.sr_class_priority, now);
+            Status const class_b = declare_sr_class(statusbar::srp::msrp::SR_CLASS_B, 2, now);
+            return class_a ? class_b : class_a;
+        }
         Status const class_b = declare_sr_class(statusbar::srp::msrp::SR_CLASS_B, 2, now);
         Status const class_a = declare_sr_class(statusbar::srp::msrp::SR_CLASS_A, domain_.sr_class_priority, now);
         return class_b ? class_a : class_b;
+    }
+
+    /// Whether Class B, declared first, would take a record Class A then
+    /// lacks: Class B has none yet and the table has room for one more only.
+    [[nodiscard]] auto class_a_takes_the_last_record() const noexcept -> bool
+    {
+        return participant_.domain_records_free() < 2 && participant_.find_domain(statusbar::srp::msrp::SR_CLASS_B) == nullptr;
     }
 
     /// Declare one SR class Domain on the handler's VLAN.

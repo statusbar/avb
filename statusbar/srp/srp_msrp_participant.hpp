@@ -507,6 +507,12 @@ class MsrpParticipantT
     [[nodiscard]] auto talker_failed_count() const noexcept -> size_t { return talker_failed_.size(); }
     [[nodiscard]] auto listener_count() const noexcept -> size_t { return listeners_.size(); }
     [[nodiscard]] auto domain_count() const noexcept -> size_t { return domains_.size(); }
+    /// How many more Domain records the table can hold: its classes, this
+    /// port's and those registered from the network, each take one.
+    [[nodiscard]] auto domain_records_free() const noexcept -> size_t
+    {
+        return config_.max_domains - std::min(config_.max_domains, domains_.size());
+    }
 
     /// Count of attribute messages skipped because the whole message would not fit
     /// in the current PDU (their records stay tx_pending and retransmit on the next

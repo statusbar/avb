@@ -2517,7 +2517,8 @@ TEST(nanoavb_srp_msrp, a_waiting_listener_the_participant_refuses_is_declared_wh
 
 // The Domain records are two, and classes registered from the network take
 // them as the port's own do. declare_domain() says so when a class of its
-// own is refused, and still declares the one there is room for.
+// own is refused, and still declares the one there is room for. With one
+// record left that one is Class A, the class the streams use.
 TEST(nanoavb_srp_msrp, a_domain_the_participant_refuses_fails_the_declaration)
 {
     auto const foreign_class = [](uint8_t const id) {
@@ -2536,10 +2537,38 @@ TEST(nanoavb_srp_msrp, a_domain_the_participant_refuses_fails_the_declaration)
 
         EXPECT_EQ(link.talker.declare_domain(link.now).has_value(), foreign == 0);
         link.run(ROUNDS_PER_SECOND);
-        // Class B is declared first and takes the record that is left.
-        EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_B) != nullptr, foreign < 2);
-        EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_A) != nullptr, foreign < 1);
+        EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_A) != nullptr, foreign < 2);
+        EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_B) != nullptr, foreign < 1);
     }
+}
+
+// With a record for each, the two classes go out as a bridge declares its
+// default Domains: one vector whose FirstValue is Class B's {5, 2, VID} and
+// whose NumberOfValues is two (IEEE 802.1Q 35.2.2.9.1: the next value is the
+// class and priority one greater). Class A taking the last record changes
+// nothing of that.
+TEST(nanoavb_srp_msrp, the_two_domains_are_declared_as_one_vector_of_two_values)
+{
+    std::vector<std::vector<uint8_t>> sent{};
+    MsrpHandler<> handler{statusbar::srp::msrp::MsrpConfig{}, MsrpCallbacks{.send_packet = [&sent](std::span<uint8_t const> p) {
+                              sent.emplace_back(p.begin(), p.end());
+                              return true;
+                          }}};
+    TimePoint now{std::chrono::seconds{1}};
+    EXPECT_TRUE(handler.declare_domain(now).has_value());
+    for (int round = 0; round < 8 && sent.empty(); ++round) {
+        now += std::chrono::milliseconds{125};
+        handler.tick(now);
+    }
+    EXPECT_FALSE(sent.empty());
+    if (sent.empty() || sent.front().size() < 9) {
+        return;
+    }
+    auto const& pdu = sent.front();
+    EXPECT_EQ(pdu[1], static_cast<uint8_t>(statusbar::srp::msrp::AttributeType::Domain));
+    EXPECT_EQ(((static_cast<unsigned>(pdu[5]) << 8) | pdu[6]) & 0x1FFFU, 2U);
+    EXPECT_EQ(pdu[7], statusbar::srp::msrp::SR_CLASS_B);
+    EXPECT_EQ(pdu[8], 2);
 }
 
 // An adoption follows a Class A Domain registered from the wire, whose record
