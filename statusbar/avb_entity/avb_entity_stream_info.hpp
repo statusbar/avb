@@ -141,15 +141,18 @@ inline void withhold_talker_address(atdecc::aem::AemStreamInfoPayload& out) noex
     return true;
 }
 
-/// What Milan v1.3 Table 5.9 reads of a stream output: whether its Talker Advertise is declared,
-/// the matching Listener attribute the port registers for the stream, if any, and the
-/// AccumulatedLatency it declares. The entity declares no Talker Failed, so the table's
-/// MSRP_FAILURE_VALID stays clear and its two fields zero.
+/// What Milan v1.3 Table 5.9 reads of a stream output: whether its Talker attribute is declared,
+/// the matching Listener attribute the port registers for the stream, if any, the
+/// AccumulatedLatency it declares, and the Failure Code of the Talker Failed it declares when its
+/// Talker attribute is one: 7 while a latency that grew waits to be advertised (IEEE 802.1Q
+/// 35.2.2.8.6), which is the one Talker Failed an entity declares. MSRP_FAILURE_VALID follows it.
+/// An end station names no bridge in its failure, so msrp_failure_bridge_id stays zero.
 struct MilanSourceStreamInfo
 {
     bool declared{false};
     std::optional<srp::msrp::ListenerDeclaration> listener{};
     uint32_t accumulated_latency{0};
+    uint8_t failure_code{0};
 
     /// "Registering a matching Listener Ready or Listener Ready Failed attribute".
     [[nodiscard]] constexpr auto listener_ready() const noexcept -> bool
@@ -183,12 +186,14 @@ struct MilanSourceStreamInfo
 /// valid always: the table asks for it while the Talker attribute is declared and "does not
 /// define the validity" otherwise, and a stream output knows the three before it declares. The
 /// accumulated latency "shall always contain valid information". FAST_CONNECT, SAVED_STATE and
-/// STREAMING_WAIT are "always set to 0".
+/// STREAMING_WAIT are "always set to 0". MSRP_FAILURE_VALID: the failure fields "shall contain
+/// valid information when the Stream Output is declaring a Talker Failed attribute".
 [[nodiscard]] constexpr auto milan_source_stream_info_flags(MilanSourceStreamInfo const& source) noexcept -> uint32_t
 {
     namespace stream_info_flags = atdecc::aem::stream_info_flags;
+    uint32_t const failure = source.failure_code != 0 ? stream_info_flags::MSRP_FAILURE_VALID : 0U;
     return stream_info_flags::STREAM_ID_VALID | stream_info_flags::STREAM_DEST_MAC_VALID | stream_info_flags::STREAM_VLAN_ID_VALID |
-        stream_info_flags::MSRP_ACC_LAT_VALID | milan_source_registration_flags(source);
+        stream_info_flags::MSRP_ACC_LAT_VALID | milan_source_registration_flags(source) | failure;
 }
 
 /// As fill_talker_stream_info() above, with @p milan the output as Milan v1.3 Table 5.9 reads it,
@@ -207,6 +212,7 @@ struct MilanSourceStreamInfo
     if (filled && milan.has_value()) {
         uint32_t const format = out.flags.get() & atdecc::aem::stream_info_flags::STREAM_FORMAT_VALID;
         out.msrp_accumulated_latency = ieee::quadlet_t{milan->accumulated_latency};
+        out.msrp_failure_code = ieee::octet_t{milan->failure_code};
         out.flags = ieee::quadlet_t{format | milan_source_stream_info_flags(*milan)};
     }
     return filled;

@@ -73,6 +73,15 @@ struct AttributeRecord
     /// wait.
     std::optional<sm::TimePoint> pending_not_before{};
 
+    /// An MSRP Talker Advertise only: first_value left because the port was
+    /// handed a greater AccumulatedLatency for a reservation it had declared
+    /// (IEEE 802.1Q 35.2.2.8.6). While the wait above runs, a latency greater
+    /// than first_value's is then another value and waits it out, where a
+    /// value differing in latency alone otherwise waits for nothing. Means
+    /// nothing with no wait running, and is cleared when a value is next
+    /// declared.
+    bool latency_wait{false};
+
     /// Set by the participant when the attribute has fully decayed
     /// (Applicant in Vo and Registrar in Mt) and can be removed from
     /// the database on the next reclaim sweep. See mrp.c:3220-3242

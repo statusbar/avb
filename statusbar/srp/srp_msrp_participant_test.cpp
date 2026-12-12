@@ -2087,6 +2087,68 @@ TEST(msrp_participant, a_talker_advertise_whose_latency_would_increase_becomes_a
     EXPECT_TRUE(a.find_talker_failed(make_stream_id(1)) != nullptr);
 }
 
+namespace {
+
+/// Every Talker Failed value @p pdus carried, in order.
+auto all_failed_carried(std::vector<std::vector<uint8_t>> const& pdus) -> std::vector<CarriedFailed>
+{
+    std::vector<CarriedFailed> out{};
+    for (auto const& pdu : pdus) {
+        auto const one = talker_failed_carried(pdu);
+        out.insert(out.end(), one.begin(), one.end());
+    }
+    return out;
+}
+
+}  // namespace
+
+// The greater latency is another registration under the StreamID (IEEE
+// 802.1Q 35.2.2.8): its Advertise is declared New two LeaveAll periods after
+// the old one left, and not before. The Talker Failed that stood in its
+// place leaves in the PDU that carries it (35.2.6 lets one follow the other
+// with no withdrawal between them).
+TEST(msrp_participant, a_latency_that_grew_is_advertised_new_two_leaveall_periods_after_its_advertise_left)
+{
+    MsrpParticipant a{test_msrp_config(), 0xf002};
+    Fabric fab{};
+    a.set_send_pdu(fab.make_a_sender());
+    TestClock clock{};
+    a.start(clock.now);
+    auto before = make_talker_adv(1);
+    before.accumulated_latency = 1'000'000;
+    EXPECT_TRUE(is_success(a.declare_talker_advertise(before, clock.now)));
+    a.transmit_pending(clock.now);
+    auto more = before;
+    more.accumulated_latency = 2'000'000;
+    EXPECT_TRUE(is_success(a.declare_talker_advertise(more, clock.now)));
+    a.transmit_pending(clock.now);
+    EXPECT_TRUE(a.talker_latency_failed(make_stream_id(1)));
+    EXPECT_TRUE(a.talker_change_pending(make_stream_id(1)));
+    fab.a_to_b.clear();
+
+    run_quarters(a, clock, 119);  // to a quarter second short of the thirty
+    EXPECT_TRUE(a.talker_latency_failed(make_stream_id(1)));
+    for (auto const& carried : all_talkers_carried(fab.a_to_b)) {
+        EXPECT_FALSE(declares(carried.event));
+    }
+    for (auto const& carried : all_failed_carried(fab.a_to_b)) {
+        EXPECT_TRUE(carried.event != AttributeEvent::Lv);
+    }
+    fab.a_to_b.clear();
+
+    run_quarters(a, clock, 64);
+    EXPECT_FALSE(a.talker_latency_failed(make_stream_id(1)));
+    EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
+    EXPECT_EQ(a.find_talker_advertise(make_stream_id(1))->accumulated_latency.get(), 2'000'000U);
+    bool told_new = false;
+    for (auto const& carried : all_talkers_carried(fab.a_to_b)) {
+        told_new = told_new || carried.event == AttributeEvent::New;
+    }
+    EXPECT_TRUE(told_new);
+    auto const failed = all_failed_carried(fab.a_to_b);
+    EXPECT_TRUE(!failed.empty() && failed.back().event == AttributeEvent::Lv);
+}
+
 TEST(msrp_participant, instant_leave_retires_a_withdrawn_registration_on_arrival)
 {
     // Milan v1.3 4.2.7.2.2: IN / rLv! goes straight to MT, so a peer's explicit

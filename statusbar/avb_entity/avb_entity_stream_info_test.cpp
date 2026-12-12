@@ -188,8 +188,23 @@ TEST(milan_source_stream_info, a_listener_asking_failed_is_a_failed_registration
 TEST(milan_source_stream_info, the_three_flags_table_5_9_keeps_at_zero_are_never_set)
 {
     for (auto const listener : {ListenerDeclaration::Ignore, ListenerDeclaration::AskingFailed, ListenerDeclaration::Ready}) {
-        uint32_t const flags = milan_source_stream_info_flags(MilanSourceStreamInfo{.declared = true, .listener = listener});
-        EXPECT_EQ(flags & (flag::FAST_CONNECT | flag::SAVED_STATE | flag::STREAMING_WAIT | flag::MSRP_FAILURE_VALID), 0U);
+        for (uint8_t const failure_code : {uint8_t{0}, uint8_t{7}}) {
+            uint32_t const flags = milan_source_stream_info_flags(
+                MilanSourceStreamInfo{.declared = true, .listener = listener, .failure_code = failure_code});
+            EXPECT_EQ(flags & (flag::FAST_CONNECT | flag::SAVED_STATE | flag::STREAMING_WAIT), 0U);
+        }
+    }
+}
+
+// Table 5.9: the failure fields "shall contain valid information when the Stream Output is
+// declaring a Talker Failed attribute", as an output whose latency grew does (IEEE 802.1Q
+// 35.2.2.8.6, Failure Code 7). An output that declares a Talker Advertise, or nothing, has none.
+TEST(milan_source_stream_info, an_output_that_declares_a_talker_failed_marks_its_failure_valid)
+{
+    MilanSourceStreamInfo const failed{.declared = true, .listener = ListenerDeclaration::Ready, .failure_code = 7};
+    EXPECT_EQ(milan_source_stream_info_flags(failed), KNOWN | flag::CONNECTED | flag::MSRP_FAILURE_VALID);
+    for (bool const declared : {false, true}) {
+        EXPECT_EQ(milan_source_stream_info_flags(MilanSourceStreamInfo{.declared = declared}) & flag::MSRP_FAILURE_VALID, 0U);
     }
 }
 

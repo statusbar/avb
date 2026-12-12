@@ -2587,13 +2587,250 @@ namespace {
 
 }  // namespace
 
-// IEEE 802.1Q 35.2.2.8.6: a Talker Advertise whose latency grew becomes a
-// Talker Failed. The Talker Failed records also hold what the port registers
-// from the network, and with none left the change is refused. The stream is
-// then as it was: its Advertise stays declared with the latency it had, and
-// the bridge keeps it registered through every LeaveAll that follows. With
-// room, the same call is taken and the bridge registers the Talker Failed.
-TEST(nanoavb_srp_msrp, a_latency_increase_with_no_record_for_its_talker_failed_leaves_the_advertise_declared)
+namespace {
+
+/// A TalkerLink's stream handed over and a Listener Ready declared for it by
+/// the bridge, two seconds on: the bridge has the Advertise and @p reports
+/// has what the talker was told.
+void declare_with_a_listener(TalkerLink& link, ListenerReports& reports)
+{
+    reports.watch(link);
+    EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+    EXPECT_TRUE(link.bridge.declare_listener(link.sid, statusbar::srp::msrp::ListenerDeclaration::Ready, link.now).has_value());
+    link.run(2 * ROUNDS_PER_SECOND);
+}
+
+/// The stream's parameters with a latency @p more nanoseconds greater.
+[[nodiscard]] auto slower(TalkerLink const& link, uint32_t const more = 1000) -> TalkerStreamSrpInfo
+{
+    auto info = link.info();
+    info.accumulated_latency += more;
+    return info;
+}
+
+/// The latency of the Talker Advertise the bridge registers for the stream; all ones with none registered.
+[[nodiscard]] auto registered_latency(TalkerLink const& link) -> uint32_t
+{
+    auto const* const fv = link.bridge.find_registered_talker_advertise(link.sid);
+    return fv != nullptr ? fv->accumulated_latency.get() : 0xFFFF'FFFFU;
+}
+
+/// The Failure Code of the Talker Failed the bridge registers for the stream; 0 with none registered.
+[[nodiscard]] auto registered_failure(TalkerLink const& link) -> uint8_t
+{
+    auto const* const fv = link.bridge.find_registered_talker_failed(link.sid);
+    return fv != nullptr ? fv->failure_code.get() : uint8_t{0};
+}
+
+[[nodiscard]] auto failure_code(TalkerLink const& link) -> uint8_t
+{
+    return link.talker.get_talker_stream(link.sid)->failure_code;
+}
+
+/// Rounds until @p hold has passed since @p since, the stream registered by the bridge in none of them.
+void run_unregistered_until(TalkerLink& link, TimePoint const since, std::chrono::milliseconds const hold)
+{
+    while (link.now - since < hold) {
+        link.run(1);
+        EXPECT_FALSE(link.registered());
+    }
+}
+
+/// An eighth of a second short of the two LeaveAll periods of IEEE 802.1Q 35.2.2.8, by the timers of Table 10-7.
+constexpr std::chrono::milliseconds SHORT_OF_THE_HOLD{29'875};
+
+}  // namespace
+
+// IEEE 802.1Q 35.2.2.8.6: the latency a Talker Advertise reports is not to
+// increase during the life of the reservation; MSRP changes the Advertise to
+// a Talker Failed with Failure Code 7. A stream handed over again with a
+// greater latency while it is declared is failed from that call on: it reads
+// Failed with code 7, the talker is told at once that it may not send, the
+// Advertise leaves and the bridge registers the Talker Failed with the new
+// latency. A greater latency is another registration under the StreamID
+// (35.2.2.8), so the Advertise that carries it is declared two LeaveAll
+// periods after the old one left. The Talker Failed leaves then, the stream
+// reads Advertising, and the Listener still registered is told of as at a
+// handover.
+TEST(nanoavb_srp_msrp, a_talker_whose_latency_grew_fails_and_is_advertised_again_two_leaveall_periods_on)
+{
+    for (bool const waits : {true, false}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(waits);
+        ListenerReports reports{};
+        declare_with_a_listener(link, reports);
+        EXPECT_TRUE(reports.last_ready());
+        size_t const told = reports.count();
+
+        link.now += std::chrono::milliseconds{60};  // a time no tick() or packet came at
+        auto const failed_at = link.now;
+        EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+        EXPECT_EQ(link.state(), TalkerReservationState::Failed);
+        EXPECT_EQ(failure_code(link), 7);
+        EXPECT_EQ(reports.count(), told + 1);
+        EXPECT_FALSE(reports.last_ready());
+        EXPECT_EQ(reports.last_at(), failed_at);
+
+        link.run(2 * ROUNDS_PER_SECOND);
+        EXPECT_FALSE(link.registered());
+        EXPECT_EQ(registered_failure(link), 7);
+        EXPECT_EQ(link.bridge.find_registered_talker_failed(link.sid)->advertise.accumulated_latency.get(), 1000U);
+
+        run_unregistered_until(link, failed_at, SHORT_OF_THE_HOLD);
+        EXPECT_EQ(link.state(), TalkerReservationState::Failed);
+        EXPECT_EQ(reports.count(), told + 1);
+
+        link.run(16 * ROUNDS_PER_SECOND);  // the first PDU after the thirty seconds carries it
+        EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+        EXPECT_EQ(failure_code(link), 0);
+        EXPECT_EQ(registered_latency(link), 1000U);
+        EXPECT_EQ(registered_failure(link), 0);
+        EXPECT_EQ(reports.count(), told + 2);
+        EXPECT_TRUE(reports.last_ready());
+    }
+}
+
+// A stream that waits for a listener declares nothing, so no reservation
+// holds a latency for it: handed a greater one it fails nothing, tells
+// nothing, and its next Advertise carries the new latency. So does a stream
+// whose listener left it a moment ago: a withdrawn value differing in
+// AccumulatedLatency alone waits for nothing.
+TEST(nanoavb_srp_msrp, a_greater_latency_handed_to_a_stream_that_waits_for_a_listener_fails_nothing)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    for (bool const stood_down : {false, true}) {
+        TalkerLink link{};
+        ListenerReports reports{};
+        reports.watch(link);
+        EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+        if (stood_down) {
+            EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+            link.run(2 * ROUNDS_PER_SECOND);
+            link.bridge.withdraw_listener(link.sid, link.now);
+            link.run(3 * ROUNDS_PER_SECOND);
+        }
+        EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
+        size_t const told = reports.count();
+
+        EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+        EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
+        link.run(2 * ROUNDS_PER_SECOND);
+        EXPECT_EQ(registered_failure(link), 0);
+        EXPECT_FALSE(link.registered());
+        EXPECT_EQ(reports.count(), told);
+
+        EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+        link.run(2 * ROUNDS_PER_SECOND);
+        EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+        EXPECT_EQ(registered_latency(link), 1000U);
+        EXPECT_EQ(registered_failure(link), 0);
+        EXPECT_TRUE(reports.last_ready());
+    }
+}
+
+// The entity withdraws a failed stream during the wait: the Talker Failed
+// leaves with it and nothing is declared when the wait ends. Handed over
+// again with the greater latency inside the wait, the stream is failed
+// again and waits the rest of it, counted from the Advertise that left: a
+// withdrawal does not shorten the two LeaveAll periods.
+TEST(nanoavb_srp_msrp, a_withdrawal_during_the_wait_of_a_latency_that_grew_does_not_shorten_it)
+{
+    for (bool const handed_again : {false, true}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(false);
+        ListenerReports reports{};
+        declare_with_a_listener(link, reports);
+        auto const failed_at = link.now;
+        EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+        link.run(5 * ROUNDS_PER_SECOND);
+
+        EXPECT_TRUE(link.talker.talker_withdraw(link.sid, link.now).has_value());
+        EXPECT_EQ(link.state(), TalkerReservationState::Idle);
+        EXPECT_EQ(failure_code(link), 0);
+        link.run(2 * ROUNDS_PER_SECOND);
+        EXPECT_EQ(registered_failure(link), 0);
+        EXPECT_FALSE(link.registered());
+
+        if (handed_again) {
+            EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+            EXPECT_EQ(link.state(), TalkerReservationState::Failed);
+            EXPECT_FALSE(reports.last_ready());
+            link.run(2 * ROUNDS_PER_SECOND);
+            EXPECT_EQ(registered_failure(link), 7);
+        }
+        run_unregistered_until(link, failed_at, SHORT_OF_THE_HOLD);
+        link.run(16 * ROUNDS_PER_SECOND);
+        EXPECT_EQ(link.registered(), handed_again);
+        EXPECT_EQ(link.state(), handed_again ? TalkerReservationState::Advertising : TalkerReservationState::Idle);
+        EXPECT_EQ(reports.last_ready(), handed_again);
+        EXPECT_EQ(registered_failure(link), 0);
+    }
+}
+
+// The latency grows again during the wait: the newest value takes the place
+// of the one that waited and is declared when the same wait ends, counted
+// from the Advertise that left. The talker, told once that it may not send,
+// is not told again, and the Talker Failed stays as it was declared.
+TEST(nanoavb_srp_msrp, a_latency_that_grows_again_during_the_wait_is_the_one_advertised_when_it_ends)
+{
+    TalkerLink link{};
+    link.talker.set_talker_waits_for_listener(false);
+    ListenerReports reports{};
+    declare_with_a_listener(link, reports);
+    auto const failed_at = link.now;
+    EXPECT_TRUE(link.talker.talker_advertise(slower(link, 1000), link.now).has_value());
+    size_t const told = reports.count();
+    link.run(10 * ROUNDS_PER_SECOND);
+
+    EXPECT_TRUE(link.talker.talker_advertise(slower(link, 3000), link.now).has_value());
+    EXPECT_EQ(link.state(), TalkerReservationState::Failed);
+    EXPECT_EQ(reports.count(), told);
+    link.run(2 * ROUNDS_PER_SECOND);
+    // The Talker Failed keeps the value it was declared with: MSRP changes no FirstValue under a declared StreamID.
+    EXPECT_EQ(link.bridge.find_registered_talker_failed(link.sid)->advertise.accumulated_latency.get(), 1000U);
+    run_unregistered_until(link, failed_at, SHORT_OF_THE_HOLD);
+    EXPECT_EQ(link.state(), TalkerReservationState::Failed);
+
+    link.run(16 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    EXPECT_EQ(registered_latency(link), 3000U);
+    EXPECT_EQ(registered_failure(link), 0);
+    EXPECT_TRUE(reports.last_ready());
+}
+
+// The value that left may come back at any time: it is the registration the
+// bridges had. A failed stream handed the latency it was declared with is
+// declared again at once, its Talker Failed leaves, and the talker is told
+// of its Listener in that call.
+TEST(nanoavb_srp_msrp, a_failed_talker_handed_the_latency_it_had_is_declared_again_at_once)
+{
+    TalkerLink link{};
+    link.talker.set_talker_waits_for_listener(false);
+    ListenerReports reports{};
+    declare_with_a_listener(link, reports);
+    EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+    link.run(5 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(registered_failure(link), 7);
+    size_t const told = reports.count();
+
+    link.now += std::chrono::milliseconds{60};
+    EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    EXPECT_EQ(failure_code(link), 0);
+    EXPECT_EQ(reports.count(), told + 1);
+    EXPECT_TRUE(reports.last_ready());
+    EXPECT_EQ(reports.last_at(), link.now);
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(registered_latency(link), 0U);
+    EXPECT_EQ(registered_failure(link), 0);
+}
+
+// The Talker Failed records also hold what the port registers from the
+// network. With none left for the stream's own, the stream fails all the
+// same: its Advertise leaves, it reads Failed, and it is advertised again
+// with the new latency when the wait ends. Only the Talker Failed is missing
+// from the wire meanwhile.
+TEST(nanoavb_srp_msrp, a_latency_increase_with_no_record_for_its_talker_failed_leaves_and_waits_all_the_same)
 {
     auto const failed_records = static_cast<uint16_t>(statusbar::srp::msrp::MsrpConfig{}.max_talker_failed);
     TalkerLink link{};
@@ -2605,23 +2842,79 @@ TEST(nanoavb_srp_msrp, a_latency_increase_with_no_record_for_its_talker_failed_l
     link.run(ROUNDS_PER_SECOND);
     EXPECT_TRUE(link.registered());
 
-    auto slower = link.info();
-    slower.accumulated_latency += 1000;
-    EXPECT_FALSE(link.talker.talker_advertise(slower, link.now).has_value());
-    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
-    EXPECT_EQ(link.talker.get_talker_stream(link.sid)->accumulated_latency, link.info().accumulated_latency);
-    link.run(30 * ROUNDS_PER_SECOND);
-    EXPECT_TRUE(link.registered());
-    EXPECT_TRUE(link.bridge.find_registered_talker_failed(link.sid) == nullptr);
-
-    for (uint16_t n = 0; n < failed_records; ++n) {
-        link.bridge.withdraw_talker(other_stream(n), link.now);
-    }
+    auto const failed_at = link.now;
+    EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+    EXPECT_EQ(link.state(), TalkerReservationState::Failed);
     link.run(2 * ROUNDS_PER_SECOND);
-    EXPECT_TRUE(link.talker.talker_advertise(slower, link.now).has_value());
-    link.run(2 * ROUNDS_PER_SECOND);
-    EXPECT_TRUE(link.bridge.find_registered_talker_failed(link.sid) != nullptr);
     EXPECT_FALSE(link.registered());
+    EXPECT_EQ(registered_failure(link), 0);
+
+    run_unregistered_until(link, failed_at, SHORT_OF_THE_HOLD);
+    link.run(16 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    EXPECT_EQ(registered_latency(link), 1000U);
+}
+
+// Milan v1.3 4.3.3.1 holds for a failed stream as for a declared one: with
+// no listener wanting it, its Talker Failed is withdrawn and it waits. The
+// listener back inside the two LeaveAll periods, it is failed again, and
+// advertised with the new latency when they are over.
+TEST(nanoavb_srp_msrp, a_failed_talker_no_listener_wants_is_withdrawn_and_fails_again_when_one_returns)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    TalkerLink link{};
+    ListenerReports reports{};
+    declare_with_a_listener(link, reports);
+    auto const failed_at = link.now;
+    EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(registered_failure(link), 7);
+
+    link.bridge.withdraw_listener(link.sid, link.now);
+    link.run(3 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(link.state(), TalkerReservationState::Waiting);
+    EXPECT_EQ(failure_code(link), 0);
+    EXPECT_EQ(registered_failure(link), 0);
+
+    EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(link.state(), TalkerReservationState::Failed);
+    EXPECT_EQ(registered_failure(link), 7);
+    EXPECT_FALSE(reports.last_ready());
+
+    run_unregistered_until(link, failed_at, SHORT_OF_THE_HOLD);
+    link.run(16 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    EXPECT_EQ(registered_latency(link), 1000U);
+    EXPECT_TRUE(reports.last_ready());
+}
+
+// A Listener that registers while the stream is failed does not open the
+// gate: the talker is told it may not send, and told of the Listener when
+// the stream is advertised again.
+TEST(nanoavb_srp_msrp, a_listener_that_registers_while_the_talker_is_failed_is_told_of_when_it_is_advertised_again)
+{
+    using statusbar::srp::msrp::ListenerDeclaration;
+    TalkerLink link{};
+    link.talker.set_talker_waits_for_listener(false);
+    ListenerReports reports{};
+    reports.watch(link);
+    EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+    link.run(2 * ROUNDS_PER_SECOND);
+    auto const failed_at = link.now;
+    EXPECT_TRUE(link.talker.talker_advertise(slower(link), link.now).has_value());
+
+    EXPECT_TRUE(link.bridge.declare_listener(link.sid, ListenerDeclaration::Ready, link.now).has_value());
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.talker.talker_registration(link.sid).listener.has_value());
+    EXPECT_FALSE(reports.last_ready());
+    size_t const told = reports.count();
+
+    run_unregistered_until(link, failed_at, SHORT_OF_THE_HOLD);
+    EXPECT_EQ(reports.count(), told);
+    link.run(16 * ROUNDS_PER_SECOND);
+    EXPECT_EQ(reports.count(), told + 1);
+    EXPECT_TRUE(reports.last_ready());
 }
 
 // A hold for a restarted stream (talker_hold_after_restart) takes a Talker

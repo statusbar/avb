@@ -723,8 +723,12 @@ auto AvbEntityKit::milan_source_stream_info(uint16_t const index) const -> std::
     }
     auto const declared = make_talker_srp_info(*spec);
     auto const registration = talker_msrp(index).talker_registration(declared.stream_id);
+    auto const* const stream = talker_msrp(index).get_talker_stream(declared.stream_id);
     return MilanSourceStreamInfo{
-        .declared = registration.declared, .listener = registration.listener, .accumulated_latency = declared.accumulated_latency};
+        .declared = registration.declared,
+        .listener = registration.listener,
+        .accumulated_latency = declared.accumulated_latency,
+        .failure_code = stream != nullptr ? stream->failure_code : uint8_t{0}};
 }
 
 auto AvbEntityKit::milan_sink_stream_info(uint16_t const index) const -> std::optional<MilanSinkStreamInfo>
@@ -2579,12 +2583,16 @@ auto AvbEntityKit::follow_talker_hold(StreamSpec const& spec) -> bool
 auto AvbEntityKit::talker_hold_words(uint16_t const index, nanoavb::StreamId const& stream_id, bool const held) const
     -> logging::StrLit
 {
+    auto const* const stream = talker_msrp(index).get_talker_stream(stream_id);
     if (held) {
-        return logging::lit("held back two LeaveAll periods: its parameters are not those of the last run (IEEE 802.1Q 35.2.2.8)");
+        // Failed: the stream was declared and handed a greater latency (35.2.2.8.6).
+        bool const failed = stream != nullptr && stream->state == nanoavb::TalkerReservationState::Failed;
+        return failed
+            ? logging::lit("held back two LeaveAll periods: its latency grew (IEEE 802.1Q 35.2.2.8.6)")
+            : logging::lit("held back two LeaveAll periods: its parameters are not those of the last run (IEEE 802.1Q 35.2.2.8)");
     }
     // A hold ends with the value declared, or, where the handler waits for a
     // listener, with nobody wanting the stream any more: then nothing went out.
-    auto const* const stream = talker_msrp(index).get_talker_stream(stream_id);
     bool const declared = stream != nullptr && stream->state == nanoavb::TalkerReservationState::Advertising;
     return declared ? logging::lit("no longer held back: declared")
                     : logging::lit("no longer held back: no listener wants the stream now");

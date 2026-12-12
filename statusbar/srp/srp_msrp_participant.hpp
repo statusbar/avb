@@ -316,11 +316,24 @@ class MsrpParticipantT
     /// withdrawal as by a change, so another value declared under the
     /// StreamID inside two LeaveAll periods of the withdrawal waits them out,
     /// while the value that was withdrawn may be declared again at once. A change
-    /// to AccumulatedLatency alone stays in place when it is a decrease; an
-    /// increase turns the Advertise into a Talker Failed with Failure Code 7
-    /// (35.2.2.8.6: the reported latency is not to increase during the life
-    /// of the reservation).
+    /// to AccumulatedLatency alone stays in place when it is a decrease. An
+    /// increase fails the reservation (35.2.2.8.6: the reported latency is
+    /// not to increase during its life): the Advertise leaves, a Talker
+    /// Failed with Failure Code 7 and the new latency is declared in its
+    /// place, and the Advertise with the new latency is declared New two
+    /// LeaveAll periods after the old one left, when the Talker Failed
+    /// leaves. talker_latency_failed() is true meanwhile, and
+    /// talker_change_pending() with it. The latency the Advertise had may be
+    /// declared again at once, as any value that left may; a withdrawal
+    /// during the wait does not shorten it for a greater latency.
+    ///
+    /// A failure is the Talker Advertise table being full.
     auto declare_talker_advertise(TalkerAdvertiseFirstValue const& fv, TimePoint now) -> Status;
+
+    /// Whether @p stream_id's Talker Advertise left because its latency grew
+    /// and the value with the greater latency still waits to be declared
+    /// (declare_talker_advertise): the stream is failed until it is.
+    [[nodiscard]] auto talker_latency_failed(tsn::StreamId const& stream_id) const noexcept -> bool;
 
     /// Whether a re-declared Talker Advertise for @p stream_id is still
     /// waiting: for the Lv of its previous value to go out, then for the two
@@ -702,10 +715,22 @@ class MsrpParticipantT
     // declare_domain): the old value leaves first, the new one follows.
     //
     /// 35.2.2.8.6: a Talker Advertise whose latency would increase becomes a
-    /// Talker Failed with Failure Code 7 (Reported latency has changed).
-    [[nodiscard]] auto fail_talker_latency(
-        AttributeRecord<TalkerAdvertiseFirstValue>& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now) -> Status;
-    [[nodiscard]] auto declare_new_talker_failed(TalkerFailedFirstValue const& fv, TimePoint now) -> Status;
+    /// Talker Failed with Failure Code 7 (Reported latency has changed), and
+    /// the Advertise with the new latency waits out 35.2.2.8.
+    void fail_talker_latency(AttributeRecord<TalkerAdvertiseFirstValue>& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now);
+    /// The Talker Failed that stands for @p fv's stream while its Advertise
+    /// waits, declared New unless the port declares it already. Nothing with
+    /// no record to be had.
+    void declare_latency_failure(TalkerAdvertiseFirstValue const& fv, TimePoint now);
+    /// The Talker Failed this port declares for @p stream_id leaves.
+    void leave_latency_failure(tsn::StreamId const& stream_id, TimePoint now);
+    /// The wait on @p rec is over for the value about to be declared, and
+    /// the Talker Failed of a latency that grew leaves with it.
+    void end_talker_wait(AttributeRecord<TalkerAdvertiseFirstValue>& rec, TimePoint now);
+    /// Whether @p fv carries a greater latency than the value of @p rec that
+    /// left for one (AttributeRecord::latency_wait).
+    [[nodiscard]] static auto latency_still_greater(
+        AttributeRecord<TalkerAdvertiseFirstValue> const& rec, TalkerAdvertiseFirstValue const& fv) noexcept -> bool;
     [[nodiscard]] static auto changes_the_attribute(
         TalkerAdvertiseFirstValue const& current, TalkerAdvertiseFirstValue const& next) noexcept -> bool;
     template <class FirstValue>
@@ -718,8 +743,9 @@ class MsrpParticipantT
     static void declare_listener_type(ListenerRecord& rec, ListenerDeclaration decl, TimePoint now);
     template <class FirstValue>
     static void change_declared_value(AttributeRecord<FirstValue>& rec, FirstValue const& fv, TimePoint now);
-    template <class Table>
-    [[nodiscard]] static auto complete_value_changes(Table& table, std::chrono::milliseconds hold, TimePoint now) -> bool;
+    template <class Table, class Completed>
+    [[nodiscard]] static auto complete_value_changes(
+        Table& table, std::chrono::milliseconds hold, TimePoint now, Completed const& completed) -> bool;
     template <class Record>
     [[nodiscard]] static auto change_may_complete(Record& rec, std::chrono::milliseconds hold, TimePoint now) -> bool;
     void complete_pending_changes(TimePoint now);

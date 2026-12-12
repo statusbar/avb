@@ -516,16 +516,35 @@ auto MsrpParticipantT<Limits>::declare_talker_advertise(TalkerAdvertiseFirstValu
     auto& rec = *rec_ptr;
     if (waits_out_the_old_value(rec, fv, now)) {
         rec.pending_first_value = fv;  // the old value has left: the newest one waits out the same two LeaveAll periods
+        if (latency_still_greater(rec, fv)) {
+            declare_latency_failure(fv, now);  // withdrawn during the wait and handed over again: failed as before
+        }
     } else if (is_actively_declared(rec) && changes_the_attribute(rec.first_value, fv)) {
         change_declared_value(rec, fv, now);
     } else if (is_actively_declared(rec) && fv.accumulated_latency.get() > rec.first_value.accumulated_latency.get()) {
-        return fail_talker_latency(rec, fv, now);
+        fail_talker_latency(rec, fv, now);
     } else {
-        rec.pending_not_before.reset();  // the value that left is back, or its wait is over
+        end_talker_wait(rec, now);  // the value that left is back, or its wait is over
         adopt_value(rec, fv, now);
     }
     port_.timers().start_join(now);
     return success();
+}
+
+template <class Limits>
+void MsrpParticipantT<Limits>::end_talker_wait(AttributeRecord<TalkerAdvertiseFirstValue>& rec, TimePoint now)
+{
+    rec.pending_not_before.reset();
+    if (std::exchange(rec.latency_wait, false)) {
+        leave_latency_failure(rec.first_value.stream_id, now);
+    }
+}
+
+template <class Limits>
+auto MsrpParticipantT<Limits>::latency_still_greater(
+    AttributeRecord<TalkerAdvertiseFirstValue> const& rec, TalkerAdvertiseFirstValue const& fv) noexcept -> bool
+{
+    return rec.latency_wait && fv.accumulated_latency.get() > rec.first_value.accumulated_latency.get();
 }
 
 /// IEEE 802.1Q 35.2.2.8: "there must be at least two LeaveAllTime ... time
@@ -533,12 +552,15 @@ auto MsrpParticipantT<Limits>::declare_talker_advertise(TalkerAdvertiseFirstValu
 /// and declares the new". The wait is running (pending_not_before) and
 /// @p fv is another attribute than the one that left: it waits, taking the
 /// place of any value already waiting. The value that left may come back at
-/// any time, a waiting change or not: it is the same registration.
+/// any time, a waiting change or not: it is the same registration. A greater
+/// latency than that of a value that left because its latency grew is
+/// another attribute too (35.2.2.8.6).
 template <class Limits>
 auto MsrpParticipantT<Limits>::waits_out_the_old_value(
     AttributeRecord<TalkerAdvertiseFirstValue> const& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now) noexcept -> bool
 {
-    if (!rec.pending_not_before.has_value() || !changes_the_attribute(rec.first_value, fv)) {
+    bool const another = changes_the_attribute(rec.first_value, fv) || latency_still_greater(rec, fv);
+    if (!rec.pending_not_before.has_value() || !another) {
         return false;
     }
     return rec.pending_first_value.has_value() || now < *rec.pending_not_before;
@@ -584,33 +606,47 @@ void MsrpParticipantT<Limits>::forget_finished_holds(TimePoint now) noexcept
 /// will change the Talker Advertise to a Talker Failed and report Failure
 /// Code=7". The Advertise leaves and a Talker Failed carrying the new latency
 /// is declared in its place; an end station names no bridge in the failure.
+///
+/// The reservation the bridges made is for the latency that left, and a
+/// greater one is another registration under the StreamID: the Advertise
+/// with the new latency waits two LeaveAll periods from the Lv (35.2.2.8),
+/// as any changed value does, and is then declared New. The Talker Failed
+/// stands until then and leaves as the Advertise is declared, which 35.2.6
+/// lets one do in the other's place.
+///
+/// An Advertise whose Join never reached the wire has no reservation to
+/// fail: the new value is declared at once. With no Talker Failed record to
+/// be had (the table also holds every Talker Failed registered from the
+/// network) the Advertise leaves and waits all the same.
 template <class Limits>
-auto MsrpParticipantT<Limits>::fail_talker_latency(
-    AttributeRecord<TalkerAdvertiseFirstValue>& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now) -> Status
+void MsrpParticipantT<Limits>::fail_talker_latency(
+    AttributeRecord<TalkerAdvertiseFirstValue>& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now)
 {
-    // The Talker Failed's record before the Advertise leaves: the table also
-    // holds every Talker Failed registered from the network, and with no
-    // record to be had the Advertise stays declared as it was. The caller is
-    // told the change was refused, and nothing of it has reached the wire.
-    if (find_or_create_talker_failed(fv.stream_id) == nullptr) {
-        return failure(make_error_code(tsn::TsnError::attribute_table_full));
+    change_declared_value(rec, fv, now);
+    if (!rec.pending_first_value.has_value()) {
+        return;
     }
-    rec.pending_first_value.reset();
-    mrp::dispatch_applicant(rec, applicant_sm::Def::Event::Leave, now);
-    return declare_new_talker_failed(detail_msrp::latency_failure_of(fv), now);
+    rec.latency_wait = true;
+    declare_latency_failure(fv, now);
 }
 
-/// A Talker Failed the port has not declared before, told New!.
 template <class Limits>
-auto MsrpParticipantT<Limits>::declare_new_talker_failed(TalkerFailedFirstValue const& fv, TimePoint now) -> Status
+void MsrpParticipantT<Limits>::declare_latency_failure(TalkerAdvertiseFirstValue const& fv, TimePoint now)
 {
-    auto* rec_ptr = find_or_create_talker_failed(fv.advertise.stream_id);
-    if (rec_ptr == nullptr) {
-        return failure(make_error_code(tsn::TsnError::attribute_table_full));
+    auto* const failed = find_or_create_talker_failed(fv.stream_id);
+    if (failed != nullptr && !is_actively_declared(*failed)) {
+        declare_new_value(*failed, detail_msrp::latency_failure_of(fv), now);
     }
-    declare_new_value(*rec_ptr, fv, now);
-    port_.timers().start_join(now);
-    return success();
+}
+
+template <class Limits>
+void MsrpParticipantT<Limits>::leave_latency_failure(tsn::StreamId const& stream_id, TimePoint now)
+{
+    for (auto& rec : talker_failed_) {
+        if (rec.first_value.advertise.stream_id == stream_id && rec.operation == Operation::Declare) {
+            mrp::dispatch_applicant(rec, applicant_sm::Def::Event::Leave, now);
+        }
+    }
 }
 
 template <class Limits>
@@ -645,6 +681,17 @@ auto MsrpParticipantT<Limits>::talker_change_pending(tsn::StreamId const& stream
     for (auto const& rec : talker_adv_) {
         if (rec.first_value.stream_id == stream_id) {
             return rec.pending_first_value.has_value();
+        }
+    }
+    return false;
+}
+
+template <class Limits>
+auto MsrpParticipantT<Limits>::talker_latency_failed(tsn::StreamId const& stream_id) const noexcept -> bool
+{
+    for (auto const& rec : talker_adv_) {
+        if (rec.first_value.stream_id == stream_id) {
+            return rec.latency_wait && rec.pending_first_value.has_value();
         }
     }
     return false;
@@ -724,15 +771,16 @@ void MsrpParticipantT<Limits>::change_declared_value(AttributeRecord<FirstValue>
 /// between (La + txLA! is Lo, with no Lv owed) completes the change the same
 /// way. Returns whether any record did.
 template <class Limits>
-template <class Table>
-auto MsrpParticipantT<Limits>::complete_value_changes(Table& table, std::chrono::milliseconds const hold, TimePoint now) -> bool
+template <class Table, class Completed>
+auto MsrpParticipantT<Limits>::complete_value_changes(
+    Table& table, std::chrono::milliseconds const hold, TimePoint now, Completed const& completed) -> bool
 {
     bool any = false;
     for (auto& rec : table) {
         if (!change_may_complete(rec, hold, now)) {
             continue;
         }
-        rec.pending_not_before.reset();
+        completed(rec);
         declare_new_value(rec, *rec.pending_first_value, now);
         any = true;
     }
@@ -764,8 +812,10 @@ auto MsrpParticipantT<Limits>::change_may_complete(Record& rec, std::chrono::mil
 template <class Limits>
 void MsrpParticipantT<Limits>::complete_pending_changes(TimePoint now)
 {
-    bool const talkers = complete_value_changes(talker_adv_, talker_value_hold(), now);
-    bool const domains = complete_value_changes(domains_, std::chrono::milliseconds{0}, now);
+    bool const talkers =
+        complete_value_changes(talker_adv_, talker_value_hold(), now, [&](auto& rec) { end_talker_wait(rec, now); });
+    bool const domains =
+        complete_value_changes(domains_, std::chrono::milliseconds{0}, now, [](auto& rec) { rec.pending_not_before.reset(); });
     forget_finished_holds(now);
     if (talkers || domains) {
         port_.timers().start_join(now);

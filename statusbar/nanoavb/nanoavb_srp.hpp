@@ -67,6 +67,11 @@ enum class TalkerReservationState : uint8_t
     Idle,
     Advertising,
     Ready,
+    /// Handed a greater latency than the one its reservation was made with
+    /// (IEEE 802.1Q 35.2.2.8.6): its Talker Advertise has left, a Talker
+    /// Failed with Failure Code 7 stands for it, and the Advertise with the
+    /// new latency is declared two LeaveAll periods on (35.2.2.8). Not to be
+    /// sent meanwhile (MsrpHandler::talker_advertise).
     Failed,
     /// Its parameters are known and nothing is declared: no listener has
     /// asked for the stream (MsrpHandler::set_talker_waits_for_listener).
@@ -729,6 +734,20 @@ class MsrpHandler
     /// already: on_talker_listener is told of one that permits transmit from
     /// inside this call, with @p now (hand_talker_over).
     ///
+    /// A declared stream handed a greater AccumulatedLatency is failed (IEEE
+    /// 802.1Q 35.2.2.8.6: the latency reported "is not intended to increase
+    /// during the life of the reservation"): it reads
+    /// TalkerReservationState::Failed with failure_code 7,
+    /// on_talker_listener is told false from inside this call, its Advertise
+    /// leaves and a Talker Failed with Failure Code 7 and the new latency is
+    /// declared in its place. The Advertise with the new latency is declared
+    /// two LeaveAll periods after the old one left (35.2.2.8); a tick() then
+    /// finds the stream Advertising again and tells on_talker_listener of
+    /// the Listener still registered, as at a handover. A Listener that
+    /// registers meanwhile is told of as not ready. Handed the latency it
+    /// had, a failed stream is declared again at once. A stream that waits
+    /// for a listener has no reservation and fails nothing.
+    ///
     /// A failure is the handler's table being full, or the participant
     /// refusing the declaration because its attribute table is: that table
     /// also holds every Talker Advertise the port has registered from the
@@ -790,6 +809,7 @@ class MsrpHandler
         for (auto& stream : talker_streams_) {
             if (stream.stream_id == stream_id) {
                 stream.state = TalkerReservationState::Idle;
+                stream.failure_code = 0;
                 participant_.withdraw_talker(stream_id, now);
                 return success();
             }
@@ -1108,6 +1128,7 @@ class MsrpHandler
         last_event_time_ = now;
         participant_.tick(now);
         follow_talker_demand(now);
+        follow_failed_talkers(now);
         retry_refused_listeners();
     }
 
@@ -1129,6 +1150,7 @@ class MsrpHandler
         for (auto& stream : talker_streams_) {
             if (stream.state != TalkerReservationState::Idle) {
                 stream.state = TalkerReservationState::Idle;
+                stream.failure_code = 0;
                 participant_.withdraw_talker(stream.stream_id, now);
             }
         }
@@ -1165,9 +1187,45 @@ class MsrpHandler
         fill_talker_priority_and_latency(stream, fv);
         Status const declared = participant_.declare_talker_advertise(fv, now);
         if (declared) {
-            stream.state = TalkerReservationState::Advertising;
+            take_declared_state(stream, now);
         }
         return declared;
+    }
+
+    /// Failure Code 7 of IEEE 802.1Q-2022 Table 35-6: Reported latency has changed.
+    static constexpr uint8_t LATENCY_HAS_CHANGED{7};
+
+    /// What @p stream reads now that the participant has its value: Failed
+    /// while a latency greater than the one it was declared with waits out
+    /// the two LeaveAll periods (35.2.2.8.6, 35.2.2.8), Advertising
+    /// otherwise. A stream that turns Failed is not to be sent:
+    /// on_talker_listener is told false at @p now. One that is Failed no
+    /// longer (its Advertise went out with the new latency, or it was handed
+    /// the latency it had) is told of the Listener it has registered, as a
+    /// stream handed over is.
+    void take_declared_state(TalkerStreamSrpInfo& stream, TimePoint const now)
+    {
+        bool const fails = participant_.talker_latency_failed(stream.stream_id);
+        bool const failed = stream.state == TalkerReservationState::Failed;
+        stream.state = fails ? TalkerReservationState::Failed : TalkerReservationState::Advertising;
+        stream.failure_code = fails ? LATENCY_HAS_CHANGED : uint8_t{0};
+        if (fails && !failed && callbacks_.on_talker_listener) {
+            callbacks_.on_talker_listener(stream.stream_id, false, now);
+        } else if (failed && !fails) {
+            tell_of_registered_listener(stream.stream_id, now);
+        }
+    }
+
+    /// Each Failed stream whose Advertise the participant has declared again
+    /// (the two LeaveAll periods are over) reads Advertising from @p now and
+    /// is told of its Listener (take_declared_state).
+    void follow_failed_talkers(TimePoint const now)
+    {
+        for (auto& stream : talker_streams_) {
+            if (stream.state == TalkerReservationState::Failed) {
+                take_declared_state(stream, now);
+            }
+        }
     }
 
     /// A copy of @p stream_id's entry in the talker table, when it has one.
@@ -1212,7 +1270,9 @@ class MsrpHandler
     /// not have it before (Idle: new to the table, or withdrawn), the
     /// Listener the port may already have registered for it is told of. A
     /// declaration the participant refuses is the failure returned, and
-    /// nothing is told of a stream that was not declared.
+    /// nothing is told of a stream that was not declared. Nor is a Listener
+    /// told of for a stream handed over Failed (take_declared_state): that
+    /// waits until it is advertised.
     [[nodiscard]] auto hand_talker_over(TalkerStreamSrpInfo& stream, TimePoint const now) -> Status
     {
         bool const had = stream.state != TalkerReservationState::Idle;
@@ -1221,7 +1281,7 @@ class MsrpHandler
         } else if (Status const declared = declare_talker(stream, now); !declared) {
             return declared;
         }
-        if (!had) {
+        if (!had && stream.state != TalkerReservationState::Failed) {
             tell_of_registered_listener(stream.stream_id, now);
         }
         return success();
@@ -1244,13 +1304,15 @@ class MsrpHandler
         }
     }
 
-    /// @p stream waits for a listener: what it declared is withdrawn.
+    /// @p stream waits for a listener: what it declared, a Talker Advertise
+    /// or the Talker Failed of a latency that grew, is withdrawn.
     void stand_talker_down(TalkerStreamSrpInfo& stream, TimePoint const now)
     {
-        if (stream.state == TalkerReservationState::Advertising) {
+        if (talker_is_declared(stream.state)) {
             participant_.withdraw_talker(stream.stream_id, now);
         }
         stream.state = TalkerReservationState::Waiting;
+        stream.failure_code = 0;
     }
 
     /// Whether @p stream_id's Talker attribute is to be declared now. Always,
@@ -1321,7 +1383,7 @@ class MsrpHandler
             // Refused (the participant's attribute table is full): the stream
             // stays Waiting, and this runs again at every tick() while it is wanted.
             (void)declare_talker(stream, now);
-        } else if (stream.state == TalkerReservationState::Advertising && !wanted) {
+        } else if (talker_is_declared(stream.state) && !wanted) {
             stand_talker_down(stream, now);
         }
     }
@@ -1475,10 +1537,14 @@ class MsrpHandler
     /// Forward a listener register/leave for one of OUR talker streams to the
     /// on_talker_listener hook, reporting the aggregate "may transmit" state
     /// and the time of the receive_packet()/tick() this fires from.
+    /// A stream that is Failed (its latency grew) may not be sent whatever
+    /// its Listener says: it is told of as not ready.
     void notify_talker_listener(tsn::StreamId const& sid)
     {
-        if (get_talker_stream(sid) != nullptr && callbacks_.on_talker_listener) {
-            callbacks_.on_talker_listener(sid, participant_.listener_permits_transmit(sid), last_event_time_);
+        auto const* const stream = get_talker_stream(sid);
+        if (stream != nullptr && callbacks_.on_talker_listener) {
+            bool const failed = stream->state == TalkerReservationState::Failed;
+            callbacks_.on_talker_listener(sid, !failed && participant_.listener_permits_transmit(sid), last_event_time_);
         }
     }
 

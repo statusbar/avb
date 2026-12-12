@@ -506,6 +506,16 @@ TEST(avb_entity_host_stream_info, stopped_talker_reports_streaming_wait)
     statusbar::atdecc::aem::AemStreamInfoPayload none{};
     EXPECT_FALSE(fill_talker_stream_info(h, 200, 2'000'000, true, none));
 
+    // Milan v1.3 Table 5.9: an output that declares a Talker Failed reports its Failure Code
+    // with MSRP_FAILURE_VALID; one that declares a Talker Advertise reports neither.
+    for (uint8_t const failure_code : {uint8_t{0}, uint8_t{7}}) {
+        statusbar::atdecc::aem::AemStreamInfoPayload milan{};
+        std::optional<MilanSourceStreamInfo> const source{MilanSourceStreamInfo{.declared = true, .failure_code = failure_code}};
+        EXPECT_TRUE(fill_talker_stream_info(h, 0, 2'000'000, false, source, milan));
+        EXPECT_EQ(milan.msrp_failure_code.get(), failure_code);
+        EXPECT_EQ((milan.flags.get() & stream_info_flags::MSRP_FAILURE_VALID) != 0, failure_code != 0);
+    }
+
     // IEEE 1722.1-2021 Table 7-158: FRAMES_TX is STREAM_OUTPUT counter bit 7.
     EXPECT_EQ(stream_output_frames_tx_bit, 7U);
 }
