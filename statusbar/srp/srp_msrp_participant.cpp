@@ -153,6 +153,17 @@ void erase_if(Container& c, Pred pred)
     return static_cast<bool>(buf.append(std::span<uint8_t const>(src)));
 }
 
+/// The Talker Failed a Talker Advertise becomes when the latency it reports
+/// has grown (IEEE 802.1Q 35.2.2.8.6): @p fv with Failure Code 7. An end
+/// station names no bridge in the failure.
+[[nodiscard]] inline auto latency_failure_of(TalkerAdvertiseFirstValue const& fv) noexcept -> TalkerFailedFirstValue
+{
+    TalkerFailedFirstValue failed{};
+    failed.advertise = fv;
+    failed.failure_code = static_cast<uint8_t>(FailureCode::ReportedLatencyHasChanged);
+    return failed;
+}
+
 }  // namespace detail_msrp
 
 // Convenience using-declarations so method bodies can refer to the
@@ -577,12 +588,16 @@ template <class Limits>
 auto MsrpParticipantT<Limits>::fail_talker_latency(
     AttributeRecord<TalkerAdvertiseFirstValue>& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now) -> Status
 {
+    // The Talker Failed's record before the Advertise leaves: the table also
+    // holds every Talker Failed registered from the network, and with no
+    // record to be had the Advertise stays declared as it was. The caller is
+    // told the change was refused, and nothing of it has reached the wire.
+    if (find_or_create_talker_failed(fv.stream_id) == nullptr) {
+        return failure(make_error_code(tsn::TsnError::attribute_table_full));
+    }
     rec.pending_first_value.reset();
     mrp::dispatch_applicant(rec, applicant_sm::Def::Event::Leave, now);
-    TalkerFailedFirstValue failed{};
-    failed.advertise = fv;
-    failed.failure_code = static_cast<uint8_t>(FailureCode::ReportedLatencyHasChanged);
-    return declare_new_talker_failed(failed, now);
+    return declare_new_talker_failed(detail_msrp::latency_failure_of(fv), now);
 }
 
 /// A Talker Failed the port has not declared before, told New!.

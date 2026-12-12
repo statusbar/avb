@@ -3054,8 +3054,11 @@ void AvbEntityKit::apply_mrp_timers(bool const milan)
 {
     auto const timers = milan ? nanoavb::MILAN_MRP_TIMERS : srp::mrp::TimerConfig{};
     for (uint16_t i = 0; i < host_.avb_interface_count(); ++i) {
-        host_.components().msrp(i).set_mrp_timers(timers);
-        host_.components().mvrp(i).set_mrp_timers(timers);
+        bool const msrp_took = host_.components().msrp(i).set_mrp_timers(timers).has_value();
+        bool const mvrp_took = host_.components().mvrp(i).set_mrp_timers(timers).has_value();
+        if (!msrp_took || !mvrp_took) {
+            host_.ctl_log().error("mrp: the profile's MRP timers were refused on AVB interface {}: the ones in force stay", i);
+        }
     }
 }
 

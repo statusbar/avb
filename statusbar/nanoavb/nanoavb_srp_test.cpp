@@ -156,6 +156,18 @@ TEST(nanoavb_srp_mvrp, receive_short_packet)
     handler.receive_packet(short_packet, TimePoint{std::chrono::seconds{1}});  // Should not crash
 }
 
+// An invalid MRP timer configuration is refused and said to be: the
+// durations in force stay.
+TEST(nanoavb_srp_mvrp, invalid_mrp_timers_are_refused_and_the_ones_in_force_stay)
+{
+    MvrpHandler handler{statusbar::srp::mvrp::MvrpConfig{}};
+    EXPECT_TRUE(handler.set_mrp_timers(MILAN_MRP_TIMERS).has_value());
+    auto broken = MILAN_MRP_TIMERS;
+    broken.join_time = std::chrono::milliseconds{0};
+    EXPECT_FALSE(handler.set_mrp_timers(broken).has_value());
+    EXPECT_TRUE(handler.mrp_timers() == MILAN_MRP_TIMERS);
+}
+
 //
 // MSRP Constants Tests
 //
@@ -1515,11 +1527,12 @@ struct TalkerLink
     /// as many as the participant can be built with: it can declare enough
     /// streams to fill the talker's table and still register the talker's
     /// own. A value it withdrew keeps its record for the hold of IEEE 802.1Q
-    /// 35.2.2.8.
+    /// 35.2.2.8. The same for its Talker Failed records.
     [[nodiscard]] static auto bridge_config() -> statusbar::srp::msrp::MsrpConfig
     {
         statusbar::srp::msrp::MsrpConfig config{};
         config.max_talker_advertise = statusbar::srp::msrp::DefaultMsrpLimits::max_talker_advertise;
+        config.max_talker_failed = statusbar::srp::msrp::DefaultMsrpLimits::max_talker_failed;
         return config;
     }
 
@@ -2213,6 +2226,147 @@ TEST(nanoavb_srp_msrp, a_domain_the_participant_refuses_fails_the_declaration)
         // Class B is declared first and takes the record that is left.
         EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_B) != nullptr, foreign < 2);
         EXPECT_EQ(link.bridge.find_domain(statusbar::srp::msrp::SR_CLASS_A) != nullptr, foreign < 1);
+    }
+}
+
+// An adoption follows a Class A Domain registered from the wire, whose record
+// is there for the declaration that adopts it: on a port where the network's
+// classes took both Domain records before it declared any, the adopted
+// Domain is in force and its hook is told all the same. Class B, with no
+// record left, is the class not declared.
+TEST(nanoavb_srp_msrp, a_domain_is_adopted_on_a_port_whose_domain_records_the_network_took_first)
+{
+    TalkerLink link{};
+    link.talker.set_adopt_domain(true);
+    std::vector<DomainInfo> adopted{};
+    link.talker.set_on_domain_adopted([&](DomainInfo const& d, TimePoint) { adopted.push_back(d); });
+    statusbar::srp::msrp::DomainFirstValue other{};
+    other.sr_class_id = 3;
+    other.sr_class_priority = 1;
+    other.sr_class_vid = 7;
+    statusbar::srp::msrp::DomainFirstValue class_a{};
+    class_a.sr_class_id = statusbar::srp::msrp::SR_CLASS_A;
+    class_a.sr_class_priority = 5;
+    class_a.sr_class_vid = 7;
+    EXPECT_TRUE(link.bridge.declare_domain(other, link.now).has_value());
+    EXPECT_TRUE(link.bridge.declare_domain(class_a, link.now).has_value());
+    link.run(ROUNDS_PER_SECOND);
+
+    DomainInfo const expected{.sr_class_id = 6, .sr_class_priority = 5, .sr_class_vid = 7};
+    EXPECT_EQ(adopted.size(), 1U);
+    EXPECT_TRUE(link.talker.domain() == expected);
+    EXPECT_FALSE(link.talker.declare_domain(link.now).has_value());  // Class B has no record
+}
+
+// A handler hears its participant as an observer of it. Built on a
+// configuration that asks for no observer slot it takes one all the same:
+// without it a registered Talker Advertise would never reach an attached
+// listener, which would wait for ever with nothing said.
+TEST(nanoavb_srp_msrp, a_handler_built_with_no_observer_slot_still_hears_its_participant)
+{
+    ListenerLink link{};
+    statusbar::srp::msrp::MsrpConfig config{};
+    config.max_observers = 0;
+    std::vector<std::vector<uint8_t>> out{};
+    MsrpHandler<> listener{config, MsrpCallbacks{.send_packet = [&out](std::span<uint8_t const> p) {
+                               out.emplace_back(p.begin(), p.end());
+                               return true;
+                           }}};
+    EXPECT_TRUE(listener.listener_attach(link.sid, link.now).has_value());
+    EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
+    for (int round = 0; round < 12; ++round) {
+        link.now += std::chrono::milliseconds{120};
+        link.talker.tick(link.now);
+        listener.tick(link.now);
+        for (auto const& p : std::exchange(link.talker_out, {})) {
+            listener.receive_packet(p, link.now);
+        }
+        for (auto const& p : std::exchange(out, {})) {
+            link.talker.receive_pdu(p, link.now);
+        }
+    }
+    EXPECT_EQ(listener.get_listener_stream(link.sid)->state, ListenerReservationState::Ready);
+    EXPECT_TRUE(link.talker.listener_registered(link.sid));
+}
+
+// An invalid MRP timer configuration is refused and said to be, as on the
+// MVRP handler: a profile's timers that were not taken are not believed to be.
+TEST(nanoavb_srp_msrp, invalid_mrp_timers_are_refused_and_the_ones_in_force_stay)
+{
+    MsrpHandler<> handler{statusbar::srp::msrp::MsrpConfig{}};
+    EXPECT_TRUE(handler.set_mrp_timers(MILAN_MRP_TIMERS).has_value());
+    auto broken = MILAN_MRP_TIMERS;
+    broken.leave_all_time_max = broken.leave_all_time_min;
+    EXPECT_FALSE(handler.set_mrp_timers(broken).has_value());
+    EXPECT_TRUE(handler.mrp_timers() == MILAN_MRP_TIMERS);
+}
+
+namespace {
+
+/// The Talker Failed of stream @p n of another station of the network.
+[[nodiscard]] auto other_failed(uint16_t const n) -> statusbar::srp::msrp::TalkerFailedFirstValue
+{
+    statusbar::srp::msrp::TalkerFailedFirstValue fv{};
+    fv.advertise = other_advertise(n);
+    fv.set_failure_code(statusbar::srp::msrp::FailureCode::InsufficientBandwidth);
+    return fv;
+}
+
+}  // namespace
+
+// IEEE 802.1Q 35.2.2.8.6: a Talker Advertise whose latency grew becomes a
+// Talker Failed. The Talker Failed records also hold what the port registers
+// from the network, and with none left the change is refused. The stream is
+// then as it was: its Advertise stays declared with the latency it had, and
+// the bridge keeps it registered through every LeaveAll that follows. With
+// room, the same call is taken and the bridge registers the Talker Failed.
+TEST(nanoavb_srp_msrp, a_latency_increase_with_no_record_for_its_talker_failed_leaves_the_advertise_declared)
+{
+    auto const failed_records = static_cast<uint16_t>(statusbar::srp::msrp::MsrpConfig{}.max_talker_failed);
+    TalkerLink link{};
+    link.talker.set_talker_waits_for_listener(false);
+    EXPECT_TRUE(link.talker.talker_advertise(link.info(), link.now).has_value());
+    for (uint16_t n = 0; n < failed_records; ++n) {
+        EXPECT_TRUE(link.bridge.declare_talker_failed(other_failed(n), link.now).has_value());
+    }
+    link.run(ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.registered());
+
+    auto slower = link.info();
+    slower.accumulated_latency += 1000;
+    EXPECT_FALSE(link.talker.talker_advertise(slower, link.now).has_value());
+    EXPECT_EQ(link.state(), TalkerReservationState::Advertising);
+    EXPECT_EQ(link.talker.get_talker_stream(link.sid)->accumulated_latency, link.info().accumulated_latency);
+    link.run(30 * ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.registered());
+    EXPECT_TRUE(link.bridge.find_registered_talker_failed(link.sid) == nullptr);
+
+    for (uint16_t n = 0; n < failed_records; ++n) {
+        EXPECT_TRUE(link.bridge.withdraw_talker(other_stream(n), link.now).has_value());
+    }
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.talker.talker_advertise(slower, link.now).has_value());
+    link.run(2 * ROUNDS_PER_SECOND);
+    EXPECT_TRUE(link.bridge.find_registered_talker_failed(link.sid) != nullptr);
+    EXPECT_FALSE(link.registered());
+}
+
+// A hold for a restarted stream (talker_hold_after_restart) takes a Talker
+// Advertise record, as a declaration does. On a port that keeps a record for
+// each of its streams the network cannot have taken it: the hold is made, and
+// the stream handed over with other parameters is held back. A port that
+// keeps none is refused on a full table, and the call says so.
+TEST(nanoavb_srp_msrp, a_hold_after_restart_is_refused_only_on_a_port_that_kept_no_record_for_it)
+{
+    for (size_t const kept : {size_t{0}, size_t{1}}) {
+        TalkerLink link{};
+        link.talker.set_talker_waits_for_listener(false);
+        link.talker.keep_talker_records(kept);
+        other_streams_arrive(link, TALKER_RECORDS);
+
+        EXPECT_EQ(link.talker.talker_hold_after_restart(link.info(0x34), link.now).has_value(), kept == 1);
+        EXPECT_EQ(link.talker.talker_advertise(link.info(0x35), link.now).has_value(), kept == 1);
+        EXPECT_EQ(link.talker.talker_held(link.sid), kept == 1);
     }
 }
 

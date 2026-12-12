@@ -250,8 +250,15 @@ class MvrpHandler
     void set_send_packet(decltype(MvrpCallbacks::send_packet) send) { callbacks_.send_packet = std::move(send); }
 
     /// The MRP timer durations of this port from here on (see
-    /// MsrpHandler::set_mrp_timers). An invalid @p timers is ignored.
-    void set_mrp_timers(statusbar::srp::mrp::TimerConfig const& timers) noexcept { (void)participant_.set_mrp_timers(timers); }
+    /// MsrpHandler::set_mrp_timers). An invalid @p timers is refused: the
+    /// call fails and the durations in force stay.
+    [[nodiscard]] auto set_mrp_timers(statusbar::srp::mrp::TimerConfig const& timers) noexcept -> Status
+    {
+        if (!participant_.set_mrp_timers(timers)) {
+            return failure(make_error_code(NanoAvbError::InvalidConfiguration));
+        }
+        return success();
+    }
 
     /// The MRP timer durations in force.
     [[nodiscard]] auto mrp_timers() const noexcept -> statusbar::srp::mrp::TimerConfig const& { return participant_.mrp_timers(); }
@@ -444,7 +451,7 @@ class MsrpHandler
   public:
     explicit MsrpHandler(statusbar::srp::msrp::MsrpConfig const& config, MsrpCallbacks callbacks = {})
         : callbacks_{std::move(callbacks)}
-        , participant_{config}
+        , participant_{with_own_observer(config)}
     {
         // The participant sends through this handler, once and for good: every
         // PDU goes to whatever send_packet is in force at that moment, so a
@@ -455,6 +462,8 @@ class MsrpHandler
         // listener becomes ready (or stops being ready) for one of its streams.
         // Safe: the handler is neither copied nor moved (below), so `this` is
         // stable for the lifetime of the captured observer and sender.
+        // The subscription is taken: it is the first, and with_own_observer()
+        // made the slot it goes into.
         (void)participant_.subscribe(statusbar::srp::msrp::Observer{
             .on_talker_advertise =
                 [this](statusbar::srp::msrp::TalkerAdvertiseFirstValue const& fv, statusbar::srp::msrp::Operation op) {
@@ -552,8 +561,12 @@ class MsrpHandler
 
     /// The MRP timer durations of this port from here on: IEEE 802.1Q Table
     /// 10-7's (statusbar::srp::mrp::TimerConfig{}) or a profile's, such as
-    /// MILAN_MRP_TIMERS. An invalid @p timers is ignored.
-    void set_mrp_timers(statusbar::srp::mrp::TimerConfig const& timers) noexcept { (void)participant_.set_mrp_timers(timers); }
+    /// MILAN_MRP_TIMERS. An invalid @p timers is refused: the call fails and
+    /// the durations in force stay.
+    [[nodiscard]] auto set_mrp_timers(statusbar::srp::mrp::TimerConfig const& timers) noexcept -> Status
+    {
+        return participant_.set_mrp_timers(timers);
+    }
 
     /// The MRP timer durations in force.
     [[nodiscard]] auto mrp_timers() const noexcept -> statusbar::srp::mrp::TimerConfig const& { return participant_.mrp_timers(); }
@@ -1392,6 +1405,17 @@ class MsrpHandler
         }
     }
 
+    /// @p config with an Observer slot for the handler itself. Everything
+    /// the handler tells its hooks it hears as the participant's observer:
+    /// built on a configuration with no slot it would hear nothing, declare
+    /// no Listener and never tell a talker of one.
+    [[nodiscard]] static auto with_own_observer(statusbar::srp::msrp::MsrpConfig config) noexcept
+        -> statusbar::srp::msrp::MsrpConfig
+    {
+        config.max_observers = std::max<size_t>(config.max_observers, 1);
+        return config;
+    }
+
     /// The Domains this port declared, withdrawn, and every Leave pending
     /// sent now (withdraw_all).
     void withdraw_domains_and_send(TimePoint now)
@@ -1462,6 +1486,14 @@ class MsrpHandler
     /// @p domain is the Class A Domain in force from @p now: declared (the
     /// value it replaces leaves first, 802.1Q 10.7) and reported to
     /// on_domain_adopted, told @p now.
+    ///
+    /// Class A's declaration is taken here whatever the Domain table holds:
+    /// its record is there already. An adoption follows a Class A Domain
+    /// registered from the wire, which made the record, and a return to the
+    /// configured Domain follows forget_registered_domains(), after which the
+    /// table holds this port's own classes alone. Class B can be refused, on
+    /// a port that received two other classes before it declared any: it is
+    /// then not declared, as declare_domain() told its caller it was not.
     void take_domain(DomainInfo const& domain, TimePoint const now)
     {
         domain_ = domain;
