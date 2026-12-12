@@ -497,25 +497,16 @@ void print_usage(char const* program_name, statusbar::args::ArgumentSpecs const&
 // Entity Model Creation
 //
 
-statusbar::nanoavb::EntityModel create_entity_model()
+/// Room for what the example entity has: one configuration, two streams each way.
+statusbar::nanoavb::EntityModelConfig example_model_capacity()
 {
-    using namespace statusbar::nanoavb;
-    using namespace statusbar::atdecc::aem;
-    using statusbar::ieee::Eui64;
+    return statusbar::nanoavb::EntityModelConfig{
+        .max_configurations = 1, .max_stream_inputs = 2, .max_stream_outputs = 2, .max_avb_interfaces = 1};
+}
 
-    // Configure for minimal entity
-    EntityModelConfig cfg;
-    cfg.max_configurations = 1;
-    cfg.max_stream_inputs = 2;
-    cfg.max_stream_outputs = 2;
-    cfg.max_avb_interfaces = 1;
-
-    EntityModel model{cfg};
-
-    // Set up entity descriptor
-    DescriptorEntity entity{};
-    entity.entity_id = Eui64{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
-    entity.entity_model_id = Eui64{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+/// What the example entity is and can do: two streams each way.
+void set_example_capabilities(statusbar::atdecc::aem::DescriptorEntity& entity)
+{
     entity.entity_capabilities = statusbar::atdecc::entity_capabilities::AEM_SUPPORTED |
         statusbar::atdecc::entity_capabilities::CLASS_A_SUPPORTED | statusbar::atdecc::entity_capabilities::GPTP_SUPPORTED;
     entity.talker_stream_sources = 2;
@@ -524,27 +515,73 @@ statusbar::nanoavb::EntityModel create_entity_model()
     entity.listener_stream_sinks = 2;
     entity.listener_capabilities =
         statusbar::atdecc::listener_capabilities::IMPLEMENTED | statusbar::atdecc::listener_capabilities::AUDIO_SINK;
+    entity.current_configuration = 0;
+}
+
+/// The strings of the example's ENTITY descriptor.
+void name_example_entity(statusbar::atdecc::aem::DescriptorEntity& entity)
+{
+    using statusbar::atdecc::aem::AtdeccString;
     entity.entity_name = AtdeccString{"NanoAVB Example"};
     entity.firmware_version = AtdeccString{"1.0.0"};
     entity.group_name = AtdeccString{"Example Group"};
     entity.serial_number = AtdeccString{"00000001"};
-    entity.current_configuration = 0;
+}
 
-    model.set_entity(entity);
+/// The example's ENTITY descriptor.
+statusbar::atdecc::aem::DescriptorEntity example_entity()
+{
+    statusbar::atdecc::aem::DescriptorEntity entity{};
+    entity.entity_id = statusbar::ieee::Eui64{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
+    entity.entity_model_id = statusbar::ieee::Eui64{0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77};
+    set_example_capabilities(entity);
+    name_example_entity(entity);
+    return entity;
+}
 
-    // Add a configuration descriptor
-    DescriptorConfiguration config{};
-    config.object_name = AtdeccString{"Default Config"};
+/// The example's one CONFIGURATION descriptor.
+statusbar::atdecc::aem::DescriptorConfiguration example_configuration()
+{
+    statusbar::atdecc::aem::DescriptorConfiguration config{};
+    config.object_name = statusbar::atdecc::aem::AtdeccString{"Default Config"};
     config.localized_description = 0xFFFF;
     config.descriptor_counts_count = 0;
-    (void)model.add_configuration(config);
+    return config;
+}
 
+statusbar::nanoavb::EntityModel create_entity_model()
+{
+    statusbar::nanoavb::EntityModel model{example_model_capacity()};
+    model.set_entity(example_entity());
+    (void)model.add_configuration(example_configuration());  // taken: the model is empty and holds one configuration
     return model;
 }
 
 //
 // NanoAvbComponents Factory
 //
+
+/// The example's ADP timing: valid for 62 seconds, announced again every five.
+statusbar::nanoavb::AdpAdvertiserConfig example_adp_config()
+{
+    statusbar::nanoavb::AdpAdvertiserConfig adp_config{};
+    adp_config.valid_time = 31;                                        // 62 seconds
+    adp_config.reannounce_interval = std::chrono::milliseconds{5000};  // 5 seconds
+    return adp_config;
+}
+
+/// The two talker streams of @p components, each with its stream ID and destination.
+void configure_example_streams(statusbar::nanoavb::NanoAvbComponents& components)
+{
+    using statusbar::ieee::Eui48;
+    using statusbar::ieee::Eui64;
+    Eui64 const stream0_id{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x00, 0x00};
+    Eui64 const stream1_id{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x00, 0x01};
+    // Taken: the components were made with two talker streams, 0 and 1, and
+    // a stream index with no slot is all configure_stream() refuses.
+    (void)components.acmp_talker.configure_stream(0, stream0_id, Eui48{0x91, 0xE0, 0xF0, 0x00, 0x00, 0x00});
+    (void)components.acmp_talker.configure_stream(1, stream1_id, Eui48{0x91, 0xE0, 0xF0, 0x00, 0x00, 0x01});  // as above
+}
 
 // Returns a unique_ptr because NanoAvbComponents is non-movable (it holds
 // internal cross-references); the constructor wires AEM/ADP/ACMP against its
@@ -553,23 +590,9 @@ statusbar::nanoavb::EntityModel create_entity_model()
 std::unique_ptr<statusbar::nanoavb::NanoAvbComponents> create_nanoavb_components()
 {
     using namespace statusbar::nanoavb;
-    using statusbar::ieee::Eui48;
-    using statusbar::ieee::Eui64;
-
-    AdpAdvertiserConfig adp_config{};
-    adp_config.valid_time = 31;                                        // 62 seconds
-    adp_config.reannounce_interval = std::chrono::milliseconds{5000};  // 5 seconds
-
     // 2 talker streams (4 max listeners each), 2 listener streams.
-    auto components = std::make_unique<NanoAvbComponents>(create_entity_model(), adp_config, 2, 4, 2);
-
-    // Configure talker streams
-    Eui64 const stream0_id{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x00, 0x00};
-    Eui64 const stream1_id{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x00, 0x01};
-    Eui48 const stream0_dest{0x91, 0xE0, 0xF0, 0x00, 0x00, 0x00};
-    Eui48 const stream1_dest{0x91, 0xE0, 0xF0, 0x00, 0x00, 0x01};
-    (void)components->acmp_talker.configure_stream(0, stream0_id, stream0_dest);
-    (void)components->acmp_talker.configure_stream(1, stream1_id, stream1_dest);
+    auto components = std::make_unique<NanoAvbComponents>(create_entity_model(), example_adp_config(), 2, 4, 2);
+    configure_example_streams(*components);
 
     // Register VLAN with MVRP and set the MSRP SR-class domain.
     (void)components->mvrp_handler.register_vlan(2, statusbar::sm::Clock::now());

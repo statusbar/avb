@@ -116,6 +116,9 @@ class MvrpNetHandler : public net::Pollable
     MvrpNetHandler(std::string_view interface_name, MvrpHandler& handler)
         : handler_{handler}
     {
+        // A constructor has nobody to hand the result to. valid() says whether
+        // the socket opened, and NanoAvbNetHandlers::add_to_reactor() reads it:
+        // a handler that did not open stays off the reactor and is warned of.
         (void)context_.open(interface_name, ETHERTYPE_MVRP, &MVRP_MULTICAST_MAC);
     }
 
@@ -184,6 +187,9 @@ class MsrpNetHandler : public net::Pollable
     MsrpNetHandler(std::string_view interface_name, MsrpHandler<>& handler)
         : handler_{handler}
     {
+        // A constructor has nobody to hand the result to. valid() says whether
+        // the socket opened, and NanoAvbNetHandlers::add_to_reactor() reads it:
+        // a handler that did not open stays off the reactor and is warned of.
         (void)context_.open(interface_name, ETHERTYPE_MSRP, &MSRP_MULTICAST_MAC);
     }
 
@@ -259,6 +265,9 @@ class MaapNetHandler : public net::Pollable
     MaapNetHandler(std::string_view interface_name, std::unique_ptr<avtp::MaapHandler> handler)
         : handler_{std::move(handler)}
     {
+        // A constructor has nobody to hand the result to. valid() says whether
+        // the socket opened, and the owner reads it before the handler goes to
+        // the reactor: a set-up whose socket did not open fails.
         (void)context_.open(interface_name, ETHERTYPE_AVTP, &MAAP_MULTICAST_MAC);
         // The handler names each PDU's destination: the MAAP group for a PROBE or
         // an ANNOUNCE, the prober for a DEFEND (IEEE 1722-2025 B.2.1).
@@ -360,6 +369,9 @@ class AtdeccNetHandler : public net::Pollable
         , acmp_listener_{acmp_listener}
         , aem_handler_{aem_handler}
     {
+        // A constructor has nobody to hand the result to. valid() says whether
+        // the socket opened, and NanoAvbNetHandlers::add_to_reactor() reads it:
+        // a handler that did not open stays off the reactor and is warned of.
         (void)context_.open(interface_name, ETHERTYPE_AVTP, &atdecc::ATDECC_MULTICAST_MAC);
     }
 
@@ -596,6 +608,9 @@ class GptpAnnounceHandler : public net::Pollable
     GptpAnnounceHandler(std::string_view interface_name, GptpAnnounceCallbacks callbacks = {})
         : callbacks_{std::move(callbacks)}
     {
+        // A constructor has nobody to hand the result to. valid() says whether
+        // the socket opened, and NanoAvbNetHandlers::add_to_reactor() reads it:
+        // a handler that did not open stays off the reactor and is warned of.
         (void)context_.open(interface_name, gptp::GPTP_ETHERTYPE, &gptp::GPTP_MULTICAST_MAC);
     }
 

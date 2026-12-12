@@ -352,7 +352,7 @@ class EntityModelBuilder
     /// @param desc The configuration descriptor to add
     auto configuration(DescriptorConfiguration const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_configuration(desc);
+        keep(model_.add_configuration(desc));
         return *this;
     }
 
@@ -360,7 +360,7 @@ class EntityModelBuilder
     /// @param desc The audio unit descriptor to add
     auto audio_unit(DescriptorAudioUnit const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_audio_unit(desc);
+        keep(model_.add_audio_unit(desc));
         return *this;
     }
 
@@ -368,7 +368,7 @@ class EntityModelBuilder
     /// @param desc The stream input descriptor to add
     auto stream_input(DescriptorStream const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_stream_input(desc);
+        keep(model_.add_stream_input(desc));
         return *this;
     }
 
@@ -376,7 +376,7 @@ class EntityModelBuilder
     /// @param desc The stream output descriptor to add
     auto stream_output(DescriptorStream const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_stream_output(desc);
+        keep(model_.add_stream_output(desc));
         return *this;
     }
 
@@ -384,7 +384,7 @@ class EntityModelBuilder
     /// @param desc The jack input descriptor to add
     auto jack_input(DescriptorJack const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_jack_input(desc);
+        keep(model_.add_jack_input(desc));
         return *this;
     }
 
@@ -392,7 +392,7 @@ class EntityModelBuilder
     /// @param desc The jack output descriptor to add
     auto jack_output(DescriptorJack const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_jack_output(desc);
+        keep(model_.add_jack_output(desc));
         return *this;
     }
 
@@ -400,7 +400,7 @@ class EntityModelBuilder
     /// @param desc The AVB interface descriptor to add
     auto avb_interface(DescriptorAvbInterface const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_avb_interface(desc);
+        keep(model_.add_avb_interface(desc));
         return *this;
     }
 
@@ -408,7 +408,7 @@ class EntityModelBuilder
     /// @param desc The clock source descriptor to add
     auto clock_source(DescriptorClockSource const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_clock_source(desc);
+        keep(model_.add_clock_source(desc));
         return *this;
     }
 
@@ -416,7 +416,7 @@ class EntityModelBuilder
     /// @param desc The clock domain descriptor to add
     auto clock_domain(DescriptorClockDomain const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_clock_domain(desc);
+        keep(model_.add_clock_domain(desc));
         return *this;
     }
 
@@ -424,7 +424,7 @@ class EntityModelBuilder
     /// @param desc The locale descriptor to add
     auto locale(DescriptorLocale const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_locale(desc);
+        keep(model_.add_locale(desc));
         return *this;
     }
 
@@ -432,7 +432,7 @@ class EntityModelBuilder
     /// @param desc The strings descriptor to add
     auto strings(DescriptorStrings const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_strings(desc);
+        keep(model_.add_strings(desc));
         return *this;
     }
 
@@ -440,7 +440,7 @@ class EntityModelBuilder
     /// @param desc The stream port input descriptor to add
     auto stream_port_input(DescriptorStreamPort const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_stream_port_input(desc);
+        keep(model_.add_stream_port_input(desc));
         return *this;
     }
 
@@ -448,7 +448,7 @@ class EntityModelBuilder
     /// @param desc The stream port output descriptor to add
     auto stream_port_output(DescriptorStreamPort const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_stream_port_output(desc);
+        keep(model_.add_stream_port_output(desc));
         return *this;
     }
 
@@ -456,7 +456,7 @@ class EntityModelBuilder
     /// @param desc The audio cluster descriptor to add
     auto audio_cluster(DescriptorAudioCluster const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_audio_cluster(desc);
+        keep(model_.add_audio_cluster(desc));
         return *this;
     }
 
@@ -464,7 +464,7 @@ class EntityModelBuilder
     /// @param desc The audio map descriptor to add
     auto audio_map(DescriptorAudioMap const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_audio_map(desc);
+        keep(model_.add_audio_map(desc));
         return *this;
     }
 
@@ -472,15 +472,31 @@ class EntityModelBuilder
     /// @param desc The control descriptor to add
     auto control(DescriptorControl const& desc) -> EntityModelBuilder&
     {
-        (void)model_.add_control(desc);
+        keep(model_.add_control(desc));
         return *this;
     }
 
     /// Build and return the EntityModel (moves ownership)
     [[nodiscard]] auto build() { return std::move(model_); }
 
+    /// Whether every descriptor handed over so far is in the model: the
+    /// first refusal otherwise (DescriptorStorageFull, the capacity of
+    /// EntityModelConfig for that type used up). A refused descriptor is
+    /// left out and the ones after it are still taken, so a chain of calls
+    /// reads the same either way: ask before build().
+    [[nodiscard]] auto status() const noexcept -> Status { return status_; }
+
   private:
+    /// The first refusal is the one status() tells of.
+    void keep(StatusValue<uint16_t> const& added)
+    {
+        if (!added && status_) {
+            status_ = failure(added.error());
+        }
+    }
+
     EntityModel model_;
+    Status status_{};
 };
 
 }  // namespace statusbar::nanoavb

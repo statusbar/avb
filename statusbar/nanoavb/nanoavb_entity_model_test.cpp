@@ -489,6 +489,26 @@ TEST(nanoavb_entity_model_builder, with_custom_config)
     EXPECT_EQ(model.config().max_stream_outputs, 16);
 }
 
+// A descriptor the model has no room for is left out, and the builder says
+// so: the chain went on as if it had been taken.
+TEST(nanoavb_entity_model_builder, a_descriptor_the_model_has_no_room_for_is_told_of)
+{
+    EntityModelConfig cfg;
+    cfg.max_stream_inputs = 1;
+    EntityModelBuilder builder{cfg};
+
+    builder.configuration(DescriptorConfiguration{}).stream_input(DescriptorStream{});
+    EXPECT_TRUE(builder.status().has_value());
+
+    builder.stream_input(DescriptorStream{}).stream_output(DescriptorStream{});
+    EXPECT_FALSE(builder.status().has_value());
+    EXPECT_TRUE(builder.status().error() == make_error_code(NanoAvbError::DescriptorStorageFull));
+
+    auto const model = builder.build();
+    EXPECT_EQ(model.stream_input_count(), 1);
+    EXPECT_EQ(model.stream_output_count(), 1);  // the one after the refusal was still taken
+}
+
 TEST(nanoavb_entity_model_builder, all_descriptor_types)
 {
     DescriptorEntity entity{};

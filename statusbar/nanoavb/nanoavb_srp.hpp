@@ -1622,6 +1622,8 @@ class MsrpHandler
     {
         domain_ = domain;
         last_event_time_ = now;
+        // Class A is taken (its record is there, see above), and the adoption
+        // reported below is of Class A; a refusal can only be Class B's.
         (void)declare_domain(now);
         if (callbacks_.on_domain_adopted) {
             callbacks_.on_domain_adopted(domain_, now);
