@@ -70,6 +70,8 @@ class GetCountersHandler : public net::Pollable
         , stop_{stop}
         , controller_{counters_controller_id(static_cast<uint32_t>(::getpid()))}
     {
+        // A constructor has nobody to hand the result to. valid() says whether
+        // the socket opened, and main() reads it before the handler is run.
         (void)context_.open(config.interface_name, AVTP_ETHERTYPE, &ATDECC_MULTICAST_MAC);
         controller_.set_callbacks(controller_callbacks());
         controller_.start();

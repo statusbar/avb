@@ -805,13 +805,16 @@ int main(int argc, char** argv)
         return 1;
     }
     uint64_t timestamp_us = 1'700'000'000'000'000ULL;
+    bool written = true;  // every frame so far is in the file
     auto const ethernet = [&](std::vector<uint8_t> const& avtpdu) {
-        (void)writer->write_packet(timestamp_us, DA, SA, AVTP_ETHERTYPE_VALUE, std::span<uint8_t const>(avtpdu));
+        written = written &&
+            writer->write_packet(timestamp_us, DA, SA, AVTP_ETHERTYPE_VALUE, std::span<uint8_t const>(avtpdu)).has_value();
         timestamp_us += 1000;
     };
     auto const udp = [&](std::vector<uint8_t> const& avtpdu, uint16_t const port, uint32_t const sequence) {
         auto const payload = udp_encapsulated(std::span<uint8_t const>(avtpdu), port, sequence);
-        (void)writer->write_packet(timestamp_us, DA, SA, IPV4_ETHERTYPE, std::span<uint8_t const>(payload));
+        written =
+            written && writer->write_packet(timestamp_us, DA, SA, IPV4_ETHERTYPE, std::span<uint8_t const>(payload)).has_value();
         timestamp_us += 1000;
     };
 
@@ -904,5 +907,10 @@ int main(int argc, char** argv)
     udp(atdecc_frames[3].octets, IP_AVTPDU_PORT_DISCRETE, 50);
     udp(atdecc_frames[9].octets, IP_AVTPDU_PORT_DISCRETE, 51);
     writer->flush();
+    if (!written) {
+        // A capture short of a frame would be compared with the golden text as if it were whole.
+        std::fprintf(stderr, "cannot write %s\n", argv[1]);
+        return 1;
+    }
     return 0;
 }

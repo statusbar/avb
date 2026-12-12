@@ -118,6 +118,8 @@ auto eui64_of(uint64_t const v) -> Eui64
 /// network-order helpers (no hand-rolled shift/mask packing).
 inline void put_u16(std::span<uint8_t> const out, size_t const offset, uint16_t const v)
 {
+    // Every caller stores into an array it sized for the offsets it names, and a
+    // span too short for the doublet is all store() refuses.
     (void)ieee::store(out.subspan(offset), doublet_t{v});
 }
 

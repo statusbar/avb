@@ -273,10 +273,16 @@ auto run_pcap_loop(RetransmitConfig const& cfg, uint8_t expected_subtype, size_t
     return st.stats;
 }
 
-/// Write a retransmitted AVTP frame to the pcap writer.
+/// Write a retransmitted AVTP frame to the pcap writer. The capture is what
+/// the tool is run for: a frame the file refuses (the disk is full) ends the
+/// run with an error, where it used to leave a capture short of that frame
+/// and report the run as done.
 inline void write_avtp_frame(FileWriter& writer, uint64_t capture_us, RetransmitConfig const& cfg, std::span<uint8_t const> frame)
 {
-    (void)writer.write_packet(capture_us, cfg.dst_mac, cfg.src_mac, ETHERTYPE_AVTP, frame);
+    if (auto const wrote = writer.write_packet(capture_us, cfg.dst_mac, cfg.src_mac, ETHERTYPE_AVTP, frame); !wrote) {
+        std::println(stderr, "error: cannot write to the output capture: {}", wrote.error().message());
+        std::exit(EXIT_FAILURE);
+    }
 }
 
 // ---------------------------------------------------------------------------

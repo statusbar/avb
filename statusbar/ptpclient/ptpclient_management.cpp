@@ -825,6 +825,9 @@ void PtpManagementClient::send_gets(std::span<uint16_t const> const ids)
 void PtpManagementClient::send_settings()
 {
     if (settings_) {
+        // send() has told of a refusal itself (notify_send_error): the state holds the
+        // error, and tick() forgets a ptp4l whose socket is gone.
+        // Settings that did not arrive are found by the next read-back (apply_settings).
         (void)send(ManagementAction::set, management_id::grandmaster_settings_np, encode(*settings_));
     }
 }
@@ -833,6 +836,9 @@ void PtpManagementClient::send_subscription(int64_t const now_ns)
 {
     // Three renewals per duration, as phc2sys (pmc_agent.c), so one can be lost before it expires.
     next_renewal_ns_ = now_ns + (int64_t{config_.subscription_duration_s} * 1'000'000'000 / 3);
+    // send() has told of a refusal itself (notify_send_error): the state holds the
+    // error, and tick() forgets a ptp4l whose socket is gone.
+    // A renewal that did not arrive is followed by two more before the subscription ends.
     (void)send(ManagementAction::set, management_id::subscribe_events_np, encode(subscription()));
 }
 
