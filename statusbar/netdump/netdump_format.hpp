@@ -124,10 +124,42 @@ auto format_arp(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
     return out;
 }
 
+namespace detail {
+
+/// Format what follows an IPv4 header that is already decoded: the payload
+/// by its protocol, or a hex dump of the whole packet when the header's own
+/// length field does not fit the packet
+template <typename OutputIt>
+auto format_ipv4_payload(OutputIt out, ip::IPv4Header const& ip_hdr, std::span<uint8_t const> payload) -> OutputIt
+{
+    using namespace ip;
+
+    auto const hdr_len = ip_hdr.header_length();
+    if ((hdr_len < IPv4Header::LENGTH) || (hdr_len > payload.size())) {
+        out = std::format_to(out, "  IPv4 invalid header length {} (payload {} bytes)\n", hdr_len, payload.size());
+        return format_hex_dump(out, payload);
+    }
+    auto const ip_payload = payload.subspan(hdr_len);
+
+    switch (ip_hdr.protocol.get()) {
+        case IPv4Header::PROTOCOL_ICMP:
+            return format_icmp(out, ip_payload);
+        case IPv4Header::PROTOCOL_IGMP:
+            return format_igmp(out, ip_payload);
+        case IPv4Header::PROTOCOL_UDP:
+            return format_udp(out, ip_payload);
+        default:
+            out = std::format_to(out, "  IP payload ({} bytes): ", ip_payload.size());
+            return format_hex_dump(out, ip_payload);
+    }
+}
+
+}  // namespace detail
+
 /// Format an IPv4 packet to an output iterator
 template <typename OutputIt>
 auto format_ipv4(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     using namespace ip;
 
     if (payload.size() < IPv4Header::LENGTH) {
@@ -138,30 +170,7 @@ auto format_ipv4(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
     IPv4Header ip_hdr;
     (void)load_unchecked(payload, &ip_hdr);
     out = detail::format_item(out, ip_hdr);
-
-    auto const hdr_len = ip_hdr.header_length();
-    if ((hdr_len < IPv4Header::LENGTH) || (hdr_len > payload.size())) {
-        out = std::format_to(out, "  IPv4 invalid header length {} (payload {} bytes)\n", hdr_len, payload.size());
-        return detail::format_hex_dump(out, payload);
-    }
-    auto const ip_payload = payload.subspan(hdr_len);
-
-    switch (ip_hdr.protocol.get()) {
-        case IPv4Header::PROTOCOL_ICMP:
-            out = format_icmp(out, ip_payload);
-            break;
-        case IPv4Header::PROTOCOL_IGMP:
-            out = format_igmp(out, ip_payload);
-            break;
-        case IPv4Header::PROTOCOL_UDP:
-            out = format_udp(out, ip_payload);
-            break;
-        default:
-            out = std::format_to(out, "  IP payload ({} bytes): ", ip_payload.size());
-            out = detail::format_hex_dump(out, ip_payload);
-            break;
-    }
-    return out;
+    return detail::format_ipv4_payload(out, ip_hdr, payload);
 }
 
 /// Format an IPv6 packet to an output iterator
