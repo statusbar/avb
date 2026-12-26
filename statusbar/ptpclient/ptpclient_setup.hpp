@@ -140,6 +140,19 @@ auto format_clock_times_to(OutputIt out, PtpClientBase& client) -> OutputIt
     return out;
 }
 
+/// Format the common ways to get an uninitialized PTP hardware clock synchronized
+/// @param out Output iterator
+/// @return Updated output iterator
+template <typename OutputIt>
+auto format_clock_solutions_to(OutputIt out) -> OutputIt
+{
+    out = std::format_to(out, "  Common solutions:\n");
+    out = std::format_to(out, "    1. Run phc2sys to sync hardware clock: sudo phc2sys -s CLOCK_REALTIME -c /dev/ptp0 -O 0\n");
+    out = std::format_to(out, "    2. Or sync system to hardware clock:   sudo phc2sys -s /dev/ptp0 -c CLOCK_REALTIME -O 0\n");
+    out = std::format_to(out, "    3. Check ptp4l config uses hardware timestamping\n");
+    return std::format_to(out, "    4. Verify with: sudo phc_ctl /dev/ptp0 get\n\n");
+}
+
 /// Check if PTP clock appears uninitialized and format warning
 /// @param out Output iterator
 /// @param client The PTP client to check
@@ -149,14 +162,10 @@ auto format_clock_warning_to(OutputIt out, PtpClientBase& client) -> OutputIt
 {
     auto ptp_now = client.get_time_ns();
     // Less than 1 second
-    if (ptp_now && (*ptp_now < 1'000'000'000LL)) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if (ptp_now && (*ptp_now < 1'000'000'000LL)) {
         out = std::format_to(out, "\n  WARNING: PTP hardware clock appears uninitialized (time near 0)!\n");
         out = std::format_to(out, "  The PTP hardware clock needs to be synchronized before the bridge can work.\n");
-        out = std::format_to(out, "  Common solutions:\n");
-        out = std::format_to(out, "    1. Run phc2sys to sync hardware clock: sudo phc2sys -s CLOCK_REALTIME -c /dev/ptp0 -O 0\n");
-        out = std::format_to(out, "    2. Or sync system to hardware clock:   sudo phc2sys -s /dev/ptp0 -c CLOCK_REALTIME -O 0\n");
-        out = std::format_to(out, "    3. Check ptp4l config uses hardware timestamping\n");
-        out = std::format_to(out, "    4. Verify with: sudo phc_ctl /dev/ptp0 get\n\n");
+        out = format_clock_solutions_to(out);
     }
     return out;
 }

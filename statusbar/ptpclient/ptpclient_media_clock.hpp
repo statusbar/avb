@@ -99,7 +99,7 @@ class MediaClockGenerator
     //   nominal_samples : nominal samples per tick (e.g. 12); GPS pacing emits
     //                     this +/- 1 to track the GPS rate.
     Emit advance(std::uint64_t gptp_now_ns, double r, std::uint32_t nominal_samples)
-    {                 // NOLINT(statusbar-block-statements) a long block that waits for a split
+    {
         set_rate(r);  // gPTP ns per sample, GPS-pinned (double, once per wake)
 
         if (!anchored_) {
@@ -133,19 +133,7 @@ class MediaClockGenerator
             ++step_count_;
             return emit_(nominal_samples);
         }
-        real_t const diff = static_cast<real_t>(diff_ns) - phase_frac_;
-        long want = std::lround(diff / slope_real());
-        // Bound to nominal+1: keeps every packet within the advertised SRP frame
-        // size and Class-A shape. Steady state is nominal or nominal-/+1; a rare
-        // late wake recovers over a few ticks rather than emitting a jumbo packet.
-        long const cap = static_cast<long>(nominal_samples) + 1;
-        if (want < 0) {
-            want = 0;
-        }
-        if (want > cap) {
-            want = cap;
-        }
-        return emit_(static_cast<std::uint32_t>(want));
+        return emit_(samples_to_reach(diff_ns, nominal_samples));
     }
 
     // Deterministic avtp_timestamp (full 64-bit gPTP ns, incl. presentation
@@ -289,6 +277,25 @@ class MediaClockGenerator
 
     // Per-sample slope as a single small real_t (~10416.67 @ 96 kHz) for pacing.
     [[nodiscard]] real_t slope_real() const noexcept { return static_cast<real_t>(slope_int_) + slope_frac_; }
+
+    // How many samples take the phase diff_ns further, at the current slope:
+    // never fewer than none, never more than nominal_samples + 1.
+    [[nodiscard]] std::uint32_t samples_to_reach(std::int64_t diff_ns, std::uint32_t nominal_samples) const noexcept
+    {
+        real_t const diff = static_cast<real_t>(diff_ns) - phase_frac_;
+        long want = std::lround(diff / slope_real());
+        // Bound to nominal+1: keeps every packet within the advertised SRP frame
+        // size and Class-A shape. Steady state is nominal or nominal-/+1; a rare
+        // late wake recovers over a few ticks rather than emitting a jumbo packet.
+        long const cap = static_cast<long>(nominal_samples) + 1;
+        if (want < 0) {
+            want = 0;
+        }
+        if (want > cap) {
+            want = cap;
+        }
+        return static_cast<std::uint32_t>(want);
+    }
 
     // Record this packet's phase/index base, then advance the accumulator by
     // `samples * slope`, carrying whole nanoseconds out of the fractional part so
