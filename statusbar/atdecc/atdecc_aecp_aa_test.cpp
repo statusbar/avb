@@ -218,6 +218,32 @@ TEST(aecp_aa, parse_multiple_tlvs)
     EXPECT_EQ(addresses[1], 0x2000u);
 }
 
+/// Two TLVs: READ(4 bytes at 0x1000) then WRITE(2 bytes at 0x2000). The second starts at octet 14.
+static constexpr std::array<uint8_t, 26> TWO_TLVS = {0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00,
+                                                     0x00, 0x10, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0xCA, 0xFE};
+
+TEST(aecp_aa, tlv_at_gives_the_tlv_at_an_offset)
+{
+    auto const second = aa_tlv_at(TWO_TLVS, 14);
+    EXPECT_TRUE(second.has_value());
+    if (second) {
+        EXPECT_EQ(second->mode, AA_MODE_WRITE);
+        EXPECT_EQ(second->length, 2u);
+        EXPECT_EQ(second->address, 0x2000u);
+        EXPECT_EQ(second->memory_data.size(), 2u);
+        EXPECT_EQ(second->memory_data[1], 0xFEu);
+    }
+}
+
+TEST(aecp_aa, tlv_at_gives_nothing_for_a_cut_tlv)
+{
+    // A header that would run past the end, at the end and near it.
+    EXPECT_FALSE(aa_tlv_at(TWO_TLVS, 26).has_value());
+    EXPECT_FALSE(aa_tlv_at(TWO_TLVS, 20).has_value());
+    // The second TLV's memory data cut by one octet.
+    EXPECT_FALSE(aa_tlv_at(std::span<uint8_t const>{TWO_TLVS}.first(25), 14).has_value());
+}
+
 TEST(aecp_aa, parse_truncated_tlv_fails)
 {
     // Only 5 bytes — not enough for a TLV header (needs 10)
