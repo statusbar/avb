@@ -36,6 +36,45 @@ struct OwlmWireHeader
 static_assert(sizeof(OwlmWireHeader) == OwlmPacket::HEADER_SIZE, "OwlmWireHeader must match the wire header size");
 static_assert(alignof(OwlmWireHeader) == 1);
 
+/// What is wrong with a wire header's fixed fields: its magic, its version
+/// or a reserved flag. No error when all three are as this version sends them.
+auto header_fault(OwlmWireHeader const& hdr) -> std::error_code
+{
+    if (hdr.magic != OwlmPacket::MAGIC) {
+        return make_error_code(OwlmError::InvalidMagic);
+    }
+    if (hdr.version != OwlmPacket::VERSION) {
+        return make_error_code(OwlmError::UnsupportedVersion);
+    }
+    if (hdr.flags != 0) {
+        return make_error_code(OwlmError::ReservedFlagsSet);
+    }
+    return {};
+}
+
+/// Copy a wire header's sender, sequence, transmit time and interval into
+/// @p out in host order.
+void store_fields(OwlmWireHeader const& hdr, OwlmPacket& out)
+{
+    out.sender_eui64 = hdr.sender_eui64;
+    out.sequence = hdr.sequence.get();
+    out.tx_gptp_ns = static_cast<int64_t>(hdr.tx_gptp_ns.get());
+    out.tx_interval_us = hdr.tx_interval_us.get();
+}
+
+/// What is wrong with a decoded packet's timing fields: an interval outside
+/// the allowed range, or a transmit time that says the sender is not synced.
+auto timing_fault(OwlmPacket const& packet) -> std::error_code
+{
+    if ((packet.tx_interval_us == 0) || (packet.tx_interval_us > OwlmPacket::max_interval_us)) {
+        return make_error_code(OwlmError::InvalidInterval);
+    }
+    if (packet.tx_gptp_ns <= 0) {
+        return make_error_code(OwlmError::SenderNotSynced);
+    }
+    return {};
+}
+
 }  // namespace
 
 auto encode_owlm_packet(OwlmPacket const& p, std::span<uint8_t> buf) -> size_t
@@ -57,7 +96,7 @@ auto encode_owlm_packet(OwlmPacket const& p, std::span<uint8_t> buf) -> size_t
 }
 
 auto decode_owlm_packet(std::span<uint8_t const> buf, OwlmPacket& out) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if (buf.size() < OwlmPacket::HEADER_SIZE) {
         return make_error_code(OwlmError::DatagramTooShort);
     }
@@ -65,28 +104,12 @@ auto decode_owlm_packet(std::span<uint8_t const> buf, OwlmPacket& out) -> std::e
     OwlmWireHeader hdr{};
     statusbar::span_load(hdr, buf.first(OwlmPacket::HEADER_SIZE));
 
-    if (hdr.magic != OwlmPacket::MAGIC) {
-        return make_error_code(OwlmError::InvalidMagic);
-    }
-    if (hdr.version != OwlmPacket::VERSION) {
-        return make_error_code(OwlmError::UnsupportedVersion);
-    }
-    if (hdr.flags != 0) {
-        return make_error_code(OwlmError::ReservedFlagsSet);
+    if (auto const fault = header_fault(hdr)) {
+        return fault;
     }
 
-    out.sender_eui64 = hdr.sender_eui64;
-    out.sequence = hdr.sequence.get();
-    out.tx_gptp_ns = static_cast<int64_t>(hdr.tx_gptp_ns.get());
-    out.tx_interval_us = hdr.tx_interval_us.get();
-
-    if ((out.tx_interval_us == 0) || (out.tx_interval_us > OwlmPacket::max_interval_us)) {
-        return make_error_code(OwlmError::InvalidInterval);
-    }
-    if (out.tx_gptp_ns <= 0) {
-        return make_error_code(OwlmError::SenderNotSynced);
-    }
-    return {};
+    store_fields(hdr, out);
+    return timing_fault(out);
 }
 
 }  // namespace statusbar::owlm
