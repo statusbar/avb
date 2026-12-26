@@ -134,13 +134,13 @@ struct Def
     /// only helps pack a vector.
     [[nodiscard]] static constexpr auto is_observer(State const s) noexcept -> bool
     {
-        return s == State::Vo || s == State::Ao || s == State::Qo;
+        return (s == State::Vo) || (s == State::Ao) || (s == State::Qo);
     }
 
     [[nodiscard]] static constexpr auto wants_transmit(State const s) noexcept -> bool
     {
-        return s == State::Vn || s == State::An || s == State::Aa || s == State::La || s == State::Vp || s == State::Ap ||
-            s == State::Lo;
+        return (s == State::Vn) || (s == State::An) || (s == State::Aa) || (s == State::La) || (s == State::Vp) ||
+            (s == State::Ap) || (s == State::Lo);
     }
 
     /// Applicant events — IEEE 802.1Q-2014 Clause 10.7.5.

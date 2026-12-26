@@ -18,8 +18,8 @@ auto device_is_gone(std::error_code const& error) noexcept -> bool
     if (error == make_error_code(PtpError::device_not_open)) {
         return true;
     }
-    bool const system = error.category() == std::system_category() || error.category() == std::generic_category();
-    return system && (error.value() == ENODEV || error.value() == ENXIO || error.value() == EBADF);
+    bool const system = (error.category() == std::system_category()) || (error.category() == std::generic_category());
+    return system && ((error.value() == ENODEV) || (error.value() == ENXIO) || (error.value() == EBADF));
 }
 
 InterfacePtpClient::InterfacePtpClient(std::string interface_name, LocateFn locate, OpenFn open_device)
@@ -81,9 +81,9 @@ auto InterfacePtpClient::get_time_ns() const noexcept -> StatusValue<int64_t>
 
 auto InterfacePtpClient::after_failure(std::error_code const error) const noexcept -> StatusValue<int64_t>
 {
-    bool const due = failures_ % RELOCATE_EVERY_FAILURES == 0;
+    bool const due = (failures_ % RELOCATE_EVERY_FAILURES) == 0;
     ++failures_;
-    if (!due || !relocate()) {
+    if ((!due) || (!relocate())) {
         return failure(error);
     }
     if (on_switched_) {

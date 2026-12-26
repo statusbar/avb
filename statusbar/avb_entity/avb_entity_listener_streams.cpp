@@ -131,7 +131,7 @@ auto ListenerStreams::open_slot(StreamSpec const& spec) -> Status
     switch (spec.format.kind) {
         case StreamKind::am824: {
             auto const rate = avtp::am824_sample_rate_from_hz(spec.format.sample_rate_hz);
-            if (!rate || spec.format.channels == 0) {
+            if ((!rate) || (spec.format.channels == 0)) {
                 return failure(std::errc::invalid_argument);
             }
             auto& slot = new_slot(spec);
@@ -141,7 +141,7 @@ auto ListenerStreams::open_slot(StreamSpec const& spec) -> Status
         }
         case StreamKind::aaf: {
             auto const rate = avtp::aaf_sample_rate_from_hz(spec.format.sample_rate_hz);
-            if (!rate || spec.format.channels == 0) {
+            if ((!rate) || (spec.format.channels == 0)) {
                 return failure(std::errc::invalid_argument);
             }
             auto& slot = new_slot(spec);
@@ -181,10 +181,10 @@ void ListenerStreams::make_aaf_context(ListenerStreamSlot& slot, StreamFormatFie
 auto ListenerStreams::can_take_stream_format(uint16_t const stream_index, uint64_t const format_word) const noexcept -> bool
 {
     auto const* const slot = slot_for(stream_index);
-    if (slot == nullptr || stream_index >= stream_format_.size()) {
+    if ((slot == nullptr) || (stream_index >= stream_format_.size())) {
         return false;
     }
-    return format_word == slot->spec.format_word || aaf_input_can_take(slot->spec.format, format_word);
+    return (format_word == slot->spec.format_word) || aaf_input_can_take(slot->spec.format, format_word);
 }
 
 auto ListenerStreams::set_stream_format(uint16_t const stream_index, uint64_t const format_word) noexcept -> bool
@@ -213,13 +213,13 @@ void ListenerStreams::set_channel_sources(uint16_t const stream_index, InputChan
     }
     // An input that is not open yet has no width to compare over: its table is followed as given.
     auto const* const slot = slot_for(stream_index);
-    bool const in_order = slot != nullptr && sources_in_order(sources, slot->spec.format.channels);
+    bool const in_order = (slot != nullptr) && sources_in_order(sources, slot->spec.format.channels);
     channels_routed_[stream_index].store(!in_order, std::memory_order_release);
 }
 
 auto ListenerStreams::channel_sources(uint16_t const stream_index) const noexcept -> std::optional<InputChannelSources>
 {
-    if (stream_index >= channels_routed_.size() || !channels_routed_[stream_index].load(std::memory_order_acquire)) {
+    if ((stream_index >= channels_routed_.size()) || (!channels_routed_[stream_index].load(std::memory_order_acquire))) {
         return std::nullopt;
     }
     InputChannelSources sources{};
@@ -232,7 +232,7 @@ auto ListenerStreams::channel_sources(uint16_t const stream_index) const noexcep
 auto ListenerStreams::stream_format(uint16_t const stream_index) const noexcept -> uint64_t
 {
     auto const* const slot = slot_for(stream_index);
-    if (slot == nullptr || stream_index >= stream_format_.size()) {
+    if ((slot == nullptr) || (stream_index >= stream_format_.size())) {
         return 0;
     }
     uint64_t const set = stream_format_[stream_index].load(std::memory_order_acquire);
@@ -360,7 +360,7 @@ auto ListenerStreams::timestamps_trusted(ListenerStreamSlot& slot, bool const tu
     if (tu) {
         slot.uncertain_until = now + FREEWHEEL_AFTER_TU;
     }
-    bool const trusted = !slot.uncertain_until.has_value() || now >= *slot.uncertain_until;
+    bool const trusted = (!slot.uncertain_until.has_value()) || (now >= *slot.uncertain_until);
     if (trusted) {
         slot.trusted_at = now;
     }
@@ -370,19 +370,19 @@ auto ListenerStreams::timestamps_trusted(ListenerStreamSlot& slot, bool const tu
 auto ListenerStreams::leg_feeding(ListenerStreamSlot const& slot, avtp::Nanoseconds const timeline_now) noexcept -> bool
 {
     auto const now = timeline_now + time_offset_of(slot);
-    bool const uncertain = slot.uncertain_until.has_value() && now < *slot.uncertain_until;
-    return !uncertain && slot.trusted_at.has_value() && now - *slot.trusted_at <= PAIR_LEG_SILENT;
+    bool const uncertain = slot.uncertain_until.has_value() && (now < *slot.uncertain_until);
+    return (!uncertain) && slot.trusted_at.has_value() && ((now - *slot.trusted_at) <= PAIR_LEG_SILENT);
 }
 
 void ListenerStreams::hold_recovery(ListenerStreamSlot& slot, avtp::Nanoseconds const now)
 {
     auto* const primary = slot.pair_primary;
-    if (primary != &slot && slot.on_timestamp_hold) {
+    if ((primary != &slot) && slot.on_timestamp_hold) {
         slot.on_timestamp_hold();  // an input in no pair, or a secondary's own consumer
     }
     // The pair's recovery goes on from its other input while that one feeds it; with neither feeding, it holds.
-    bool const pair_starved = slot.pair_peer == nullptr || !leg_feeding(*slot.pair_peer, now - time_offset_of(slot));
-    if (primary != nullptr && pair_starved && primary->on_timestamp_hold) {
+    bool const pair_starved = (slot.pair_peer == nullptr) || (!leg_feeding(*slot.pair_peer, now - time_offset_of(slot)));
+    if ((primary != nullptr) && pair_starved && primary->on_timestamp_hold) {
         primary->on_timestamp_hold();
     }
 }
@@ -427,7 +427,7 @@ auto ListenerStreams::defer_clock(uint16_t const stream_index, StreamClockFn fn)
 {
     bool const kept = keep_clock(stream_index, std::move(fn));
     auto const crf = std::ranges::find(pending_crf_, stream_index, &PendingCrf::stream_index);
-    if (kept && crf != pending_crf_.end()) {
+    if (kept && (crf != pending_crf_.end())) {
         crf->fn = {};  // this one is in its place
     }
     return kept;
@@ -441,7 +441,7 @@ auto ListenerStreams::defer_media_timestamps(uint16_t const stream_index, Stream
 void ListenerStreams::defer_crf(uint16_t const stream_index, StreamCrfFn fn)
 {
     auto const clock = std::ranges::find(pending_clock_, stream_index, &PendingClock::stream_index);
-    if (clock != pending_clock_.end() && std::holds_alternative<StreamClockFn>(clock->fn)) {
+    if ((clock != pending_clock_.end()) && std::holds_alternative<StreamClockFn>(clock->fn)) {
         clock->fn = {};  // this one is in its place
     }
     auto const at = std::ranges::find(pending_crf_, stream_index, &PendingCrf::stream_index);
@@ -470,7 +470,7 @@ auto ListenerStreams::set_clock_timestamps(uint16_t const stream_index, StreamCl
     if (slot == nullptr) {
         return defer_clock(stream_index, std::move(fn)) ? success() : failure(std::errc::no_buffer_space);
     }
-    if (!slot->crf && !slot->am824) {
+    if ((!slot->crf) && (!slot->am824)) {
         return failure(std::errc::not_supported);
     }
     be_only_clock_consumer(*slot, std::move(fn));
@@ -493,10 +493,10 @@ void ListenerStreams::bind_pending_clock(ListenerStreamSlot& slot)
         return;
     }
     // One for an input of another kind stays kept.
-    if (auto* const media = std::get_if<StreamMediaTimestampFn>(&at->fn); media != nullptr && slot.am824) {
+    if (auto* const media = std::get_if<StreamMediaTimestampFn>(&at->fn); (media != nullptr) && slot.am824) {
         slot.on_media_timestamp = std::move(*media);
         at->fn = {};
-    } else if (auto* const clock = std::get_if<StreamClockFn>(&at->fn); clock != nullptr && (slot.am824 || slot.crf)) {
+    } else if (auto* const clock = std::get_if<StreamClockFn>(&at->fn); (clock != nullptr) && (slot.am824 || slot.crf)) {
         slot.on_clock = std::move(*clock);
         at->fn = {};
     }
@@ -506,17 +506,17 @@ void ListenerStreams::bind_pending_consume(ListenerStreamSlot& slot)
 {
     bind_pending_clock(slot);
     for (auto& pending : pending_consume_) {
-        if (pending.stream_index == slot.spec.index && pending.fn) {
+        if ((pending.stream_index == slot.spec.index) && pending.fn) {
             slot.consume = std::move(pending.fn);
             pending.fn = {};  // consumed; entry stays (never erased, slots are stable)
         }
-        if (pending.stream_index == slot.spec.index && pending.timed) {
+        if ((pending.stream_index == slot.spec.index) && pending.timed) {
             slot.consume_timed = std::move(pending.timed);
             pending.timed = {};
         }
     }
     for (auto& pending : pending_crf_) {
-        if (pending.stream_index == slot.spec.index && pending.fn) {
+        if ((pending.stream_index == slot.spec.index) && pending.fn) {
             slot.on_crf = std::move(pending.fn);
             pending.fn = {};
             break;
@@ -571,7 +571,7 @@ auto ListenerStreams::attach_rx(
     bool const keep_handler,
     uint16_t const avb_interface) -> StatusValue<std::unique_ptr<net::Pollable>>
 {
-    if (!port.valid() || avb_interface >= ports_.size()) {
+    if ((!port.valid()) || (avb_interface >= ports_.size())) {
         return failure(std::errc::io_error);
     }
     ports_.at(avb_interface) = &port;
@@ -592,7 +592,7 @@ auto ListenerStreams::make_rx_handler(
     auto rx = std::make_unique<StreamRxHandler>(port, static_groups, [this, avb_interface] {
         (void)drain_port(avb_interface, realtime::GptpClock0::from_ns(current_gptp_ns()), net::rx_clock_now());
     });
-    if (Status const& joined = rx->join_status(); !joined.has_value() && logger_) {
+    if (Status const& joined = rx->join_status(); (!joined.has_value()) && logger_) {
         logger_->warning(
             "stream rx: {} of the {} stream groups joined at the start could not be joined on AVB interface {} ({}): "
             "frames sent to them will not arrive",
@@ -631,7 +631,7 @@ auto ListenerStreams::take_rx_frame(StreamPort& port, net::RxTimePoint const rx_
 {
     StreamPort::Guard const guard{port};
     auto rx = port.port().rx_start(rx_now);
-    if (!rx || !rx->has_value()) {
+    if ((!rx) || (!rx->has_value())) {
         return std::nullopt;
     }
     size_t const length = copy_avtpdu((*rx)->buffer);
@@ -646,7 +646,7 @@ auto ListenerStreams::copy_avtpdu(std::span<uint8_t const> const frame) -> size_
     // Where the AVTPDU starts depends on whether the frame arrived tagged;
     // a frame that is not AVTP at all is dropped here.
     auto const offset = net::avtp_payload_offset(frame);
-    if (!offset || *offset >= frame.size()) {
+    if ((!offset) || (*offset >= frame.size())) {
         return 0;
     }
     size_t const length = std::min(frame.size() - *offset, rx_buf_.size());
@@ -754,7 +754,7 @@ namespace {
 ///  - the other control formats, which have no stream.
 [[nodiscard]] constexpr auto is_of_a_stream(uint8_t const subtype) noexcept -> bool
 {
-    return avtp::avtp_is_stream_subtype(subtype) || subtype == avtp::AvtpSubtype::crf;
+    return avtp::avtp_is_stream_subtype(subtype) || (subtype == avtp::AvtpSubtype::crf);
 }
 
 /// Whether an input of @p input_kind takes AVTPDUs of @p subtype: the subtype is that of its kind. No
@@ -834,10 +834,10 @@ void offer_to(
 /// the pair is followed to there, for nothing was lost.
 void follow_stray(ListenerStreamSlot& primary, std::optional<avtp::Nanoseconds> const due, avtp::Nanoseconds const span)
 {
-    if (!due || !primary.pair_followed) {
+    if ((!due) || (!primary.pair_followed)) {
         return;
     }
-    if ((*due > *primary.pair_followed) && (*due <= *primary.pair_followed + span + (span / 2))) {
+    if ((*due > *primary.pair_followed) && (*due <= (*primary.pair_followed + span + (span / 2)))) {
         primary.pair_followed = due;
     }
 }
@@ -854,7 +854,7 @@ void follow_stray(ListenerStreamSlot& primary, std::optional<avtp::Nanoseconds> 
     }
     follow_stray(*slot.pair_primary, due, span);
     auto const& last = slot.pair_primary->pair_last_pts;
-    return last.has_value() && !TimelineMove::is_far(last->count(), at.count());
+    return last.has_value() && (!TimelineMove::is_far(last->count(), at.count()));
 }
 
 /// Whether @p slot's AVTPDU presented at @p at, lasting @p span, is one its pair's primary renders: the first,
@@ -888,7 +888,7 @@ void offer_audio(
     avtp::Nanoseconds const period)
 {
     auto* const primary = slot.pair_primary;
-    if (primary == nullptr || &slot != primary) {
+    if ((primary == nullptr) || (&slot != primary)) {
         offer_to(slot, ch, samples, pts, period);  // an input in no pair, or a secondary's own consumers
     }
     if (primary == nullptr) {
@@ -911,7 +911,7 @@ void offer_audio(
 void offer_silent_channels(ListenerStreamSlot& slot, uint16_t const carried, AafDelivery const& delivery)
 {
     std::span<float const> const silence{SILENT_LANE.data(), std::min<size_t>(delivery.samples, SILENT_LANE.size())};
-    for (uint16_t ch = carried; !silence.empty() && ch < slot.spec.format.channels; ++ch) {
+    for (uint16_t ch = carried; (!silence.empty()) && (ch < slot.spec.format.channels); ++ch) {
         offer_audio(slot, static_cast<uint8_t>(ch), silence, delivery.pts, delivery.period);
     }
 }
@@ -930,8 +930,8 @@ struct RoutedLanes
     void offer_all(avtp::Nanoseconds const pts, avtp::Nanoseconds const period)
     {
         std::span<float const> const silence{SILENT_LANE.data(), std::min<size_t>(samples, SILENT_LANE.size())};
-        for (uint16_t k = 0; k < slot.spec.format.channels && k < sources.size(); ++k) {
-            bool const fed = sources[k] < carried && sources[k] < lanes.size();
+        for (uint16_t k = 0; (k < slot.spec.format.channels) && (k < sources.size()); ++k) {
+            bool const fed = (sources[k] < carried) && (sources[k] < lanes.size());
             offer_audio(slot, static_cast<uint8_t>(k), fed ? lanes[sources[k]] : silence, pts, period);
         }
     }
@@ -943,7 +943,7 @@ struct RoutedLanes
             lanes[ch] = lane;
         }
         samples = lane.size();
-        if (ch + 1 == carried) {
+        if ((ch + 1) == carried) {
             offer_all(pts, period);
         }
     }
@@ -1111,7 +1111,7 @@ void ListenerStreams::on_stream_rx_frame(std::span<uint8_t const> frame, int64_t
 
 void ListenerStreams::on_stream_rx_frame(std::span<uint8_t const> frame, avtp::Nanoseconds const now)
 {
-    if (frame.empty() || !is_of_a_stream(frame[0])) {
+    if (frame.empty() || (!is_of_a_stream(frame[0]))) {
         return;
     }
     // Each input that has the stream and takes the subtype takes the frame. With none, each input that has
@@ -1286,11 +1286,11 @@ namespace {
 [[nodiscard]] auto crf_pdu_is_of_format(
     StreamFormatFields const& format, avtp::CrfPdu const& pdu, size_t const timestamp_octets) noexcept -> bool
 {
-    bool const clock = static_cast<uint8_t>(pdu.get_crf_type()) == format.crf_type &&
-        pdu.base_frequency() == format.crf_base_frequency_hz && static_cast<uint8_t>(pdu.get_pull()) == format.crf_pull &&
-        pdu.timestamp_interval() == format.crf_timestamp_interval;
-    bool const timestamps = pdu.timestamp_count() == format.crf_timestamps_per_pdu &&
-        timestamp_octets >= size_t{pdu.timestamp_count()} * avtp::CrfPdu::TIMESTAMP_SIZE;
+    bool const clock = (static_cast<uint8_t>(pdu.get_crf_type()) == format.crf_type) &&
+        (pdu.base_frequency() == format.crf_base_frequency_hz) && (static_cast<uint8_t>(pdu.get_pull()) == format.crf_pull) &&
+        (pdu.timestamp_interval() == format.crf_timestamp_interval);
+    bool const timestamps = (pdu.timestamp_count() == format.crf_timestamps_per_pdu) &&
+        (timestamp_octets >= (size_t{pdu.timestamp_count()} * avtp::CrfPdu::TIMESTAMP_SIZE));
     return clock && timestamps;
 }
 
@@ -1353,7 +1353,7 @@ void ListenerStreams::hand_on_crf_timestamps(
     bool const trusted)
 {
     // A pair's primary hands its timestamps on as the pair's alone; any other input to its own consumer.
-    auto const own = trusted && slot.pair_primary != &slot ? std::optional{crf_source_for(slot, pdu)} : std::nullopt;
+    auto const own = trusted && (slot.pair_primary != &slot) ? std::optional{crf_source_for(slot, pdu)} : std::nullopt;
     auto const pair = trusted ? pair_crf_delivery(slot, pdu, timestamp_data) : PairCrfDelivery{};
     slot.crf->process_packet(
         pdu, timestamp_data, [&slot, own, &pair, rx_ns = now.count(), mr = pdu.mr()](uint64_t ts_ns, uint16_t index) {
@@ -1394,8 +1394,8 @@ void count_pair_disruption(
     avtp::Nanoseconds const span,
     bool const mr)
 {
-    bool const gap = followed && ((at > *followed + span + (span / 2)) || (at < *followed - (span / 2)));
-    bool const toggled = primary.pair_last_mr && *primary.pair_last_mr != mr;
+    bool const gap = followed && ((at > (*followed + span + (span / 2))) || (at < (*followed - (span / 2))));
+    bool const toggled = primary.pair_last_mr && (*primary.pair_last_mr != mr);
     if (gap || toggled) {
         primary.pair_crf_events.fetch_add(1, std::memory_order_release);
     }
@@ -1432,12 +1432,12 @@ auto ListenerStreams::pair_crf_delivery(
     ListenerStreamSlot& slot, avtp::CrfPdu const& pdu, std::span<uint8_t const> const timestamp_data) noexcept -> PairCrfDelivery
 {
     auto* const primary = slot.pair_primary;
-    if (primary == nullptr || timestamp_data.size() < avtp::CrfPdu::TIMESTAMP_SIZE || !leg_usable(slot)) {
+    if ((primary == nullptr) || (timestamp_data.size() < avtp::CrfPdu::TIMESTAMP_SIZE) || (!leg_usable(slot))) {
         return {};  // no pair, no timestamp, or an interface held out of the pairs (set_interface_usable)
     }
     int64_t const offset_ns = slot.time_offset_ns != nullptr ? slot.time_offset_ns->load(std::memory_order_acquire) : 0;
     auto const at = first_crf_timestamp(timestamp_data, avtp::Nanoseconds{offset_ns});
-    if (!at || !take_newer_crf(slot, *at, crf_pdu_span(slot.spec.format), pdu.mr())) {
+    if ((!at) || (!take_newer_crf(slot, *at, crf_pdu_span(slot.spec.format), pdu.mr()))) {
         return {};
     }
     return {.to = primary, .source = source_for(*primary, primary->rx_stream_id.load()), .offset_ns = offset_ns};
@@ -1446,7 +1446,7 @@ auto ListenerStreams::pair_crf_delivery(
 auto ListenerStreams::crf_media_clock_events(uint16_t const stream_index) const noexcept -> std::optional<uint32_t>
 {
     auto const* const slot = slot_for(stream_index);
-    if (slot == nullptr || !slot->crf) {
+    if ((slot == nullptr) || (!slot->crf)) {
         return std::nullopt;
     }
     // A pair's clock is disrupted only when the AVTPDUs it takes, from either network, say so.
@@ -1505,7 +1505,7 @@ void ListenerStreams::deliver_media_timestamp(
 auto ListenerStreams::source_for(ListenerStreamSlot& slot, uint64_t const stream_id) noexcept -> uint32_t
 {
     uint32_t const change = slot.stream_changes.load(std::memory_order_acquire);
-    if (slot.crf_source == 0 || stream_id != slot.crf_stream_id || change != slot.crf_stream_change) {
+    if ((slot.crf_source == 0) || (stream_id != slot.crf_stream_id) || (change != slot.crf_stream_change)) {
         slot.crf_stream_id = stream_id;
         slot.crf_stream_change = change;
         slot.crf_source = ++crf_sources_;
@@ -1545,7 +1545,7 @@ void ListenerStreams::receive_crf_frame(ListenerStreamSlot& slot, std::span<uint
 auto ListenerStreams::frame_is_for_listener(uint16_t const stream_index, std::span<uint8_t const> frame) const -> bool
 {
     auto const* slot = slot_for(stream_index);
-    return slot != nullptr && slot_receives(*slot, frame);
+    return (slot != nullptr) && slot_receives(*slot, frame);
 }
 
 auto ListenerStreams::slot_receives(ListenerStreamSlot const& slot, std::span<uint8_t const> frame) -> bool
@@ -1554,7 +1554,7 @@ auto ListenerStreams::slot_receives(ListenerStreamSlot const& slot, std::span<ui
     // ...). The frame arrives here as the AVTPDU: the L2 header and any VLAN
     // tag are gone. Checked here, on the one path every caller takes, so a
     // frame too short to read is refused whichever way it came.
-    if (frame.size() < 4 + ieee::Eui64::LENGTH) {
+    if (frame.size() < (4 + ieee::Eui64::LENGTH)) {
         return false;
     }
     // Without sv those eight octets are no stream_id, and the frame is no AVTPDU of any stream: "AVTPDUs with sv set
@@ -1568,7 +1568,7 @@ auto ListenerStreams::slot_receives(ListenerStreamSlot const& slot, std::span<ui
     uint64_t const connected = slot.rx_stream_id.load();
     ieee::Eui64 carried{};
     span_load(carried, frame.subspan(4, ieee::Eui64::LENGTH));
-    return connected != 0 && carried.to_uint64() == connected;
+    return (connected != 0) && (carried.to_uint64() == connected);
 }
 
 void ListenerStreams::update_stream_input_counters(
@@ -1610,7 +1610,7 @@ void ListenerStreams::tally_rejected_pdu(
     // first twelve octets; the version says whether sequence_num and mr are where version 0 has them.
     auto const seq = avtp::avtp_get_sequence_num(frame);
     auto const mr = avtp::avtp_get_mr(frame);
-    if (avtp::avtp_get_version(frame) != uint8_t{0} || !seq.has_value() || !mr.has_value()) {
+    if ((avtp::avtp_get_version(frame) != uint8_t{0}) || (!seq.has_value()) || (!mr.has_value())) {
         update_stream_input_counters(slot, 0, 0, false, false, false, /*format_ok=*/false, 0, /*ts_sparse=*/false, now);
         return;
     }
@@ -1728,7 +1728,7 @@ auto ListenerStreams::group_to_join(ieee::Eui48 const dest_mac) noexcept -> std:
 auto ListenerStreams::join_group(std::optional<ieee::Eui48> const group, uint16_t const avb_interface) -> std::optional<ieee::Eui48>
 {
     auto* const port = port_of(avb_interface);
-    if (!group.has_value() || port == nullptr) {
+    if ((!group.has_value()) || (port == nullptr)) {
         return std::nullopt;
     }
     StreamPort::Guard const guard{*port};
@@ -1741,7 +1741,7 @@ auto ListenerStreams::join_group(std::optional<ieee::Eui48> const group, uint16_
 void ListenerStreams::leave_group(std::optional<ieee::Eui48> const group, uint16_t const avb_interface)
 {
     auto* const port = port_of(avb_interface);
-    if (!group.has_value() || port == nullptr) {
+    if ((!group.has_value()) || (port == nullptr)) {
         return;
     }
     StreamPort::Guard const guard{*port};
@@ -1755,7 +1755,7 @@ void ListenerStreams::take_connection(
 {
     // A stream this slot already declared and is leaving behind is withdrawn;
     // the same stream again is one declaration (listener_attach is idempotent).
-    if (held.stream_id.is_set() && held.stream_id != stream_id) {
+    if (held.stream_id.is_set() && (held.stream_id != stream_id)) {
         components_.msrp(held.avb_interface).listener_withdraw(to_stream_id(held.stream_id), now);
     }
     held.stream_id = stream_id;
@@ -1822,7 +1822,7 @@ auto ListenerStreams::attach_ready(
     if (logger_) {
         log_attach_shortfall(avb_interface, stream_id, result);
     }
-    return result.has_value() && *result == nanoavb::ListenerReservationState::Ready;
+    return result.has_value() && (*result == nanoavb::ListenerReservationState::Ready);
 }
 
 void ListenerStreams::log_attach_shortfall(
@@ -1866,7 +1866,7 @@ auto listener_reservation_words(nanoavb::ListenerReservationState const state) n
 auto ListenerStreams::input_connected_to(tsn::StreamId const& stream_id) const noexcept -> std::optional<uint16_t>
 {
     for (auto const& slot : slots_) {
-        if (slot.connection.stream_id.is_set() && to_stream_id(slot.connection.stream_id) == stream_id) {
+        if (slot.connection.stream_id.is_set() && (to_stream_id(slot.connection.stream_id) == stream_id)) {
             return slot.spec.index;
         }
     }
@@ -1969,7 +1969,7 @@ auto ListenerStreams::notify_offload_received(
     if (slot == nullptr) {
         return false;
     }
-    if (stream_stopped(stream_index) || slot->rx_stream_id.load() == 0) {
+    if (stream_stopped(stream_index) || (slot->rx_stream_id.load() == 0)) {
         count_offload_idle(*slot, counts);  // nothing delivered
         return true;
     }
@@ -1999,8 +1999,8 @@ void ListenerStreams::count_offload_delivered(
 
 void ListenerStreams::set_stream_stopped(uint16_t const stream_index, bool const stopped) noexcept
 {
-    if (stream_index >= stream_stopped_.size() ||
-        stream_stopped_[stream_index].exchange(stopped, std::memory_order_acq_rel) == stopped) {
+    if ((stream_index >= stream_stopped_.size()) ||
+        (stream_stopped_[stream_index].exchange(stopped, std::memory_order_acq_rel) == stopped)) {
         return;
     }
     if (auto const* const slot = slot_for(stream_index); slot != nullptr) {
@@ -2012,7 +2012,7 @@ void ListenerStreams::log_attached(
     uint16_t const stream_index, ieee::Eui48 const dest_mac, std::optional<nanoavb::TalkerMatch> const& only, bool const ready)
 {
     auto const* slot = slot_for(stream_index);
-    bool const joined = slot != nullptr && slot->connection.group.has_value();
+    bool const joined = (slot != nullptr) && slot->connection.group.has_value();
     if (only.has_value()) {
         log_settled(stream_index, *only, ready, joined);
     } else {

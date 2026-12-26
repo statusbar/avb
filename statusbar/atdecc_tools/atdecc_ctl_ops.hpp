@@ -57,13 +57,13 @@ struct Endpoint
     // colon > 0 keeps the NAME head non-empty: a leading-colon token like ":5"
     // must NOT split to an empty name (which resolve_entity would match against
     // every entity via find("")), so it falls through to a literal-name endpoint.
-    if (colon != std::string_view::npos && colon > 0 && colon + 1 < token.size()) {
+    if ((colon != std::string_view::npos) && (colon > 0) && ((colon + 1) < token.size())) {
         auto const tail = token.substr(colon + 1);
         bool const tail_is_num =
-            !tail.empty() && std::all_of(tail.begin(), tail.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
+            (!tail.empty()) && std::all_of(tail.begin(), tail.end(), [](unsigned char c) { return std::isdigit(c) != 0; });
         // Count colons to detect a bare EUI-64 (xx:xx:xx:xx:xx:xx:xx:xx).
         auto const colon_count = static_cast<size_t>(std::count(token.begin(), token.end(), ':'));
-        if (tail_is_num && colon_count != 7) {
+        if (tail_is_num && (colon_count != 7)) {
             uint64_t uid = 0;
             for (char c : tail) {
                 uid = (uid * 10) + static_cast<uint64_t>(c - '0');
@@ -142,9 +142,9 @@ namespace detail {
         auto const digits = (base == 16) ? token.substr(2) : token;
         for (char const c : digits) {
             int digit = -1;
-            if (c >= '0' && c <= '9') {
+            if ((c >= '0') && (c <= '9')) {
                 digit = c - '0';
-            } else if (base == 16 && std::isxdigit(static_cast<unsigned char>(c)) != 0) {
+            } else if ((base == 16) && (std::isxdigit(static_cast<unsigned char>(c)) != 0)) {
                 digit = 10 + (std::tolower(static_cast<unsigned char>(c)) - 'a');
             }
             if (digit < 0) {
@@ -281,7 +281,7 @@ constexpr int64_t DISCOVERY_WINDOW_MS = 1'500;
 /// disconnect, the target entity of anything else.
 [[nodiscard]] inline auto op_entity_names(Op const& op) -> std::vector<std::string>
 {
-    bool const is_stream_op = op.kind == OpKind::Connect || op.kind == OpKind::Disconnect;
+    bool const is_stream_op = (op.kind == OpKind::Connect) || (op.kind == OpKind::Disconnect);
     return is_stream_op ? std::vector<std::string>{op.talker.name, op.listener.name} : std::vector<std::string>{op.entity};
 }
 
@@ -289,18 +289,18 @@ namespace detail {
 /// Parse a `[[connect]]`/`[[disconnect]]` table into an Op. Requires
 /// `talker` and `listener` string keys (each a NAME:UID token).
 [[nodiscard]] inline auto parse_stream_op(toml::Table const& t, OpKind kind, std::string& err) -> std::optional<Op>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const* tk = t.get("talker");
     auto const* ls = t.get("listener");
     auto const tks = (tk != nullptr) ? tk->as_string() : std::nullopt;
     auto const lss = (ls != nullptr) ? ls->as_string() : std::nullopt;
-    if (!tks || !lss) {
+    if ((!tks) || (!lss)) {
         err = "connect/disconnect requires string 'talker' and 'listener' (NAME:UID)";
         return std::nullopt;
     }
     auto const te = parse_endpoint(*tks);
     auto const le = parse_endpoint(*lss);
-    if (!te || !le) {
+    if ((!te) || (!le)) {
         err = std::format("invalid talker/listener token: '{}' / '{}'", *tks, *lss);
         return std::nullopt;
     }
@@ -310,18 +310,18 @@ namespace detail {
 /// Parse a `[[set_clock_source]]` table into an Op. Requires `entity` (string)
 /// and `clock_source` (int); `clock_domain` optional (default 0).
 [[nodiscard]] inline auto parse_clock_op(toml::Table const& t, std::string& err) -> std::optional<Op>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const* ent = t.get("entity");
     auto const* src = t.get("clock_source");
     auto const ents = (ent != nullptr) ? ent->as_string() : std::nullopt;
     auto const srci = (src != nullptr) ? src->as_integer() : std::nullopt;
-    if (!ents || !srci || *srci < 0 || *srci > 0xFFFF) {
+    if ((!ents) || (!srci) || (*srci < 0) || (*srci > 0xFFFF)) {
         err = "set_clock_source requires string 'entity' and integer 'clock_source' (0-65535)";
         return std::nullopt;
     }
     auto const* dom = t.get("clock_domain");
     int64_t const domain = (dom != nullptr) ? dom->integer_or(0) : 0;
-    if (domain < 0 || domain > 0xFFFF) {
+    if ((domain < 0) || (domain > 0xFFFF)) {
         err = "clock_domain out of range (0-65535)";
         return std::nullopt;
     }
@@ -337,7 +337,7 @@ namespace detail {
 /// Parse an `[[identify]]` table into an Op. Requires `entity` (string);
 /// `state` optional ("on"/"off", default "on").
 [[nodiscard]] inline auto parse_identify_op(toml::Table const& t, std::string& err) -> std::optional<Op>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const* ent = t.get("entity");
     auto const ents = (ent != nullptr) ? ent->as_string() : std::nullopt;
     if (!ents) {
@@ -347,7 +347,7 @@ namespace detail {
     bool on = true;
     if (auto const* st = t.get("state"); st != nullptr) {
         auto const sts = st->as_string();
-        if (!sts || (*sts != "on" && *sts != "off")) {
+        if ((!sts) || ((*sts != "on") && (*sts != "off"))) {
             err = "identify 'state' must be \"on\" or \"off\"";
             return std::nullopt;
         }
@@ -365,7 +365,7 @@ namespace detail {
 /// For set: `signal_type` required (descriptor-type name or integer),
 /// `signal_index` / `signal_output` optional ints (default 0).
 [[nodiscard]] inline auto parse_signal_selector_op(toml::Table const& t, bool const is_set, std::string& err) -> std::optional<Op>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const* ent = t.get("entity");
     auto const ents = (ent != nullptr) ? ent->as_string() : std::nullopt;
     if (!ents) {
@@ -382,7 +382,7 @@ namespace detail {
             return true;
         }
         auto const i = v->as_integer();
-        if (!i || *i < 0 || *i > 0xFFFF) {
+        if ((!i) || (*i < 0) || (*i > 0xFFFF)) {
             err = std::format("'{}' must be an integer 0-65535", key);
             return false;
         }
@@ -401,7 +401,7 @@ namespace detail {
     if (st != nullptr) {
         if (auto const s = st->as_string()) {
             sig_type = parse_descriptor_type(*s);
-        } else if (auto const i = st->as_integer(); i && *i >= 0 && *i <= 0xFFFF) {
+        } else if (auto const i = st->as_integer(); i && (*i >= 0) && (*i <= 0xFFFF)) {
             sig_type = static_cast<uint16_t>(*i);
         }
     }
@@ -410,7 +410,7 @@ namespace detail {
         return std::nullopt;
     }
     op.signal_type = *sig_type;
-    if (!read_u16("signal_index", op.signal_index) || !read_u16("signal_output", op.signal_output)) {
+    if ((!read_u16("signal_index", op.signal_index)) || (!read_u16("signal_output", op.signal_output))) {
         return std::nullopt;
     }
     return op;
@@ -621,7 +621,7 @@ constexpr int64_t PROBE_WATCH_MS = 1'500;
 /// has answered by then; a Milan listener probes the talker afterwards.
 [[nodiscard]] constexpr auto awaits_probe_response(HandshakeLegs const& legs, bool const is_connect) noexcept -> bool
 {
-    return is_connect && legs.listener_status == atdecc::ACMP_STATUS_SUCCESS && !legs.talker_status;
+    return is_connect && (legs.listener_status == atdecc::ACMP_STATUS_SUCCESS) && (!legs.talker_status);
 }
 
 namespace detail {
@@ -706,8 +706,8 @@ namespace detail {
 {
     uint8_t const wanted =
         is_connect ? atdecc::ACMP_MESSAGE_TYPE_CONNECT_RX_RESPONSE : atdecc::ACMP_MESSAGE_TYPE_DISCONNECT_RX_RESPONSE;
-    bool const ours = !ev.timed_out && ev.message_type == wanted && ev.listener_entity_id == listener_id &&
-        ev.listener_unique_id == listener_unique_id;
+    bool const ours = (!ev.timed_out) && (ev.message_type == wanted) && (ev.listener_entity_id == listener_id) &&
+        (ev.listener_unique_id == listener_unique_id);
     return ours ? std::optional<uint8_t>{ev.status} : std::nullopt;
 }
 
@@ -731,7 +731,7 @@ struct SinkCommandVerdict
     if (*answer == atdecc::ACMP_STATUS_SUCCESS) {
         return {.ok = true, .line = "OK"};
     }
-    if (!is_connect && *answer == atdecc::ACMP_STATUS_NOT_CONNECTED) {
+    if ((!is_connect) && (*answer == atdecc::ACMP_STATUS_NOT_CONNECTED)) {
         return {.ok = true, .line = "OK (was not connected)"};
     }
     return {.ok = false, .line = std::format("FAILED: {}", atdecc::acmp_status_name(*answer))};
@@ -783,7 +783,7 @@ struct ValueCommand
     if (auto const mapping = audio_map_command_code(command)) {
         return mapping;
     }
-    if (command == "set-name" || command == "get-name") {
+    if ((command == "set-name") || (command == "get-name")) {
         return command == "set-name" ? atdecc::AEM_COMMAND_SET_NAME : atdecc::AEM_COMMAND_GET_NAME;
     }
     if (command == "set-max-transit-time") {
@@ -800,10 +800,10 @@ namespace detail {
     if (!type_known) {
         return "--descriptor-type must be a descriptor type name (e.g. STREAM_OUTPUT) or integer";
     }
-    if (set && !command.name.has_value()) {
+    if (set && (!command.name.has_value())) {
         return "--name is required; --default-name sends an empty name, which asks for the default name back";
     }
-    return command.name_index < 0 || command.name_index > 0xFFFF ? "--name-index must be 0..65535" : "";
+    return (command.name_index < 0) || (command.name_index > 0xFFFF) ? "--name-index must be 0..65535" : "";
 }
 
 /// The request of a name command: the descriptor's type, which of its names, and for a SET the name.
@@ -838,7 +838,7 @@ namespace detail {
     -> std::optional<ControllerAction>
 {
     bool const set = command.command == "set-max-transit-time";
-    if (set && command.max_transit_time_ns < 0) {
+    if (set && (command.max_transit_time_ns < 0)) {
         err = "--max-transit-time-ns is required: the presentation time offset in nanoseconds, 0 or more";
         return std::nullopt;
     }
@@ -856,7 +856,7 @@ namespace detail {
     if (type == atdecc::aem::DESCRIPTOR_ENTITY) {
         return atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT;
     }
-    bool const port = type == atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT || type == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT;
+    bool const port = (type == atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT) || (type == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT);
     return port ? type : std::nullopt;
 }
 
@@ -867,7 +867,7 @@ namespace detail {
     if (!port_known) {
         return "--descriptor-type must be STREAM_PORT_INPUT (the default) or STREAM_PORT_OUTPUT";
     }
-    if (command.map_index < 0 || command.map_index > 0xFFFF) {
+    if ((command.map_index < 0) || (command.map_index > 0xFFFF)) {
         return "--map-index must be 0..65535";
     }
     return mappings_known ? "" : "--mappings is required: stream:channel:cluster:channel, with commas between, 63 at most";
@@ -927,11 +927,11 @@ namespace detail {
 [[nodiscard]] inline auto value_command_action(ValueCommand const& command, ieee::Eui64 const& entity, std::string& err)
     -> std::optional<ControllerAction>
 {
-    bool const named = command.command == "set-name" || command.command == "get-name";
-    if (command.descriptor < 0 || command.descriptor > 0xFFFF ||
-        command.name.value_or(std::string{}).size() > atdecc::aem::AtdeccString::LENGTH) {
-        err = command.descriptor < 0 || command.descriptor > 0xFFFF ? "--descriptor must be 0..65535"
-                                                                    : "--name is longer than 64 octets";
+    bool const named = (command.command == "set-name") || (command.command == "get-name");
+    if ((command.descriptor < 0) || (command.descriptor > 0xFFFF) ||
+        (command.name.value_or(std::string{}).size() > atdecc::aem::AtdeccString::LENGTH)) {
+        err = (command.descriptor < 0) || (command.descriptor > 0xFFFF) ? "--descriptor must be 0..65535"
+                                                                        : "--name is longer than 64 octets";
         return std::nullopt;
     }
     auto action = named ? detail::name_action(command, entity, err) : detail::unnamed_action(command, entity, err);
@@ -963,8 +963,8 @@ namespace detail {
     if (ev.command_type == atdecc::AEM_COMMAND_GET_AUDIO_MAP) {
         return ev.ok() ? audio_map_answer_text(data) : std::string{};
     }
-    bool const changes =
-        ev.command_type == atdecc::AEM_COMMAND_ADD_AUDIO_MAPPINGS || ev.command_type == atdecc::AEM_COMMAND_REMOVE_AUDIO_MAPPINGS;
+    bool const changes = (ev.command_type == atdecc::AEM_COMMAND_ADD_AUDIO_MAPPINGS) ||
+        (ev.command_type == atdecc::AEM_COMMAND_REMOVE_AUDIO_MAPPINGS);
     return changes ? audio_mappings_answer_text(data) : std::string{};
 }
 
@@ -979,15 +979,15 @@ namespace detail {
     if (auto const mapped = describe_audio_map_answer(ev); !mapped.empty()) {
         return mapped;
     }
-    bool const transit =
-        ev.command_type == atdecc::AEM_COMMAND_SET_MAX_TRANSIT_TIME || ev.command_type == atdecc::AEM_COMMAND_GET_MAX_TRANSIT_TIME;
+    bool const transit = (ev.command_type == atdecc::AEM_COMMAND_SET_MAX_TRANSIT_TIME) ||
+        (ev.command_type == atdecc::AEM_COMMAND_GET_MAX_TRANSIT_TIME);
     std::span<uint8_t const> const data{ev.response.data(), ev.response.size()};
-    if (transit && data.size() >= atdecc::aem::AemSetMaxTransitTimePayload::LENGTH) {
+    if (transit && (data.size() >= atdecc::aem::AemSetMaxTransitTimePayload::LENGTH)) {
         atdecc::aem::AemSetMaxTransitTimePayload body{};
         span_load(body, data.first(atdecc::aem::AemSetMaxTransitTimePayload::LENGTH));
         return std::format(" stream_output={} max_transit_time={} ns", body.descriptor_index.get(), body.max_transit_time.get());
     }
-    bool const named = !transit && ev.ok() && data.size() >= atdecc::aem::AemNamePayload::LENGTH;
+    bool const named = (!transit) && ev.ok() && (data.size() >= atdecc::aem::AemNamePayload::LENGTH);
     return named ? std::format(" name='{}'", detail::answered_name(data).as_string_view()) : std::string{};
 }
 

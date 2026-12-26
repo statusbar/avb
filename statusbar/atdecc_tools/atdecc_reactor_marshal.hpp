@@ -69,7 +69,7 @@ class ReactorMarshal final : public net::Pollable
     auto operator=(ReactorMarshal&&) -> ReactorMarshal& = delete;
 
     /// True when the wakeup pipe opened successfully.
-    [[nodiscard]] auto valid() const noexcept -> bool { return rd_ >= 0 && wr_ >= 0; }
+    [[nodiscard]] auto valid() const noexcept -> bool { return (rd_ >= 0) && (wr_ >= 0); }
 
     /// Queue @p task for execution on the reactor thread. Safe from any
     /// thread. A full pipe is harmless (the queue still grows; any byte

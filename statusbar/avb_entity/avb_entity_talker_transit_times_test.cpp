@@ -122,7 +122,7 @@ TEST(avb_entity_talker_transit_times, a_settled_sink_s_talker_offset_is_read_and
     EXPECT_EQ(rig.sent.size(), size_t{1});
     AemDu hdr{};
     span_load(hdr, std::span<uint8_t const>{rig.sent.front()}.first(AemDu::LENGTH));
-    EXPECT_TRUE(hdr.target_entity_id == kTalker && hdr.controller_entity_id == kListener);
+    EXPECT_TRUE((hdr.target_entity_id == kTalker) && (hdr.controller_entity_id == kListener));
     EXPECT_EQ(hdr.command_code(), AEM_COMMAND_GET_MAX_TRANSIT_TIME);
     rig.answer(0, AEM_STATUS_SUCCESS, 400'000, 20);
     EXPECT_TRUE((rig.reports == Reports{{3, 400'000U}}));
@@ -168,7 +168,7 @@ TEST(avb_entity_talker_transit_times, a_refusing_pre_1_3_talker_s_stream_info_is
     EXPECT_EQ(rig.sent.size(), size_t{2});
     AemGetStreamInfoCommandPayload asked{};
     span_load(asked, std::span<uint8_t const>{rig.sent.at(1)}.subspan(AemDu::LENGTH, AemGetStreamInfoCommandPayload::LENGTH));
-    EXPECT_TRUE(asked.descriptor_type.get() == DESCRIPTOR_STREAM_OUTPUT && asked.descriptor_index.get() == 2);
+    EXPECT_TRUE((asked.descriptor_type.get() == DESCRIPTOR_STREAM_OUTPUT) && (asked.descriptor_index.get() == 2));
     rig.answer_stream_info(1, TalkerTransitTimes::PRE_1_3_MILAN_STREAM_INFO_LENGTH, 250'000, 15);
     EXPECT_TRUE((rig.reports == Reports{{0, 250'000U}}));
     EXPECT_TRUE(rig.times.source_for(0) == TalkerTransitTimes::Source::stream_info);
@@ -177,10 +177,10 @@ TEST(avb_entity_talker_transit_times, a_refusing_pre_1_3_talker_s_stream_info_is
     rig.times.tick(at(20));
     EXPECT_EQ(rig.last_command(), AEM_COMMAND_GET_MAX_TRANSIT_TIME);
     int64_t ms = 30;
-    for (; ms < 5'000 && rig.last_command() != AEM_COMMAND_GET_STREAM_INFO; ms += 10) {
+    for (; (ms < 5'000) && (rig.last_command() != AEM_COMMAND_GET_STREAM_INFO); ms += 10) {
         rig.times.tick(at(ms));  // GET_MAX_TRANSIT_TIME sent, retried and timed out
     }
-    EXPECT_TRUE(rig.reports.size() == 1 && rig.last_command() == AEM_COMMAND_GET_STREAM_INFO);
+    EXPECT_TRUE((rig.reports.size() == 1) && (rig.last_command() == AEM_COMMAND_GET_STREAM_INFO));
     rig.answer_stream_info(rig.sent.size() - 1, TalkerTransitTimes::PRE_1_3_MILAN_STREAM_INFO_LENGTH, 125'000, ms);
     EXPECT_TRUE((rig.reports == Reports{{0, 250'000U}, {0, 125'000U}}));
 }
@@ -221,7 +221,7 @@ TEST(avb_entity_talker_transit_times, nine_sinks_on_one_talker_are_each_answered
         rig.answer(k, AEM_STATUS_SUCCESS, 1'000 + k, static_cast<int64_t>((10 * k) + 5));
     }
     EXPECT_EQ(rig.reports.size(), size_t{9});
-    EXPECT_TRUE(std::ranges::all_of(rig.reports, [](auto const& r) { return r.second == 1'000U + r.first; }));
+    EXPECT_TRUE(std::ranges::all_of(rig.reports, [](auto const& r) { return r.second == (1'000U + r.first); }));
 }
 
 // A read that concludes after a later one for the same sink (asked again meanwhile) is stale: its timeout does not

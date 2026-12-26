@@ -13,7 +13,7 @@ constexpr int64_t FIELD_WRAP_NS = int64_t{1} << 32;
 }  // namespace
 
 auto reconstruct_avtp_timestamp(uint32_t avtp_timestamp, uint64_t gptp_now_ns) noexcept -> uint64_t
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // The AVTP timestamp carries the lower 32 bits of the gPTP time in nanoseconds.
     // We reconstruct the full 64-bit value by taking the upper 32 bits from the
     // approximate receive time and the lower 32 bits from the AVTP field.
@@ -33,7 +33,7 @@ auto reconstruct_avtp_timestamp(uint32_t avtp_timestamp, uint64_t gptp_now_ns) n
     }
 
     // Try candidate + 2^32 (avtp_timestamp is in the next upper-32-bit epoch)
-    if (candidate + wrap > candidate) {  // overflow guard
+    if ((candidate + wrap) > candidate) {  // overflow guard
         int64_t const dist_plus = static_cast<int64_t>(candidate + wrap) - static_cast<int64_t>(gptp_now_ns);
         int64_t const abs_dist_plus = dist_plus < 0 ? -dist_plus : dist_plus;
         if (abs_dist_plus < best_dist) {
@@ -63,7 +63,7 @@ auto reconstruct_avtp_timestamp(uint32_t const avtp_timestamp, Nanoseconds const
     auto const now_bits = static_cast<uint64_t>(now.count());
     auto const now_low = static_cast<uint32_t>(now_bits);
     int64_t step = static_cast<int32_t>(avtp_timestamp - now_low);
-    if (step == INT32_MIN && avtp_timestamp > now_low) {
+    if ((step == INT32_MIN) && (avtp_timestamp > now_low)) {
         step = -step;
     }
     // A stream time is never below zero. In the first half wrap of a timeline

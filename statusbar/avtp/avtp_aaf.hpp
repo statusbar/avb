@@ -204,8 +204,8 @@ enum class AafSampleRate : uint8_t
 /// Check if an AafFormat value is a valid PCM format for AAF
 [[nodiscard]] constexpr auto is_valid_aaf_pcm_format(AafFormat fmt) noexcept -> bool
 {
-    return fmt == AafFormat::float_32bit || fmt == AafFormat::int_32bit || fmt == AafFormat::int_24bit ||
-        fmt == AafFormat::int_16bit || fmt == AafFormat::user_specified;
+    return (fmt == AafFormat::float_32bit) || (fmt == AafFormat::int_32bit) || (fmt == AafFormat::int_24bit) ||
+        (fmt == AafFormat::int_16bit) || (fmt == AafFormat::user_specified);
 }
 
 //
@@ -390,7 +390,7 @@ struct AafPdu
     {
         size_t const bytes_per_sample = aaf_bytes_per_sample(get_format());
         uint16_t const channels = channels_per_frame();
-        if (bytes_per_sample == 0 || channels == 0) {
+        if ((bytes_per_sample == 0) || (channels == 0)) {
             return 0;
         }
         return static_cast<uint16_t>(get_stream_data_length() / (bytes_per_sample * channels));
@@ -432,7 +432,7 @@ struct AafPdu
 
     /// Check if this is a valid AAF packet
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         // Check subtype
         if (subtype != AvtpSubtype::aaf) {
             return false;
@@ -455,7 +455,7 @@ struct AafPdu
             return false;
         }
         // Check bit_depth for float format
-        if (fmt == AafFormat::float_32bit && get_bit_depth() != 32) {
+        if ((fmt == AafFormat::float_32bit) && (get_bit_depth() != 32)) {
             return false;
         }
         return true;

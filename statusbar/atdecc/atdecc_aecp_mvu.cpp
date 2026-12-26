@@ -81,12 +81,12 @@ namespace {
 {
     unsigned value = 0;
     auto const [end, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (ec != std::errc{} || value > 255 || end == text.data()) {
+    if ((ec != std::errc{}) || (value > 255) || (end == text.data())) {
         return std::nullopt;
     }
     text.remove_prefix(static_cast<size_t>(end - text.data()));
     if (!text.empty()) {
-        if (text.front() != '.' || text.size() == 1) {
+        if ((text.front() != '.') || (text.size() == 1)) {
             return std::nullopt;
         }
         text.remove_prefix(1);

@@ -85,7 +85,7 @@ TEST(memory_map, a_budget_names_the_part_that_grew)
     wider.member(wider.block(top, "heap", 200, MemoryKind::model), "port", 50, MemoryKind::platform);
     auto const over = check_memory_budget(wider, budget, "test").over;
     EXPECT_EQ(over.size(), size_t{1});
-    EXPECT_TRUE(!over.empty() && over.front().starts_with("entity/(other members and padding): 1700 bytes"));
+    EXPECT_TRUE((!over.empty()) && over.front().starts_with("entity/(other members and padding): 1700 bytes"));
     EXPECT_FALSE(check_memory_budget(sample(), budget, "another build").same_build);
 }
 

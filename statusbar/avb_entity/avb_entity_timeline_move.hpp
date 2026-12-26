@@ -60,7 +60,7 @@ class TimelineMove
         int64_t const last_ns, int64_t const at_ns, int64_t const last_received_ns, int64_t const received_ns) noexcept -> bool
     {
         bool const known = is_time(last_received_ns) && is_time(received_ns);
-        return known && !is_far(received_ns - last_received_ns, at_ns - last_ns);
+        return known && (!is_far(received_ns - last_received_ns, at_ns - last_ns));
     }
 
     /// Told a timestamp far from the last one taken: whether it completes a move. Until it does
@@ -68,7 +68,7 @@ class TimelineMove
     /// before it begins the row again; one no later than it neither counts nor begins.
     [[nodiscard]] constexpr auto confirms(int64_t const at_ns) noexcept -> bool
     {
-        if (!last_ns_.has_value() || is_far(*last_ns_, at_ns)) {
+        if ((!last_ns_.has_value()) || is_far(*last_ns_, at_ns)) {
             last_ns_ = at_ns;
             in_a_row_ = 1;
             return false;
@@ -93,7 +93,7 @@ class TimelineMove
         if (!is_time(at.count())) {
             return false;
         }
-        bool const taken = !last.has_value() || is_next(*last, at, spacing, received);
+        bool const taken = (!last.has_value()) || is_next(*last, at, spacing, received);
         if (taken) {
             clear();
             last = at;
@@ -117,7 +117,7 @@ class TimelineMove
         realtime::Nanoseconds const received) noexcept -> bool
     {
         if (!is_far(last.count(), at.count())) {
-            return at >= last + spacing;
+            return at >= (last + spacing);
         }
         return is_gap(last.count(), at.count(), received_.count(), received.count()) || confirms(at.count());
     }

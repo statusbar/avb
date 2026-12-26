@@ -54,13 +54,13 @@ struct ToolConfig
 };
 
 [[nodiscard]] auto parse_hex_or_decimal_u64(std::string_view s, uint64_t& out) -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (s.empty()) {
         return false;
     }
     int base = 10;
     size_t skip = 0;
-    if (s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+    if ((s.size() > 2) && (s[0] == '0') && ((s[1] == 'x') || (s[1] == 'X'))) {
         base = 16;
         skip = 2;
     }
@@ -68,14 +68,14 @@ struct ToolConfig
     for (size_t i = skip; i < s.size(); ++i) {
         char const c = s[i];
         int digit = -1;
-        if (c >= '0' && c <= '9') {
+        if ((c >= '0') && (c <= '9')) {
             digit = c - '0';
-        } else if (base == 16 && c >= 'a' && c <= 'f') {
+        } else if ((base == 16) && (c >= 'a') && (c <= 'f')) {
             digit = 10 + (c - 'a');
-        } else if (base == 16 && c >= 'A' && c <= 'F') {
+        } else if ((base == 16) && (c >= 'A') && (c <= 'F')) {
             digit = 10 + (c - 'A');
         }
-        if (digit < 0 || digit >= base) {
+        if ((digit < 0) || (digit >= base)) {
             return false;
         }
         out = out * static_cast<uint64_t>(base) + static_cast<uint64_t>(digit);
@@ -117,7 +117,7 @@ auto build_arg_specs(ToolConfig& c) -> args::ArgumentSpecs
         return true;
     }
     uint64_t v = 0;
-    if (!parse_hex_or_decimal_u64(s, v) || v < lo || v > hi) {
+    if ((!parse_hex_or_decimal_u64(s, v)) || (v < lo) || (v > hi)) {
         return false;
     }
     out = static_cast<uint16_t>(v);
@@ -204,14 +204,14 @@ void log_open(std::string const& path, AvtpAudioFormat const& fmt, std::optional
 
 auto run(ToolConfig const& cfg) -> int
 {  // NOLINT(statusbar-block-statements) long function, waits for a split: options, decoder and sink, the capture walk, summary
-    if (cfg.stream_format != "auto" && cfg.stream_format != "aaf" && cfg.stream_format != "am824") {
+    if ((cfg.stream_format != "auto") && (cfg.stream_format != "aaf") && (cfg.stream_format != "am824")) {
         std::print(stderr, "error: --stream-format must be 'auto', 'aaf', or 'am824'\n");
         return EXIT_FAILURE;
     }
 
     bool const stream_id_explicit = !cfg.stream_id_str.empty();
     uint64_t explicit_stream_id = 0;
-    if (stream_id_explicit && !parse_hex_or_decimal_u64(cfg.stream_id_str, explicit_stream_id)) {
+    if (stream_id_explicit && (!parse_hex_or_decimal_u64(cfg.stream_id_str, explicit_stream_id))) {
         std::print(stderr, "error: --stream-id='{}' is not a valid 64-bit integer\n", cfg.stream_id_str);
         return EXIT_FAILURE;
     }
@@ -282,18 +282,18 @@ auto run(ToolConfig const& cfg) -> int
         // actually be 802.1Q-tagged and match.
         if (require_vlan_id.has_value() || require_pcp.has_value()) {
             bool const tagged = evt.frame.vlan_tag.is_set();
-            bool const vid_ok = !require_vlan_id.has_value() || (tagged && evt.frame.vlan_tag.get_vid() == *require_vlan_id);
-            bool const pcp_ok = !require_pcp.has_value() || (tagged && evt.frame.vlan_tag.get_pcp() == *require_pcp);
-            if (!tagged || !vid_ok || !pcp_ok) {
+            bool const vid_ok = (!require_vlan_id.has_value()) || (tagged && (evt.frame.vlan_tag.get_vid() == *require_vlan_id));
+            bool const pcp_ok = (!require_pcp.has_value()) || (tagged && (evt.frame.vlan_tag.get_pcp() == *require_pcp));
+            if ((!tagged) || (!vid_ok) || (!pcp_ok)) {
                 ++wrong_vlan_frames;
                 return true;
             }
         }
 
-        bool const is_aaf = payload_is_aaf(evt.payload) && (cfg.stream_format == "auto" || cfg.stream_format == "aaf");
-        bool const is_am824 = payload_is_am824(evt.payload) && (cfg.stream_format == "auto" || cfg.stream_format == "am824");
+        bool const is_aaf = payload_is_aaf(evt.payload) && ((cfg.stream_format == "auto") || (cfg.stream_format == "aaf"));
+        bool const is_am824 = payload_is_am824(evt.payload) && ((cfg.stream_format == "auto") || (cfg.stream_format == "am824"));
 
-        if (!is_aaf && !is_am824) {
+        if ((!is_aaf) && (!is_am824)) {
             ++non_audio_avtp_frames;
             return true;
         }
@@ -325,7 +325,7 @@ auto run(ToolConfig const& cfg) -> int
 
         // Capture VLAN info from the very first matching frame, before
         // feed() so the lazy-open log line can include it.
-        if (!decoder.initialized() && evt.frame.vlan_tag.is_set()) {
+        if ((!decoder.initialized()) && evt.frame.vlan_tag.is_set()) {
             observed_vlan = std::make_pair(evt.frame.vlan_tag.get_vid(), evt.frame.vlan_tag.get_pcp());
         }
 

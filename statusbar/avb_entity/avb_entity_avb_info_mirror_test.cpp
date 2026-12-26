@@ -161,7 +161,7 @@ TEST(avb_entity_avb_info_mirror, discovers_reads_registers_and_polls)
     now += ONE_SECOND;
     rig.mirror.tick(now);
     auto read1 = rig.last_command(AEM_COMMAND_READ_DESCRIPTOR);
-    EXPECT_TRUE(read1.has_value() && read1->sequence_id.get() != read0->sequence_id.get());
+    EXPECT_TRUE(read1.has_value() && (read1->sequence_id.get() != read0->sequence_id.get()));
     rig.respond(*read1, AEM_STATUS_SUCCESS, interface_descriptor_response(1, 250), now);
     EXPECT_EQ(rig.descriptors.size(), size_t{2});
 
@@ -218,7 +218,7 @@ TEST(avb_entity_avb_info_mirror, discovers_reads_registers_and_polls)
     EXPECT_EQ(rig.infos.size(), size_t{2});
     EXPECT_EQ(rig.infos[1].first, 0);
     EXPECT_EQ(rig.infos[1].second.gptp_grandmaster_id, (Eui64{0x00, 0x1C, 0xAB, 0xFF, 0xFE, 0x00, 0x76, 0x04}));
-    EXPECT_TRUE(rig.mirror.find(0) != nullptr && rig.mirror.find(0)->info.has_value());
+    EXPECT_TRUE((rig.mirror.find(0) != nullptr) && rig.mirror.find(0)->info.has_value());
 }
 
 namespace {
@@ -322,15 +322,15 @@ TEST(avb_entity_avb_info_mirror, a_mirror_told_counts_sends_what_one_told_time_p
     std::vector<uint8_t> available(AdpDu::LENGTH);
     span_store(std::span<uint8_t>{available}, adp);
     int64_t const start = 200 * SEC;  // later than the target's valid time: a frame taken as received at 0 has expired
-    for (int64_t t = start; t <= start + (30 * SEC); t += SEC / 2) {
+    for (int64_t t = start; t <= (start + (30 * SEC)); t += SEC / 2) {
         typed.mirror.tick(reactor_time(t));
         counted.mirror.tick(t);
-        if (t == start + (5 * SEC)) {
+        if (t == (start + (5 * SEC))) {
             typed.mirror.receive_frame(kTargetMac, available, reactor_time(t));
             counted.mirror.receive_frame(kTargetMac, available, t);
         }
         auto const read = typed.last_command(AEM_COMMAND_READ_DESCRIPTOR);
-        if (read.has_value() && (t == start + (8 * SEC))) {
+        if (read.has_value() && (t == (start + (8 * SEC)))) {
             typed.respond(*read, AEM_STATUS_NO_SUCH_DESCRIPTOR, {}, reactor_time(t));
             counted.respond(*read, AEM_STATUS_NO_SUCH_DESCRIPTOR, {}, reactor_time(t));
         }

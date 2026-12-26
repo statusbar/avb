@@ -151,9 +151,9 @@ TEST(acf_aecp, aecpdu_trimmed_by_control_data_length)
     // than the AECPDU header, yields no AECPDU.
     out[7] = 0x20;  // control_data_length -> 32
     auto const overrun = acf_aecp_parse(std::span<uint8_t const>(out));
-    EXPECT_TRUE(overrun.has_value() && !acf_aecp_aecpdu(*overrun).has_value());
+    EXPECT_TRUE(overrun.has_value() && (!acf_aecp_aecpdu(*overrun).has_value()));
     auto const image = acf_aecp_parse(std::span<uint8_t const>(IMAGE));  // 8-octet payload
-    EXPECT_TRUE(image.has_value() && !acf_aecp_aecpdu(*image).has_value());
+    EXPECT_TRUE(image.has_value() && (!acf_aecp_aecpdu(*image).has_value()));
 }
 
 TEST(acf_aecp, format_to_output)

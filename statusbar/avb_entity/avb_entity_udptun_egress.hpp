@@ -33,7 +33,7 @@ inline void udptun_egress_deinterleave_to_float(
     std::span<uint8_t const> pcm_be, std::span<float> out, size_t const channels, size_t const samples)
 {
     size_t const count = samples * channels;
-    if (pcm_be.size() < count * 4 || out.size() < count) {
+    if ((pcm_be.size() < (count * 4)) || (out.size() < count)) {
         return;
     }
     for (size_t n = 0; n < count; ++n) {

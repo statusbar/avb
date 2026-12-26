@@ -67,7 +67,7 @@ namespace {
 
 [[nodiscard]] auto is_audio(StreamSpec const& stream) noexcept -> bool
 {
-    return stream.format.kind == StreamKind::aaf || stream.format.kind == StreamKind::am824;
+    return (stream.format.kind == StreamKind::aaf) || (stream.format.kind == StreamKind::am824);
 }
 
 /// The one sample rate of every AAF and AM824 stream in @p talkers and @p listeners: nullopt when two
@@ -77,7 +77,7 @@ namespace {
     std::optional<uint32_t> rate;
     for (auto const* const specs : {&talkers, &listeners}) {
         for (auto const& stream : *specs | std::views::filter(is_audio)) {
-            if (!is_class_a_audio_rate(stream.format.sample_rate_hz) || (rate && *rate != stream.format.sample_rate_hz)) {
+            if ((!is_class_a_audio_rate(stream.format.sample_rate_hz)) || (rate && (*rate != stream.format.sample_rate_hz))) {
                 return std::nullopt;
             }
             rate = stream.format.sample_rate_hz;
@@ -139,7 +139,7 @@ auto plan_audio_io(
 {
     auto const talkers = talker_stream_specs(storage, 0);
     auto const listeners = listener_stream_specs(storage, 0);
-    if (!talkers || !listeners) {
+    if ((!talkers) || (!listeners)) {
         return failure(!talkers ? talkers.error() : listeners.error());
     }
     auto const rate = model_sample_rate(*talkers, *listeners);

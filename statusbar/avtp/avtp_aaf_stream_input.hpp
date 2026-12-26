@@ -26,7 +26,7 @@ namespace statusbar::avtp {
 template <size_t MaxChannels>
 [[nodiscard]] constexpr auto is_valid_aaf_deserialize_params(uint16_t channels, size_t bps) noexcept -> bool
 {
-    return channels != 0 && bps != 0 && channels <= MaxChannels;
+    return (channels != 0) && (bps != 0) && (channels <= MaxChannels);
 }
 
 /// Per-stream state for AAF deserialization (listener/receiver side).
@@ -112,9 +112,9 @@ struct AafStreamInputContext
         return true;
     }
     if (ctx.samples_per_pdu != 0) {
-        return payload_size == frame * ctx.samples_per_pdu;
+        return payload_size == (frame * ctx.samples_per_pdu);
     }
-    return payload_size != 0 && payload_size % frame == 0;
+    return (payload_size != 0) && ((payload_size % frame) == 0);
 }
 
 /// Whether an AVTPDU is of the format @p ctx was made for: its nsr, format,
@@ -128,9 +128,9 @@ struct AafStreamInputContext
 [[nodiscard]] constexpr auto aaf_pdu_is_of_format(
     AafStreamInputContext const& ctx, AafPdu const& pdu, size_t const payload_size) noexcept -> bool
 {
-    bool const depth_ok = ctx.format == AafFormat::float_32bit || pdu.get_bit_depth() == ctx.bit_depth;
-    return pdu.nsr() == ctx.sample_rate && pdu.get_format() == ctx.format && depth_ok &&
-        pdu.channels_per_frame() == ctx.channel_count && aaf_payload_is_sample_frames(ctx, payload_size);
+    bool const depth_ok = (ctx.format == AafFormat::float_32bit) || (pdu.get_bit_depth() == ctx.bit_depth);
+    return (pdu.nsr() == ctx.sample_rate) && (pdu.get_format() == ctx.format) && depth_ok &&
+        (pdu.channels_per_frame() == ctx.channel_count) && aaf_payload_is_sample_frames(ctx, payload_size);
 }
 
 /// Copy the sample frames of an AAF payload of @p channels channels into
@@ -149,7 +149,7 @@ struct AafStreamInputContext
     size_t const from = bytes_per_sample * channels;
     size_t const to = bytes_per_sample * width;
     size_t const frames = from != 0 ? payload.size() / from : 0;
-    if (frames == 0 || to == 0 || frames * to > out.size()) {
+    if ((frames == 0) || (to == 0) || ((frames * to) > out.size())) {
         return 0;
     }
     for (size_t frame = 0; frame < frames; ++frame) {
@@ -174,7 +174,7 @@ template <size_t MaxChannels, size_t MaxSamples>
         return 0;
     }
     size_t const samples = payload_size / (bps * ctx.channel_count);
-    return samples * ctx.channel_count <= MaxChannels * MaxSamples ? samples : 0;
+    return (samples * ctx.channel_count) <= (MaxChannels * MaxSamples) ? samples : 0;
 }
 
 /// Account one accepted packet in the context and return its first sample's PTS:
@@ -248,11 +248,11 @@ void aaf_stream_deserialize(
     AafStreamInputContext const& ctx, size_t payload_size, size_t scratch_floats) noexcept -> size_t
 {
     size_t const bps = aaf_bytes_per_sample(ctx.format);
-    if (bps == 0 || ctx.channel_count == 0) {
+    if ((bps == 0) || (ctx.channel_count == 0)) {
         return 0;
     }
     size_t const samples = payload_size / (bps * ctx.channel_count);
-    return samples * ctx.channel_count <= scratch_floats ? samples : 0;
+    return (samples * ctx.channel_count) <= scratch_floats ? samples : 0;
 }
 
 /// aaf_stream_deserialize() on the signed time with the caller's @p scratch for the samples, so nothing

@@ -76,7 +76,7 @@ struct AcfCrcMessage
     /// Valid when typed ACF_CRC with at least one crc_data quadlet
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
     {
-        return header.msg_type() == AcfMsgType::crc && header.msg_length() >= 2U;
+        return (header.msg_type() == AcfMsgType::crc) && (header.msg_length() >= 2U);
     }
 
     auto operator<=>(AcfCrcMessage const& rhs) const noexcept -> std::strong_ordering = default;

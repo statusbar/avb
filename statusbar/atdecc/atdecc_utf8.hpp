@@ -20,23 +20,23 @@ namespace statusbar::atdecc {
         return 0;
     }
     auto const at = [&text](size_t const k) { return static_cast<uint8_t>(text[k]); };
-    auto const continuation = [&](size_t const k) { return k < text.size() && (at(k) & 0xC0U) == 0x80U; };
+    auto const continuation = [&](size_t const k) { return (k < text.size()) && ((at(k) & 0xC0U) == 0x80U); };
     uint8_t const lead = at(0);
     if (lead < 0x80U) {
         return 1;
     }
-    if (lead >= 0xC2U && lead <= 0xDFU) {
+    if ((lead >= 0xC2U) && (lead <= 0xDFU)) {
         return continuation(1) ? 2 : 0;
     }
-    if (lead >= 0xE0U && lead <= 0xEFU) {
-        bool const overlong = lead == 0xE0U && continuation(1) && at(1) < 0xA0U;
-        bool const surrogate = lead == 0xEDU && continuation(1) && at(1) >= 0xA0U;
-        return continuation(1) && continuation(2) && !overlong && !surrogate ? 3 : 0;
+    if ((lead >= 0xE0U) && (lead <= 0xEFU)) {
+        bool const overlong = (lead == 0xE0U) && continuation(1) && (at(1) < 0xA0U);
+        bool const surrogate = (lead == 0xEDU) && continuation(1) && (at(1) >= 0xA0U);
+        return continuation(1) && continuation(2) && (!overlong) && (!surrogate) ? 3 : 0;
     }
-    if (lead >= 0xF0U && lead <= 0xF4U) {
-        bool const overlong = lead == 0xF0U && continuation(1) && at(1) < 0x90U;
-        bool const beyond = lead == 0xF4U && continuation(1) && at(1) >= 0x90U;
-        return continuation(1) && continuation(2) && continuation(3) && !overlong && !beyond ? 4 : 0;
+    if ((lead >= 0xF0U) && (lead <= 0xF4U)) {
+        bool const overlong = (lead == 0xF0U) && continuation(1) && (at(1) < 0x90U);
+        bool const beyond = (lead == 0xF4U) && continuation(1) && (at(1) >= 0x90U);
+        return continuation(1) && continuation(2) && continuation(3) && (!overlong) && (!beyond) ? 4 : 0;
     }
     return 0;
 }

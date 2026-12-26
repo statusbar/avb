@@ -76,7 +76,7 @@ class AudioEgress
             anchored_ = true;
         }
         size_t const need = static_cast<size_t>(n_frames) * frame_bytes_;
-        if (need == 0 || need > MaxPacketBytes || pcm.size() < need) {
+        if ((need == 0) || (need > MaxPacketBytes) || (pcm.size() < need)) {
             return false;
         }
         int64_t const frame_start = packet_start_of(frame_for(src));

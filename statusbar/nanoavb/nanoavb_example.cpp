@@ -342,12 +342,12 @@ struct SupervisedNanoAvb
     /// Handle gPTP announce received - check for sync status
     void on_gptp_announce(TimePoint time, bool has_grandmaster)
     {
-        if (has_grandmaster && !gptp_ctx.time_locked) {
+        if (has_grandmaster && (!gptp_ctx.time_locked)) {
             // First grandmaster seen - gPTP is now locked
             gptp.handle_event(gptp_ctx, statusbar::nanoavb::gptp_sm::Def::Event::LockedStable, time);
             return;
         }
-        if (!has_grandmaster && gptp.current_state() == statusbar::nanoavb::gptp_sm::Def::State::Locked) {
+        if ((!has_grandmaster) && (gptp.current_state() == statusbar::nanoavb::gptp_sm::Def::State::Locked)) {
             // The grandmaster went away: the supervisor reports Degraded
             gptp.handle_event(gptp_ctx, statusbar::nanoavb::gptp_sm::Def::Event::LockLost, time);
         }
@@ -407,7 +407,7 @@ struct SupervisedNanoAvb
         auto const state = supervisor.current_state();
         // Not Degraded: a lost grandmaster holds the streams over and waits
         // for gPTP to lock again; cycling the link would stop them.
-        return state == Def::State::Down && recovery_attempts > 0 && recovery_attempts < MAX_RECOVERY_ATTEMPTS;
+        return (state == Def::State::Down) && (recovery_attempts > 0) && (recovery_attempts < MAX_RECOVERY_ATTEMPTS);
     }
 
     /// The MVRP machine's state, a lifecycle marker: Joining until a JoinOk
@@ -661,7 +661,7 @@ struct PtpWakeHandler
         // The supervisor's clock is told the wake as the PHC read it.
         note_grandmaster(TimePoint{wake_info->actual_time.time_since_epoch()});
         // Print periodic status (every 1000 wakes)
-        if (wake_info->wake_count % 1000 == 0) {
+        if ((wake_info->wake_count % 1000) == 0) {
             print_wake(*wake_info);
         }
     }
@@ -706,7 +706,7 @@ struct SupervisorWatchdog
         }
         auto const sm_now = TimePoint{now.time_since_epoch()};
         // Check for watchdog timeout in waiting states
-        if (current_state == State::Init && now - last_state_change_time > GPTP_LOCK_TIMEOUT) {
+        if ((current_state == State::Init) && ((now - last_state_change_time) > GPTP_LOCK_TIMEOUT)) {
             supervised.on_timeout(sm_now);
             last_state_change_time = now;
         }

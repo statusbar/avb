@@ -94,14 +94,14 @@ auto ControllerSimple::finished() const noexcept -> bool
 auto ControllerSimple::advertises_identify_control(ieee::Eui64 const& id) const -> bool
 {
     auto const* entity = service_->find_entity(id);
-    return entity != nullptr && entity->adpdu.has_entity_capability(entity_capabilities::AEM_IDENTIFY_CONTROL_INDEX_VALID);
+    return (entity != nullptr) && entity->adpdu.has_entity_capability(entity_capabilities::AEM_IDENTIFY_CONTROL_INDEX_VALID);
 }
 
 auto ControllerSimple::get_display_entities() -> std::vector<EntityDisplayInfo>
 {
     std::vector<EntityDisplayInfo> result;
     result.reserve(known_entity_ids_.size());
-    for (auto const& id : known_entity_ids_) {
+    for (auto const& id : known_entity_ids_) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         auto const* entity = service_->find_entity(id);
         if (entity == nullptr) {
             continue;
@@ -111,14 +111,14 @@ auto ControllerSimple::get_display_entities() -> std::vector<EntityDisplayInfo>
         info.entity_id = id;
 
         auto const* const rec = find_entity(id);
-        info.name = (rec != nullptr && !rec->name.empty()) ? rec->name : std::string{ieee::to_string(id).view()};
+        info.name = ((rec != nullptr) && (!rec->name.empty())) ? rec->name : std::string{ieee::to_string(id).view()};
 
         info.has_talker = adp.has_talker_capability(talker_capabilities::IMPLEMENTED);
         info.has_listener = adp.has_listener_capability(listener_capabilities::IMPLEMENTED);
         // Prefer the actual counts from the entity's CONFIGURATION descriptor
         // (descriptor_counts table). Fall back to the ADPDU's upper bounds
         // until that has been read.
-        if (rec != nullptr && rec->descriptor_counts.has_value()) {
+        if ((rec != nullptr) && rec->descriptor_counts.has_value()) {
             info.talker_stream_sources = rec->descriptor_counts->stream_outputs;
             info.listener_stream_sinks = rec->descriptor_counts->stream_inputs;
         } else {
@@ -526,7 +526,7 @@ void ControllerSimple::EntityDetailBuilder::receive(
     // sections. Each (type, index) counts once, so a duplicate from the stream
     // query path cannot either.
     auto const key = std::make_pair(desc_type, desc_index);
-    if (!expected.contains(key) || seen.contains(key)) {
+    if ((!expected.contains(key)) || seen.contains(key)) {
         return;
     }
     seen.insert(key);
@@ -558,7 +558,7 @@ void ControllerSimple::EntityDetailBuilder::receive(
 }
 
 auto ControllerSimple::EntityDetailBuilder::build() const -> EntityDetail
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     EntityDetail detail{};
     detail.entity_id = entity_id;
 
@@ -599,7 +599,7 @@ auto ControllerSimple::EntityDetailBuilder::build() const -> EntityDetail
     }
 
     // Clock section
-    if (!clock_domain_data.empty() || !clock_source_descs.empty()) {
+    if ((!clock_domain_data.empty()) || (!clock_source_descs.empty())) {
         detail.lines.push_back({.text = "Clock", .bold = true});
     }
     if (clock_domain_data.size() >= DescriptorClockDomain::LENGTH) {
@@ -710,7 +710,7 @@ void ControllerSimple::wire_service()
                 queue_rx_state_for_entity(e.adpdu);
             },
         .on_entity_updated =
-            [this](DiscoveredEntity const& e) {
+            [this](DiscoveredEntity const& e) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
                 auto const& id = e.adpdu.entity_id;
                 auto const new_index = e.adpdu.available_index.get();
 
@@ -721,10 +721,10 @@ void ControllerSimple::wire_service()
                 bool const rebooted = (cached_it != last_available_index_.end()) && (new_index < cached_it->second);
                 last_available_index_[id] = new_index;
 
-                if (rebooted) {
+                if (rebooted) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
                     auto const* const rec = find_entity(id);
                     std::string const name =
-                        (rec != nullptr && !rec->name.empty()) ? rec->name : std::string{ieee::to_string(id).view()};
+                        ((rec != nullptr) && (!rec->name.empty())) ? rec->name : std::string{ieee::to_string(id).view()};
                     forget_entity_metadata(id);
                     enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
                     queue_rx_state_for_entity(e.adpdu);
@@ -735,7 +735,7 @@ void ControllerSimple::wire_service()
                 // Normal heartbeat: skip re-read if we already have the entity's
                 // name (and therefore already queued and processed its stream
                 // metadata).
-                if (auto const* const rec = find_entity(id); rec != nullptr && !rec->name.empty()) {
+                if (auto const* const rec = find_entity(id); (rec != nullptr) && (!rec->name.empty())) {
                     return;
                 }
                 enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
@@ -770,7 +770,7 @@ void ControllerSimple::wire_service()
                 auto const st = resp.status();
                 auto name_or_id = [this](Eui64 const& id) -> std::string {
                     auto const* const rec = find_entity(id);
-                    if (rec != nullptr && !rec->name.empty()) {
+                    if ((rec != nullptr) && (!rec->name.empty())) {
                         return rec->name;
                     }
                     return std::string{ieee::to_string(id).view()};
@@ -840,7 +840,7 @@ void ControllerSimple::queue_rx_state_for_entity(AdpDu const& adp)
     }
     auto const listener_sinks = adp.listener_stream_sinks.get();
     auto const has_listener = (adp.listener_capabilities.get() & listener_capabilities::IMPLEMENTED) != 0;
-    if (!has_listener || listener_sinks == 0) {
+    if ((!has_listener) || (listener_sinks == 0)) {
         return;
     }
     for (uint16_t i = 0; i < listener_sinks; ++i) {
@@ -865,7 +865,7 @@ auto ControllerSimple::make_active_connection(AcmpDu const& acmp) -> ActiveConne
 }
 
 void ControllerSimple::handle_acmp_observed(AcmpDu const& acmp)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (std::getenv("ACMP_TRACE") != nullptr) {
         std::print(
             stderr,
@@ -910,13 +910,13 @@ void ControllerSimple::handle_acmp_observed(AcmpDu const& acmp)
             .talker_unique_id = acmp.talker_unique_id.get()});
     }
     if (st == ACMP_STATUS_SUCCESS) {
-        if (mt == ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE || mt == ACMP_MESSAGE_TYPE_CONNECT_RX_RESPONSE) {
+        if ((mt == ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE) || (mt == ACMP_MESSAGE_TYPE_CONNECT_RX_RESPONSE)) {
             pending_events_.emplace_back(ConnectionAddedEvent{make_active_connection(acmp)});
         } else if (mt == ACMP_MESSAGE_TYPE_GET_RX_STATE_RESPONSE) {
             if (acmp.talker_entity_id != Eui64{}) {
                 pending_events_.emplace_back(ConnectionAddedEvent{make_active_connection(acmp)});
             }
-        } else if (mt == ACMP_MESSAGE_TYPE_DISCONNECT_TX_RESPONSE || mt == ACMP_MESSAGE_TYPE_DISCONNECT_RX_RESPONSE) {
+        } else if ((mt == ACMP_MESSAGE_TYPE_DISCONNECT_TX_RESPONSE) || (mt == ACMP_MESSAGE_TYPE_DISCONNECT_RX_RESPONSE)) {
             pending_events_.emplace_back(ConnectionRemovedEvent{
                 .listener_entity_id = acmp.listener_entity_id, .listener_unique_id = acmp.listener_unique_id.get()});
         }
@@ -934,7 +934,7 @@ void ControllerSimple::handle_aem_response(
         handle_get_stream_format_response(target, status, sent_payload, data);
         return;
     }
-    if (cmd == AEM_COMMAND_GET_COUNTERS && handle_get_counters_response(target, status, data)) {
+    if ((cmd == AEM_COMMAND_GET_COUNTERS) && handle_get_counters_response(target, status, data)) {
         return;
     }
     report_command_status(target, cmd, status, data);
@@ -946,7 +946,7 @@ auto ControllerSimple::handle_get_counters_response(Eui64 const& target, uint8_t
     // GET_COUNTERS: parse the 136-byte AemCountersPayload and surface a
     // CountersReadyEvent so a supervise/diagnostic caller can sample a
     // specific counter (FRAMES_RX / FRAMES_TX) across two passes.
-    if (status != AEM_STATUS_SUCCESS || data.size() < sizeof(AemCountersPayload)) {
+    if ((status != AEM_STATUS_SUCCESS) || (data.size() < sizeof(AemCountersPayload))) {
         return false;
     }
     AemCountersPayload cp{};
@@ -968,12 +968,12 @@ void ControllerSimple::report_command_status(
 {
     auto const* const name_rec = find_entity(target);
     std::string name =
-        (name_rec != nullptr && !name_rec->name.empty()) ? name_rec->name : std::string{ieee::to_string(target).view()};
+        ((name_rec != nullptr) && (!name_rec->name.empty())) ? name_rec->name : std::string{ieee::to_string(target).view()};
     // GET/SET_CLOCK_SOURCE: also report the (current) clock source index from the
     // 8-byte AemClockSourcePayload the entity echoes back, so a scriptable caller
     // can read back which source the device is now locked to.
-    if ((cmd == AEM_COMMAND_GET_CLOCK_SOURCE || cmd == AEM_COMMAND_SET_CLOCK_SOURCE) && status == AEM_STATUS_SUCCESS &&
-        data.size() >= AemClockSourcePayload::LENGTH) {
+    if (((cmd == AEM_COMMAND_GET_CLOCK_SOURCE) || (cmd == AEM_COMMAND_SET_CLOCK_SOURCE)) && (status == AEM_STATUS_SUCCESS) &&
+        (data.size() >= AemClockSourcePayload::LENGTH)) {
         AemClockSourcePayload csp{};
         span_load(csp, data.subspan(0, AemClockSourcePayload::LENGTH));
         emit_status(std::format(
@@ -987,8 +987,8 @@ void ControllerSimple::report_command_status(
     }
     // GET/SET_SIGNAL_SELECTOR: report the (current) source triple the entity
     // echoes back so a scriptable caller can read the active selection.
-    if ((cmd == AEM_COMMAND_GET_SIGNAL_SELECTOR || cmd == AEM_COMMAND_SET_SIGNAL_SELECTOR) && status == AEM_STATUS_SUCCESS &&
-        data.size() >= AemSignalSelectorPayload::LENGTH - 2) {  // reserved doublet may be absent
+    if (((cmd == AEM_COMMAND_GET_SIGNAL_SELECTOR) || (cmd == AEM_COMMAND_SET_SIGNAL_SELECTOR)) && (status == AEM_STATUS_SUCCESS) &&
+        (data.size() >= (AemSignalSelectorPayload::LENGTH - 2))) {  // reserved doublet may be absent
         AemSignalSelectorPayload ssp{};
         span_load_padded(ssp, data);
         emit_status(std::format(
@@ -1026,8 +1026,8 @@ auto ControllerSimple::report_audio_map(
 {
     // GET_AUDIO_MAP: the mappings of the map asked for. ADD and REMOVE_AUDIO_MAPPINGS: the
     // response echoes the command, so it says which mappings the status is about.
-    bool const changes = cmd == AEM_COMMAND_ADD_AUDIO_MAPPINGS || cmd == AEM_COMMAND_REMOVE_AUDIO_MAPPINGS;
-    bool const reads = cmd == AEM_COMMAND_GET_AUDIO_MAP && status == AEM_STATUS_SUCCESS;
+    bool const changes = (cmd == AEM_COMMAND_ADD_AUDIO_MAPPINGS) || (cmd == AEM_COMMAND_REMOVE_AUDIO_MAPPINGS);
+    bool const reads = (cmd == AEM_COMMAND_GET_AUDIO_MAP) && (status == AEM_STATUS_SUCCESS);
     auto const said = reads ? audio_map_answer_text(data) : changes ? audio_mappings_answer_text(data) : std::string{};
     if (said.empty()) {
         return false;
@@ -1041,14 +1041,14 @@ auto ControllerSimple::report_name_or_transit_time(
 {
     // GET/SET_MAX_TRANSIT_TIME: the time the entity answers with, which is the one in force
     // when it refuses a SET as well (IEEE 1722.1-2021 Clause 7.4.77).
-    bool const transit = cmd == AEM_COMMAND_GET_MAX_TRANSIT_TIME || cmd == AEM_COMMAND_SET_MAX_TRANSIT_TIME;
-    if (transit && data.size() >= AemSetMaxTransitTimePayload::LENGTH) {
+    bool const transit = (cmd == AEM_COMMAND_GET_MAX_TRANSIT_TIME) || (cmd == AEM_COMMAND_SET_MAX_TRANSIT_TIME);
+    if (transit && (data.size() >= AemSetMaxTransitTimePayload::LENGTH)) {
         report_transit_time(cmd, name, status, data);
         return true;
     }
     // GET/SET_NAME: the name the entity answers with, after the 8 octets that name the descriptor.
-    bool const named = cmd == AEM_COMMAND_GET_NAME || cmd == AEM_COMMAND_SET_NAME;
-    if (named && data.size() >= AemNamePayload::LENGTH) {
+    bool const named = (cmd == AEM_COMMAND_GET_NAME) || (cmd == AEM_COMMAND_SET_NAME);
+    if (named && (data.size() >= AemNamePayload::LENGTH)) {
         report_name(cmd, name, status, data);
         return true;
     }
@@ -1143,7 +1143,7 @@ void ControllerSimple::feed_detail_builder(EntityRecord& rec, ReadDescriptorAnsw
 
 void ControllerSimple::follow_descriptor_answer(Eui64 const& target, ReadDescriptorAnswer const& answer)
 {
-    if (answer.type == DESCRIPTOR_STREAM_INPUT || answer.type == DESCRIPTOR_STREAM_OUTPUT) {
+    if ((answer.type == DESCRIPTOR_STREAM_INPUT) || (answer.type == DESCRIPTOR_STREAM_OUTPUT)) {
         handle_stream_descriptor_response(target, answer.status, answer.type, answer.index, answer.payload);
         return;
     }
@@ -1192,11 +1192,11 @@ void ControllerSimple::enqueue_owned_descriptor_reads(Eui64 const& target, std::
     // only a read that is new is taken from the configuration's budget.
     auto& rec = entities_[target];
     rec.owned.descriptor(desc_payload, [this, &target, &rec](uint16_t const type, uint16_t const index) {
-        if (rec.read_budget > 0 && enqueue_descriptor_read(target, type, index)) {
+        if ((rec.read_budget > 0) && enqueue_descriptor_read(target, type, index)) {
             --rec.read_budget;
         }
     });
-    if ((rec.owned.exhausted() || rec.read_budget == 0) && !std::exchange(rec.told_owned_cut_short, true)) {
+    if ((rec.owned.exhausted() || (rec.read_budget == 0)) && (!std::exchange(rec.told_owned_cut_short, true))) {
         std::print(
             stderr,
             "[atdecc] entity {}: its descriptors name more owned descriptors than are followed (cap: {} per configuration)\n",
@@ -1260,7 +1260,7 @@ auto ControllerSimple::enqueue_configuration_reads(Eui64 const& target, Descript
         auto const read_count = bounded_read_count(entry_type, entry.count.get(), budget);
         for (uint16_t idx = 0; idx < read_count; ++idx) {
             enqueue_descriptor_read(target, entry_type, idx);
-            if (entry_type == DESCRIPTOR_STREAM_INPUT || entry_type == DESCRIPTOR_STREAM_OUTPUT) {
+            if ((entry_type == DESCRIPTOR_STREAM_INPUT) || (entry_type == DESCRIPTOR_STREAM_OUTPUT)) {
                 enqueue_stream_format_query(target, entry_type, idx);
             }
         }
@@ -1307,14 +1307,14 @@ static void resolve_stream_name_from_cache(
 
 void ControllerSimple::handle_stream_descriptor_response(
     Eui64 target, uint8_t status, uint16_t desc_type, uint16_t desc_index, std::span<uint8_t const> desc_payload)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto& rec = entities_[target];
     auto& vec = (desc_type == DESCRIPTOR_STREAM_OUTPUT) ? rec.talker_stream_names : rec.listener_stream_names;
     if (vec.size() <= desc_index) {
         vec.resize(static_cast<size_t>(desc_index) + 1);
     }
 
-    if (status != AEM_STATUS_SUCCESS || desc_payload.size() < DescriptorStream::MINIMUM_LENGTH) {
+    if ((status != AEM_STATUS_SUCCESS) || (desc_payload.size() < DescriptorStream::MINIMUM_LENGTH)) {
         if (status != AEM_STATUS_SUCCESS) {
             vec[desc_index] = std::format("({})", aem_status_name(status));
         }
@@ -1353,7 +1353,7 @@ void ControllerSimple::handle_stream_descriptor_response(
 
     auto& waiters = strings_waiters_[key];
     bool const already_waiting = std::any_of(waiters.begin(), waiters.end(), [&](auto const& w) {
-        return w.stream_desc_type == desc_type && w.stream_index == desc_index;
+        return (w.stream_desc_type == desc_type) && (w.stream_index == desc_index);
     });
     if (!already_waiting) {
         waiters.push_back(
@@ -1366,8 +1366,8 @@ void ControllerSimple::handle_stream_descriptor_response(
 
 void ControllerSimple::handle_strings_descriptor_response(
     Eui64 target, uint8_t status, uint16_t strings_desc_idx, std::span<uint8_t const> desc_payload)
-{
-    if (status != AEM_STATUS_SUCCESS || desc_payload.size() < DescriptorStrings::LENGTH) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((status != AEM_STATUS_SUCCESS) || (desc_payload.size() < DescriptorStrings::LENGTH)) {
         return;
     }
 
@@ -1466,7 +1466,7 @@ auto ControllerSimple::stream_format_slot(EntityRecord& rec, uint16_t const desc
 void ControllerSimple::clear_pending_format_query(Eui64 const& target, uint16_t desc_type, uint16_t idx)
 {
     auto it = std::remove_if(stream_format_queries_.begin(), stream_format_queries_.end(), [&](auto const& q) {
-        return q.target == target && q.desc_type == desc_type && q.desc_index == idx;
+        return (q.target == target) && (q.desc_type == desc_type) && (q.desc_index == idx);
     });
     stream_format_queries_.erase(it, stream_format_queries_.end());
 }
@@ -1474,7 +1474,7 @@ void ControllerSimple::clear_pending_format_query(Eui64 const& target, uint16_t 
 void ControllerSimple::enqueue_stream_format_query(Eui64 const& target, uint16_t desc_type, uint16_t desc_index)
 {
     bool const already = std::any_of(stream_format_queries_.begin(), stream_format_queries_.end(), [&](auto const& r) {
-        return r.target == target && r.desc_type == desc_type && r.desc_index == desc_index;
+        return (r.target == target) && (r.desc_type == desc_type) && (r.desc_index == desc_index);
     });
     if (!already) {
         stream_format_queries_.push_back(
@@ -1497,7 +1497,7 @@ auto ControllerSimple::enqueue_descriptor_read(Eui64 const& target, uint16_t des
 void ControllerSimple::clear_descriptor_read(Eui64 const& target, uint16_t desc_type, uint16_t desc_index)
 {
     auto it = std::remove_if(descriptor_read_queue_.begin(), descriptor_read_queue_.end(), [&](auto const& q) {
-        return q.target == target && q.descriptor_type == desc_type && q.descriptor_index == desc_index;
+        return (q.target == target) && (q.descriptor_type == desc_type) && (q.descriptor_index == desc_index);
     });
     descriptor_read_queue_.erase(it, descriptor_read_queue_.end());
 }
@@ -1519,10 +1519,10 @@ void ControllerSimple::send_next_descriptor_read(int64_t now_ns)
         }
         bool sent = false;
         size_t const n = descriptor_read_queue_.size();
-        for (size_t step = 0; step < n; ++step) {
+        for (size_t step = 0; step < n; ++step) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
             size_t const i = (descriptor_read_cursor_ + step) % n;
             auto& req = descriptor_read_queue_[i];
-            if (req.last_sent_ns != 0 && (now_ns - req.last_sent_ns) < STREAM_QUERY_RETRY_NS) {
+            if ((req.last_sent_ns != 0) && ((now_ns - req.last_sent_ns) < STREAM_QUERY_RETRY_NS)) {
                 continue;
             }
             service_->read_descriptor(req.target, req.descriptor_type, req.descriptor_index);
@@ -1547,10 +1547,10 @@ void ControllerSimple::send_next_stream_format_query(int64_t now_ns)
         return;
     }
     size_t const n = stream_format_queries_.size();
-    for (size_t step = 0; step < n; ++step) {
+    for (size_t step = 0; step < n; ++step) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         size_t const i = (stream_format_cursor_ + step) % n;
         auto& req = stream_format_queries_[i];
-        if (req.last_sent_ns != 0 && (now_ns - req.last_sent_ns) < STREAM_QUERY_RETRY_NS) {
+        if ((req.last_sent_ns != 0) && ((now_ns - req.last_sent_ns) < STREAM_QUERY_RETRY_NS)) {
             continue;
         }
         AemGetStreamFormatCommandPayload cmd_payload{};

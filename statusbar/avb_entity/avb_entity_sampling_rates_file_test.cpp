@@ -26,8 +26,8 @@ TEST(sampling_rates_file, the_text_is_the_magic_and_one_line_per_audio_unit)
     std::array<SavedSamplingRate, 2> const rates{{{.audio_unit = 0, .rate_hz = 96'000}, {.audio_unit = 1, .rate_hz = 44'100}}};
     EXPECT_EQ(serialize_sampling_rates(rates), std::string{"statusbar-sampling-rates v1\nunit 0 96000\nunit 1 44100\n"});
     auto const back = parse_sampling_rates(serialize_sampling_rates(rates));
-    EXPECT_TRUE(back.has_value() && back->size() == 2);
-    EXPECT_TRUE((*back)[0] == rates[0] && (*back)[1] == rates[1]);
+    EXPECT_TRUE(back.has_value() && (back->size() == 2));
+    EXPECT_TRUE(((*back)[0] == rates[0]) && ((*back)[1] == rates[1]));
 }
 
 TEST(sampling_rates_file, a_file_with_no_unit_holds_none)

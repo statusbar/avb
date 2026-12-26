@@ -94,7 +94,7 @@ TEST(kalman_ratio_tracker, robust_noisy_startup)
         std::int64_t const off = synth_offset(1.000045, k) + std::llround(noise(rng));
         kf.add(off, k_dt);
         auto const e = kf.estimate();
-        if (e.valid && k >= 20) {
+        if (e.valid && (k >= 20)) {
             EXPECT_TRUE(std::fabs(e.ppm() - 45.0) < 30.0);        // never diverges
             EXPECT_TRUE(std::fabs(e.drift_ppm_per_hr) < 5000.0);  // drift stays bounded
         }
@@ -170,11 +170,11 @@ TEST(kalman_ratio_tracker, a_seed_from_a_pair_with_a_read_error_corrects_itself_
     constexpr double kR = 1.000043;
     KalmanRatioTracker kf{};  // the defaults the tunnel's translator runs on
     double worst_ns = 0.0;
-    for (int k = 0; k < 4 * 60; ++k) {
+    for (int k = 0; k < (4 * 60); ++k) {
         kf.add(synth_offset(kR, k) + (k == 1 ? 2200 : 0), k_dt);
         double const error_ns = static_cast<double>(kf.estimate().filtered_offset_ns - synth_offset(kR, k));
         worst_ns = std::max(worst_ns, std::fabs(error_ns));
-        if (k >= 4 * 10) {
+        if (k >= (4 * 10)) {
             EXPECT_TRUE(std::fabs(error_ns) < 500.0);  // on the clocks again ten seconds in
         }
     }
@@ -198,7 +198,7 @@ TEST(kalman_ratio_tracker, a_slew_too_small_for_a_step_is_followed)
         return synth_offset(kR, k) + (std::int64_t{slewed} * 825);  // 3.3 ppm for a quarter second, 33 us in all
     };
     KalmanRatioTracker kf{};
-    for (int k = 0; k < kSlewEnd + (4 * 20); ++k) {
+    for (int k = 0; k < (kSlewEnd + (4 * 20)); ++k) {
         kf.add(offset_at(k), k_dt);
     }
     int const last = kSlewEnd + (4 * 20) - 1;

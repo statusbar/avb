@@ -152,14 +152,14 @@ TEST(state_carry, the_names_that_fit_are_those_of_unchanged_objects)
     saved.objects = {named(IN, 0), named(IN, 1), named(OUT, 0), named(CONTROL, 0), named(CONTROL, 9)};
 
     auto const all = user_names_that_fit(saved, WAS, WAS);
-    EXPECT_TRUE(all.group.has_value() && all.group->value == saved.group->value);
+    EXPECT_TRUE(all.group.has_value() && (all.group->value == saved.group->value));
     EXPECT_EQ(all.objects.size(), size_t{4});  // CONTROL 9 was never the model's
 
     auto const some = user_names_that_fit(saved, WAS, with_changed(1));
-    EXPECT_TRUE(some.group.has_value() && some.group->value == saved.group->value);
+    EXPECT_TRUE(some.group.has_value() && (some.group->value == saved.group->value));
     EXPECT_EQ(some.objects.size(), size_t{3});
     EXPECT_FALSE(std::ranges::any_of(
-        some.objects, [](SavedObjectName const& o) { return o.descriptor_type == IN && o.descriptor_index == 1; }));
+        some.objects, [](SavedObjectName const& o) { return (o.descriptor_type == IN) && (o.descriptor_index == 1); }));
     EXPECT_TRUE(some.objects[0].name.value == saved.objects[0].name.value);
 
     auto const none = user_names_that_fit(saved, {}, WAS);

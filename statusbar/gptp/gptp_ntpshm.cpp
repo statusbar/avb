@@ -53,9 +53,9 @@ auto NtpShmReader::operator=(NtpShmReader&& other) noexcept -> NtpShmReader&
 
 auto NtpShmReader::read_sample() const noexcept -> StatusValue<NtpShmSample>
 {
-    for (int attempt = 0; attempt < 10; ++attempt) {
+    for (int attempt = 0; attempt < 10; ++attempt) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         int const c1 = shm_->count;
-        if (shm_->valid == 0 || (c1 & 1) != 0) {
+        if ((shm_->valid == 0) || ((c1 & 1) != 0)) {
             continue;
         }
 
@@ -64,7 +64,7 @@ auto NtpShmReader::read_sample() const noexcept -> StatusValue<NtpShmSample>
         sample.local_ns = static_cast<int64_t>(shm_->receive_timestamp_sec) * NS_PER_SEC + shm_->receive_timestamp_nsec;
 
         int const c2 = shm_->count;
-        if (c2 == c1 && shm_->valid != 0) {
+        if ((c2 == c1) && (shm_->valid != 0)) {
             return success(sample);
         }
     }

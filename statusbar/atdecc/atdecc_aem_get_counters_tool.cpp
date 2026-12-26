@@ -88,7 +88,7 @@ class GetCountersHandler : public net::Pollable
         Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             auto const payload = std::span<uint8_t const>{payload_buf_.data(), static_cast<size_t>(*result)};
@@ -108,14 +108,14 @@ class GetCountersHandler : public net::Pollable
     }
 
     void tick(int64_t now_ns) override
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         controller_.tick(now_ns);
         bool const discovered = controller_.find_entity(config_.target_entity_id) != nullptr;
         if (!discovered) {
             return;
         }
         int64_t const interval_ns = config_.interval_ms * 1'000'000;
-        if (last_poll_ns_ != 0 && (now_ns - last_poll_ns_) < interval_ns) {
+        if ((last_poll_ns_ != 0) && ((now_ns - last_poll_ns_) < interval_ns)) {
             return;
         }
         last_poll_ns_ = now_ns;
@@ -184,7 +184,7 @@ class GetCountersHandler : public net::Pollable
     /// about another is not counted, nor printed: the answer to this poll is still to come.
     void on_counters_response(uint8_t const status, std::span<uint8_t const> const data)
     {
-        if (status == AEM_STATUS_SUCCESS && data.size() >= sizeof(AemCountersPayload)) {
+        if ((status == AEM_STATUS_SUCCESS) && (data.size() >= sizeof(AemCountersPayload))) {
             AemCountersPayload answer{};
             span_load(answer, data.subspan(0, sizeof(AemCountersPayload)));
             if (!counters_answer_is_for(answer, config_.descriptor_type, config_.descriptor_index)) {
@@ -236,7 +236,7 @@ class GetCountersHandler : public net::Pollable
         if (delta != 0) {
             std::format_to(std::back_inserter(line), "(Δ{:+})", delta);
         }
-        if (counter_is_error(type, bit) && delta > 0) {
+        if (counter_is_error(type, bit) && (delta > 0)) {
             std::format_to(std::back_inserter(errors), "  {} +{}", counter_name(type, bit), delta);
         }
     }
@@ -251,7 +251,7 @@ class GetCountersHandler : public net::Pollable
 
     void maybe_finish()
     {
-        if (config_.count > 0 && poll_count_ >= config_.count) {
+        if ((config_.count > 0) && (poll_count_ >= config_.count)) {
             done_ = true;
             stop_.request_stop();
         }
@@ -350,7 +350,7 @@ auto main(int argc, char** argv) -> int
         return statusbar::config::handled_builtin_command(cli_result) ? 0 : 1;
     }
 
-    if (config.interface_name.empty() || !config.target_entity_id.is_set()) {
+    if (config.interface_name.empty() || (!config.target_entity_id.is_set())) {
         std::print(stderr, "Error: --interface and --target-entity-id are required\n\n");
         print_usage(argv[0], specs);
         return EXIT_FAILURE;

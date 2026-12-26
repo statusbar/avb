@@ -44,7 +44,7 @@ TEST(udptun_redundant_tx, lookup_returns_most_recent_at_or_before)
 TEST(udptun_redundant_tx, ring_wraps)
 {
     udptun::RedundantTxBuffer b;
-    for (size_t i = 0; i < udptun::RedundantTxBuffer::capacity + 50; ++i) {
+    for (size_t i = 0; i < (udptun::RedundantTxBuffer::capacity + 50); ++i) {
         b.record(static_cast<int64_t>(i + 1) * 1000, static_cast<uint32_t>(i), static_cast<int64_t>(i) * 10);
     }
     EXPECT_EQ(b.size(), udptun::RedundantTxBuffer::capacity);

@@ -27,7 +27,7 @@ TEST(udptun_loss_snapshot, takes_the_figures_as_of_the_grace_cutoff)
     udptun::RedundantRxTracker redundancy{/*slot_width_ns=*/ms};
     for (int64_t i = 0; i < 10; ++i) {
         history.record(i * ms, static_cast<uint64_t>(i + 1));
-        if (i != 5 && i != 7) {
+        if ((i != 5) && (i != 7)) {
             redundancy.on_primary(i * ms);
         }
     }
@@ -58,8 +58,8 @@ TEST(udptun_loss_snapshot, the_reporter_sees_one_publish_at_a_time)
     std::thread reporter{[&] {
         while (!done.load(std::memory_order_acquire)) {
             LossSnapshot const s = published.consume();
-            bool const whole = s.sent_at_cutoff == s.sent_total && s.recovered == s.sent_total && s.true_loss == s.sent_total &&
-                s.primary_received == s.sent_total;
+            bool const whole = (s.sent_at_cutoff == s.sent_total) && (s.recovered == s.sent_total) &&
+                (s.true_loss == s.sent_total) && (s.primary_received == s.sent_total);
             if (!whole) {
                 torn.fetch_add(1, std::memory_order_relaxed);
             }
@@ -97,7 +97,7 @@ TEST(udptun_loss_snapshot, takes_the_figures_told_by_name)
     udptun::RedundantRxTracker redundancy{Nanoseconds{ms}};
     for (int64_t i = 0; i < 10; ++i) {
         history.record(MonotonicRawClock::from_ns(i * ms), static_cast<uint64_t>(i + 1));
-        if (i != 5 && i != 7) {
+        if ((i != 5) && (i != 7)) {
             redundancy.on_primary(WireTimeline::from_ns(wire_base + (i * ms)));
         }
     }

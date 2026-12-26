@@ -132,7 +132,8 @@ auto make_linux_phc_clock_ops(int raw_sock_fd, int phc_fd, std::string ifname, i
     // ---------------------------------------------------------------
     // 2. send_frame — transmit gPTP payload, harvest HW TX timestamp
     // ---------------------------------------------------------------
-    ops.send_frame = [raw_sock_fd, if_index, src_mac](std::span<uint8_t const> gptp_payload) -> TxResult {
+    ops.send_frame = [raw_sock_fd, if_index, src_mac](std::span<uint8_t const> gptp_payload)
+        -> TxResult {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         // Build full Ethernet frame: dst + src + ethertype + payload
         std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> frame{};
         size_t const payload_len = gptp_payload.size();
@@ -162,7 +163,7 @@ auto make_linux_phc_clock_ops(int raw_sock_fd, int phc_fd, std::string ifname, i
         ssize_t sent = 0;
         do {
             sent = ::sendto(raw_sock_fd, frame.data(), frame_len, 0, net::sockaddr_cast(dst_addr), sizeof(dst_addr));
-        } while (sent < 0 && errno == EINTR);
+        } while ((sent < 0) && (errno == EINTR));
 
         if (sent < 0) {
             return TxResult{.ok = false, .tx_timestamp_ns = 0};
@@ -292,7 +293,7 @@ auto with_phc_adjust_ops(GptpClockOps ops, clockid_t const phc_clock_id, int con
 
 auto make_linux_phc_passthrough_ops(
     int raw_sock_fd, int phc_fd, SoftClock& soft_clock, std::string ifname, int if_index, ieee::Eui48 src_mac) -> GptpClockOps
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     clockid_t const phc_clock_id = fd_to_clockid(phc_fd);
     GptpClockOps ops{};
 
@@ -307,7 +308,8 @@ auto make_linux_phc_passthrough_ops(
     // 2. send_frame — same as the disciplined HW path, but the
     // returned TX timestamp is corrected via the SoftClock so it lands
     // in the same domain the servo's offset math expects.
-    ops.send_frame = [raw_sock_fd, if_index, src_mac, &soft_clock](std::span<uint8_t const> gptp_payload) -> TxResult {
+    ops.send_frame = [raw_sock_fd, if_index, src_mac, &soft_clock](std::span<uint8_t const> gptp_payload)
+        -> TxResult {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> frame{};
         size_t const payload_len = gptp_payload.size();
         size_t const frame_len = ieee::protocols::ETHERNET_HEADER_SIZE + payload_len;
@@ -330,7 +332,7 @@ auto make_linux_phc_passthrough_ops(
         ssize_t sent = 0;
         do {
             sent = ::sendto(raw_sock_fd, frame.data(), frame_len, 0, net::sockaddr_cast(dst_addr), sizeof(dst_addr));
-        } while (sent < 0 && errno == EINTR);
+        } while ((sent < 0) && (errno == EINTR));
         if (sent < 0) {
             return TxResult{.ok = false, .tx_timestamp_ns = 0};
         }
@@ -414,7 +416,7 @@ auto make_linux_phc_passthrough_ops(
 
 auto make_linux_sw_clock_ops(int raw_sock_fd, SoftClock& soft_clock, std::string ifname, int if_index, ieee::Eui48 src_mac)
     -> GptpClockOps
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     GptpClockOps ops{};
 
     // ---------------------------------------------------------------
@@ -425,7 +427,8 @@ auto make_linux_sw_clock_ops(int raw_sock_fd, SoftClock& soft_clock, std::string
     // ---------------------------------------------------------------
     // 2. send_frame — transmit gPTP payload, harvest SOFTWARE TX timestamp
     // ---------------------------------------------------------------
-    ops.send_frame = [raw_sock_fd, if_index, src_mac, &soft_clock](std::span<uint8_t const> gptp_payload) -> TxResult {
+    ops.send_frame = [raw_sock_fd, if_index, src_mac, &soft_clock](std::span<uint8_t const> gptp_payload)
+        -> TxResult {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         // Build full Ethernet frame: dst + src + ethertype + payload
         std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> frame{};
         size_t const payload_len = gptp_payload.size();
@@ -450,7 +453,7 @@ auto make_linux_sw_clock_ops(int raw_sock_fd, SoftClock& soft_clock, std::string
         ssize_t sent = 0;
         do {
             sent = ::sendto(raw_sock_fd, frame.data(), frame_len, 0, net::sockaddr_cast(dst_addr), sizeof(dst_addr));
-        } while (sent < 0 && errno == EINTR);
+        } while ((sent < 0) && (errno == EINTR));
 
         if (sent < 0) {
             return TxResult{.ok = false, .tx_timestamp_ns = 0};

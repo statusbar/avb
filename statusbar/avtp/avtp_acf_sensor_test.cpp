@@ -150,7 +150,7 @@ TEST(acf_sensor, figure_78_and_79_lengths)
         EXPECT_EQ(view->fixed.pad(), 3U);
         EXPECT_EQ(view->payload.size(), 17U);
         auto const v16 = acf_sensor_value(*view, 16);
-        EXPECT_TRUE(v16.has_value() && *v16 == 17U);
+        EXPECT_TRUE(v16.has_value() && (*v16 == 17U));
         EXPECT_FALSE(acf_sensor_value(*view, 17).has_value());
     }
 
@@ -170,8 +170,8 @@ TEST(acf_sensor, figure_78_and_79_lengths)
         EXPECT_EQ(view2->fixed.pad(), 2U);
         auto const first = acf_sensor_value(*view2, 0);
         auto const last = acf_sensor_value(*view2, 18);
-        EXPECT_TRUE(first.has_value() && *first == 0x1234U);
-        EXPECT_TRUE(last.has_value() && *last == 0xABCDU);
+        EXPECT_TRUE(first.has_value() && (*first == 0x1234U));
+        EXPECT_TRUE(last.has_value() && (*last == 0xABCDU));
     }
 }
 
@@ -189,7 +189,7 @@ TEST(acf_sensor, zero_fields_mean_128_values_of_4_octets)
     EXPECT_TRUE(view.has_value());
     if (view.has_value()) {
         auto const v = acf_sensor_value(*view, 127);
-        EXPECT_TRUE(v.has_value() && *v == 0x5A5A5A5AU);
+        EXPECT_TRUE(v.has_value() && (*v == 0x5A5A5A5AU));
     }
 
     // A payload that does not match the fields is refused both ways.

@@ -1405,7 +1405,7 @@ TEST(nanoavb_entity_get_counters, returns_counters_from_callback)
     AemCommandHandler handler{model};
     handler.set_get_counters(
         [](uint16_t descriptor_type, uint16_t descriptor_index, uint32_t& valid, std::array<uint32_t, 32>& counters) -> bool {
-            if (descriptor_type != DESCRIPTOR_STREAM_INPUT || descriptor_index != 0) {
+            if ((descriptor_type != DESCRIPTOR_STREAM_INPUT) || (descriptor_index != 0)) {
                 return false;
             }
             valid = (1U << 0) | (1U << 11);  // MEDIA_LOCKED + FRAMES_RX
@@ -1466,7 +1466,7 @@ TEST(nanoavb_entity_get_stream_info, returns_info_from_callback)
     auto model = create_test_model();
     AemCommandHandler handler{model};
     handler.set_get_stream_info([](uint16_t descriptor_type, uint16_t descriptor_index, AemStreamInfoPayload& out) -> bool {
-        if (descriptor_type != DESCRIPTOR_STREAM_OUTPUT || descriptor_index != 1) {
+        if ((descriptor_type != DESCRIPTOR_STREAM_OUTPUT) || (descriptor_index != 1)) {
             return false;
         }
         out.stream_id = Eui64{0x02, 0x00, 0x00, 0xe0, 0x13, 0x60, 0x00, 0x01};
@@ -1896,11 +1896,11 @@ TEST(nanoavb_entity_unsolicited_notify, a_deregistration_is_told_to_the_others_u
             auto const hdr = captured_header(s);
             EXPECT_EQ(hdr.command_code(), AEM_COMMAND_DEREGISTER_UNSOLICITED_NOTIFICATION);
             EXPECT_EQ(hdr.status(), AEM_STATUS_SUCCESS);
-            if (s.dest == mac_a && !hdr.is_unsolicited()) {
+            if ((s.dest == mac_a) && (!hdr.is_unsolicited())) {
                 EXPECT_EQ(hdr.controller_entity_id, ctrl_a);
                 ++to_a;
             }
-            if (s.dest == mac_b && hdr.is_unsolicited()) {
+            if ((s.dest == mac_b) && hdr.is_unsolicited()) {
                 // The copy that reads to B as B's own deregistration.
                 EXPECT_EQ(hdr.controller_entity_id, ctrl_b);
                 ++unsolicited_to_b;
@@ -1955,7 +1955,7 @@ TEST(nanoavb_entity_unsolicited_notify, fan_out_to_all_registered_controllers)
         EXPECT_EQ(hdr.command_code(), AEM_COMMAND_SET_CONTROL);
         EXPECT_EQ(hdr.target_entity_id, entity_id);
         // Body (after the 24-byte AemDu header) echoes the SET payload.
-        EXPECT_TRUE(s.bytes.size() >= AemDu::LENGTH + body.size());
+        EXPECT_TRUE(s.bytes.size() >= (AemDu::LENGTH + body.size()));
         EXPECT_EQ(s.bytes[AemDu::LENGTH + 4], 0xDE);
         EXPECT_EQ(s.bytes[AemDu::LENGTH + 5], 0xAD);
         if (s.dest == mac_a) {
@@ -2023,10 +2023,10 @@ TEST(nanoavb_entity_unsolicited_notify, controller_set_notifies_subscribers)
     for (auto const& s : sends) {
         AemDu hdr{};
         span_copy(make_span(hdr), std::span<uint8_t const>(s.bytes).first(AemDu::LENGTH));
-        if (s.dest == setter_mac && !hdr.is_unsolicited()) {
+        if ((s.dest == setter_mac) && (!hdr.is_unsolicited())) {
             direct_to_setter = true;
         }
-        if (s.dest == sub_mac && hdr.is_unsolicited() && hdr.command_code() == AEM_COMMAND_SET_CONTROL) {
+        if ((s.dest == sub_mac) && hdr.is_unsolicited() && (hdr.command_code() == AEM_COMMAND_SET_CONTROL)) {
             unsolicited_to_sub = true;
         }
     }
@@ -2088,7 +2088,7 @@ TEST(nanoavb_entity_unsolicited_notify, milan13_tells_the_locking_controller_its
     for (auto const& s : sends) {
         AemDu hdr{};
         span_copy(make_span(hdr), std::span<uint8_t const>(s.bytes).first(AemDu::LENGTH));
-        if (s.dest == mac_a && hdr.is_unsolicited() && hdr.command_code() == AEM_COMMAND_LOCK_ENTITY) {
+        if ((s.dest == mac_a) && hdr.is_unsolicited() && (hdr.command_code() == AEM_COMMAND_LOCK_ENTITY)) {
             a_told = true;
         }
     }
@@ -2335,7 +2335,7 @@ auto count_unsolicited(std::vector<CapturedSend> const& sends, uint16_t const co
     int n = 0;
     for (auto const& s : sends) {
         auto const hdr = header_of(s);
-        if (s.dest == dest && hdr.is_response() && hdr.is_unsolicited() && hdr.command_code() == command) {
+        if ((s.dest == dest) && hdr.is_response() && hdr.is_unsolicited() && (hdr.command_code() == command)) {
             ++n;
         }
     }
@@ -2347,7 +2347,7 @@ auto solicited(std::vector<CapturedSend> const& sends) -> CapturedSend const*
 {
     for (auto const& s : sends) {
         auto const hdr = header_of(s);
-        if (hdr.is_response() && !hdr.is_unsolicited()) {
+        if (hdr.is_response() && (!hdr.is_unsolicited())) {
             return &s;
         }
     }
@@ -2591,7 +2591,7 @@ TEST(nanoavb_entity_notify_cor1, notify_counters_changed_pushes_get_counters)
     AemCommandHandler handler{model};
     handler.set_entity_id(kEntity);
     handler.set_get_counters([](uint16_t type, uint16_t index, uint32_t& valid, std::array<uint32_t, 32>& counters) -> bool {
-        if (type != DESCRIPTOR_STREAM_INPUT || index != 0) {
+        if ((type != DESCRIPTOR_STREAM_INPUT) || (index != 0)) {
             return false;
         }
         valid = (1U << 0) | (1U << 11);
@@ -2626,7 +2626,7 @@ TEST(nanoavb_entity_notify_cor1, notify_stream_info_changed_pushes_get_stream_in
     AemCommandHandler handler{model};
     handler.set_entity_id(kEntity);
     handler.set_get_stream_info([](uint16_t type, uint16_t index, AemStreamInfoPayload& out) -> bool {
-        if (type != DESCRIPTOR_STREAM_OUTPUT || index != 0) {
+        if ((type != DESCRIPTOR_STREAM_OUTPUT) || (index != 0)) {
             return false;
         }
         out.flags = quadlet_t{stream_info_flags::STREAM_ID_VALID | stream_info_flags::STREAMING_WAIT};
@@ -2756,7 +2756,7 @@ auto parse_dynamic_info(std::span<uint8_t const> body) -> std::vector<DynamicInf
 {
     std::vector<DynamicInfoEntry> entries;
     size_t at = 0;
-    while (at + 8 <= body.size()) {
+    while ((at + 8) <= body.size()) {
         DynamicInfoEntry e{};
         e.length = static_cast<uint16_t>((body[at] << 8U) | body[at + 1]);
         e.status = static_cast<uint8_t>(body[at + 4] >> 3U);
@@ -2776,7 +2776,7 @@ TEST(nanoavb_entity_dynamic_info, packs_fixed_size_gets)
     auto model = create_test_model();
     AemCommandHandler handler{model};
     handler.set_get_counters([](uint16_t type, uint16_t index, uint32_t& valid, std::array<uint32_t, 32>& counters) -> bool {
-        if (type != DESCRIPTOR_STREAM_INPUT || index != 0) {
+        if ((type != DESCRIPTOR_STREAM_INPUT) || (index != 0)) {
             return false;
         }
         valid = 1U << 11;
@@ -2855,7 +2855,7 @@ class MemoryObjectHandler : public SetAcceptingHandler
     }
     auto on_get_memory_object_length(DescriptorId id, uint64_t& length) -> bool override
     {
-        if (id.ref.descriptor_type != DESCRIPTOR_MEMORY_OBJECT || id.ref.descriptor_index != 0) {
+        if ((id.ref.descriptor_type != DESCRIPTOR_MEMORY_OBJECT) || (id.ref.descriptor_index != 0)) {
             return false;
         }
         length = last_length;
@@ -3130,11 +3130,11 @@ class RefusingHandler : public AemEntityHandler
     {
         last_get = command_type;
         last_request.assign(request.begin(), request.end());
-        if (command_type == AEM_COMMAND_GET_CONTROL && !out.empty()) {
+        if ((command_type == AEM_COMMAND_GET_CONTROL) && (!out.empty())) {
             out[0] = current_control;
             return 1;
         }
-        if (command_type == AEM_COMMAND_GET_MATRIX && out.size() >= request.size() + 2) {
+        if ((command_type == AEM_COMMAND_GET_MATRIX) && (out.size() >= (request.size() + 2))) {
             span_copy(out.first(request.size()), request);
             out[request.size()] = 0x12;
             out[request.size() + 1] = 0x34;
@@ -3170,7 +3170,7 @@ class DeferringControlHandler : public AemEntityHandler
     auto on_get_descriptor_value(
         uint16_t command_type, DescriptorId /*id*/, std::span<uint8_t const> /*request*/, std::span<uint8_t> out) -> size_t override
     {
-        if (command_type != AEM_COMMAND_GET_CONTROL || out.empty()) {
+        if ((command_type != AEM_COMMAND_GET_CONTROL) || out.empty()) {
             return 0;
         }
         out[0] = 0x40;
@@ -3345,7 +3345,7 @@ class StoringControlHandler : public AemEntityHandler
     auto on_set_descriptor_value(uint16_t command_type, DescriptorId /*id*/, std::span<uint8_t const> value) -> uint8_t override
     {
         ++set_calls;
-        if (command_type == AEM_COMMAND_SET_CONTROL && !value.empty()) {
+        if ((command_type == AEM_COMMAND_SET_CONTROL) && (!value.empty())) {
             current = value[0];
         }
         return AEM_STATUS_SUCCESS;
@@ -3354,7 +3354,7 @@ class StoringControlHandler : public AemEntityHandler
     auto on_get_descriptor_value(
         uint16_t command_type, DescriptorId /*id*/, std::span<uint8_t const> /*request*/, std::span<uint8_t> out) -> size_t override
     {
-        if (command_type != AEM_COMMAND_GET_CONTROL || out.empty()) {
+        if ((command_type != AEM_COMMAND_GET_CONTROL) || out.empty()) {
             return 0;
         }
         out[0] = current;
@@ -4008,7 +4008,7 @@ TEST(nanoavb_entity_mvu, a_bind_stream_reaches_its_sink_as_the_acmp_command_and_
     EXPECT_TRUE(inject_mvu(handler, kControllerA, kMacA, MVU_COMMAND_BIND_STREAM, bind, 80));
     EXPECT_EQ(inputs.commands.size(), size_t{1});
     EXPECT_EQ(sends.size(), size_t{1});
-    if (inputs.commands.size() != 1 || sends.size() != 1) {
+    if ((inputs.commands.size() != 1) || (sends.size() != 1)) {
         return;
     }
     // Table 5.22
@@ -4059,7 +4059,7 @@ TEST(nanoavb_entity_mvu, an_unbind_stream_reaches_its_sink_and_answers_with_the_
     EXPECT_TRUE(inject_mvu(handler, kControllerA, kMacA, MVU_COMMAND_UNBIND_STREAM, unbind, 81));
     EXPECT_EQ(inputs.commands.size(), size_t{1});
     EXPECT_EQ(sends.size(), size_t{1});
-    if (inputs.commands.size() != 1 || sends.size() != 1) {
+    if ((inputs.commands.size() != 1) || (sends.size() != 1)) {
         return;
     }
     EXPECT_EQ(inputs.commands.front().message_type(), statusbar::atdecc::ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND);
@@ -4219,7 +4219,7 @@ auto unsolicited_sequence_ids(std::vector<CapturedSend> const& sends, uint16_t c
     std::vector<uint16_t> ids;
     for (auto const& s : sends) {
         auto const hdr = header_of(s);
-        if (s.dest == dest && hdr.is_response() && hdr.is_unsolicited() && hdr.command_code() == command) {
+        if ((s.dest == dest) && hdr.is_response() && hdr.is_unsolicited() && (hdr.command_code() == command)) {
             ids.push_back(hdr.sequence_id.get());
         }
     }
@@ -4236,7 +4236,7 @@ auto mvu_unsolicited_sequence_ids(std::vector<CapturedSend> const& sends, uint16
             continue;
         }
         auto const hdr = mvu_header_of(s);
-        if (s.dest == dest && hdr.is_mvu() && hdr.is_response() && hdr.is_unsolicited() && hdr.command_type() == command) {
+        if ((s.dest == dest) && hdr.is_mvu() && hdr.is_response() && hdr.is_unsolicited() && (hdr.command_type() == command)) {
             ids.push_back(hdr.common.sequence_id.get());
         }
     }
@@ -4678,7 +4678,7 @@ auto controller_available_commands(std::vector<CapturedSend> const& sends, Eui48
     std::vector<AemDu> out;
     for (auto const& s : sends) {
         auto const hdr = header_of(s);
-        if (s.dest == dest && hdr.is_command() && hdr.command_code() == AEM_COMMAND_CONTROLLER_AVAILABLE) {
+        if ((s.dest == dest) && hdr.is_command() && (hdr.command_code() == AEM_COMMAND_CONTROLLER_AVAILABLE)) {
             out.push_back(hdr);
         }
     }
@@ -4724,7 +4724,7 @@ TEST(nanoavb_entity_controller_monitor, a_silent_controller_is_deregistered_afte
     auto const to_b = controller_available_commands(sends, kMacB);
     EXPECT_EQ(to_a.size(), size_t{1});
     EXPECT_EQ(to_b.size(), size_t{1});
-    if (to_a.size() != 1 || to_b.size() != 1) {
+    if ((to_a.size() != 1) || (to_b.size() != 1)) {
         return;
     }
     EXPECT_EQ(to_b.front().target_entity_id, kControllerB);
@@ -4824,7 +4824,7 @@ TEST(nanoavb_entity_controller_monitor, any_aem_or_mvu_command_restarts_the_time
         handler.tick(t);
         handler.set_event_time(t);
         auto const sequence = static_cast<uint16_t>(i);
-        if (i % 2 == 0) {
+        if ((i % 2) == 0) {
             (void)inject_mvu(handler, kControllerA, kMacA, MVU_COMMAND_GET_MILAN_INFO, kGetMilanInfo, sequence);
             continue;
         }
@@ -5160,7 +5160,7 @@ TEST(nanoavb_entity_notification_order, the_commands_own_notification_follows_it
     inject_command(handler, kEntity, kControllerA, kMacA, AEM_COMMAND_SET_STREAM_FORMAT, kSetFormatOut0);
     EXPECT_EQ(sends.size(), size_t{8});
     auto const response = first_response(sends);
-    EXPECT_TRUE(response != sends.end() && response->dest == kMacA);
+    EXPECT_TRUE((response != sends.end()) && (response->dest == kMacA));
     EXPECT_TRUE(header_of(sends.back()).is_unsolicited());
     EXPECT_EQ(header_of(sends.back()).command_code(), AEM_COMMAND_SET_STREAM_FORMAT);
     EXPECT_EQ(
@@ -5225,13 +5225,13 @@ TEST(nanoavb_entity_notification_order, notifications_past_the_queue_keep_their_
     inject_command(handler, kEntity, kControllerA, kMacA, AEM_COMMAND_SET_STREAM_FORMAT, kSetFormatOut0);
     std::vector<uint8_t> raised;
     for (auto const& s : sends) {
-        if (header_of(s).is_unsolicited() && header_of(s).command_code() == AEM_COMMAND_GET_STREAM_INFO) {
+        if (header_of(s).is_unsolicited() && (header_of(s).command_code() == AEM_COMMAND_GET_STREAM_INFO)) {
             raised.push_back(body_of(s)[3]);
         }
     }
     EXPECT_TRUE(raised == (std::vector<uint8_t>{0, 1, 2, 3, 4, 5, 6}));
     EXPECT_EQ(header_of(sends.back()).command_code(), AEM_COMMAND_SET_STREAM_FORMAT);
-    EXPECT_TRUE(first_response(sends) < sends.end() - 1);
+    EXPECT_TRUE(first_response(sends) < (sends.end() - 1));
 }
 
 TEST(nanoavb_entity_notification_order, a_notification_raised_outside_a_command_goes_at_once)
@@ -5323,7 +5323,7 @@ auto stream_info_indexes(std::vector<CapturedSend> const& sends, Eui48 const& de
 {
     std::vector<uint8_t> raised;
     for (auto const& s : sends) {
-        if (s.dest == dest && header_of(s).is_unsolicited() && header_of(s).command_code() == AEM_COMMAND_GET_STREAM_INFO) {
+        if ((s.dest == dest) && header_of(s).is_unsolicited() && (header_of(s).command_code() == AEM_COMMAND_GET_STREAM_INFO)) {
             raised.push_back(body_of(s)[3]);
         }
     }
@@ -6375,7 +6375,7 @@ TEST(nanoavb_entity_two_interfaces, the_controller_monitor_asks_out_of_the_regis
     command_on(handler, 1, kControllerA, kMacA, AEM_COMMAND_REGISTER_UNSOLICITED_NOTIFICATION);
     sends.clear();
     auto now = sm::TimePoint{};
-    for (int i = 0; i < 70 + 2; ++i) {  // past the monitor period, then the CONTROLLER_AVAILABLE and its retry
+    for (int i = 0; i < (70 + 2); ++i) {  // past the monitor period, then the CONTROLLER_AVAILABLE and its retry
         now += std::chrono::seconds{1};
         handler.tick(now);
     }

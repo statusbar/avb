@@ -43,7 +43,7 @@ void MilanSink::on_command(AcmpCommandResponse const& cmd, bool const locked_out
 
 auto MilanSink::set_streaming_wait(bool const wait) -> bool
 {
-    if (!ctx_.binding.has_value() || ctx_.binding->streaming_wait == wait) {
+    if ((!ctx_.binding.has_value()) || (ctx_.binding->streaming_wait == wait)) {
         return false;
     }
     ctx_.binding->streaming_wait = wait;
@@ -63,7 +63,7 @@ void MilanSink::on_probe_response(AcmpCommandResponse const& resp, TimePoint con
 
 void MilanSink::on_adp(AdpDu const& adp, MilanGptpState const& own, TimePoint const now)
 {
-    if (!ctx_.binding.has_value() || adp.entity_id != ctx_.binding->talker_entity_id) {
+    if ((!ctx_.binding.has_value()) || (adp.entity_id != ctx_.binding->talker_entity_id)) {
         return;
     }
     if (auto const event = milan_discovery_event_for(discovery_ctx_, discovery_.current_state(), adp, own)) {
@@ -75,7 +75,7 @@ void MilanSink::on_adp(AdpDu const& adp, MilanGptpState const& own, TimePoint co
 void MilanSink::on_advertisement_heard_earlier(
     AdpDu const& adp, MilanGptpState const& own, TimePoint const valid_until, TimePoint const now)
 {
-    if (discovery_.current_state() != MilanDiscoveryState::TkNotDiscovered || valid_until <= now) {
+    if ((discovery_.current_state() != MilanDiscoveryState::TkNotDiscovered) || (valid_until <= now)) {
         return;
     }
     on_adp(adp, own, now);
@@ -91,10 +91,10 @@ void MilanSink::on_srp_changed(TimePoint const now)
 
 void MilanSink::tick(TimePoint const now)
 {
-    if (discovery_ctx_.timer.has_value() && now >= *discovery_ctx_.timer) {
+    if (discovery_ctx_.timer.has_value() && (now >= *discovery_ctx_.timer)) {
         run_discovery(MilanDiscoveryEvent::TmrNoAdp, now);
     }
-    if (ctx_.timer.has_value() && now >= *ctx_.timer) {
+    if (ctx_.timer.has_value() && (now >= *ctx_.timer)) {
         expire_timer(now);
     }
 }
@@ -138,7 +138,7 @@ void MilanSink::run_discovery(MilanDiscoveryEvent const event, TimePoint const n
     }
     if (discovered) {
         handle(MilanSinkEvent::TalkerDiscovered, now);
-        if (ctx_.env != nullptr && ctx_.env->talker_discovered) {
+        if ((ctx_.env != nullptr) && ctx_.env->talker_discovered) {
             ctx_.env->talker_discovered(ctx_.index, now);
         }
     }
@@ -147,7 +147,7 @@ void MilanSink::run_discovery(MilanDiscoveryEvent const event, TimePoint const n
 void MilanSink::check_registration(TimePoint const now)
 {
     auto const& ask = ctx_.env->talker_registration;
-    bool const registered = ask && ask(ctx_.srp) != MilanTalkerRegistration::None;
+    bool const registered = ask && (ask(ctx_.srp) != MilanTalkerRegistration::None);
     if (auto const event = milan_sink_registration_event(ctx_, sm_.current_state(), registered)) {
         sm_.handle_event(ctx_, *event, now);
     }

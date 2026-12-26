@@ -66,11 +66,11 @@ auto format_of(std::string_view const name) -> std::optional<MemoryMapFormat>
 /// A flag or the model's path into @p options: false when it is neither.
 auto take_flag(std::string_view const arg, Options& options) -> bool
 {
-    if (arg == "--check" || arg == "--write-budget") {
+    if ((arg == "--check") || (arg == "--write-budget")) {
         (arg == "--check" ? options.check : options.write_budget) = true;
         return true;
     }
-    if (!arg.starts_with("--") && options.model.empty()) {
+    if ((!arg.starts_with("--")) && options.model.empty()) {
         options.model = std::string{arg};
         return true;
     }
@@ -82,7 +82,7 @@ auto take_argument(std::string_view const arg, Options& options) -> bool
 {
     if (arg.starts_with("--entity=")) {
         options.entity = std::string{arg.substr(9)};
-        return options.entity == "tones" || options.entity == "audio-io";
+        return (options.entity == "tones") || (options.entity == "audio-io");
     }
     if (arg.starts_with("--format=")) {
         auto const format = format_of(arg.substr(9));

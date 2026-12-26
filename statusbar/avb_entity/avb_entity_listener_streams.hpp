@@ -314,12 +314,12 @@ struct ListenerStreams
     auto set_timestamp_hold(uint16_t stream_index, StreamHoldFn fn) -> bool;
     [[nodiscard]] auto interface_usable(uint16_t const avb_interface) const noexcept -> bool
     {
-        return avb_interface >= interface_held_.size() || !interface_held_.at(avb_interface).load(std::memory_order_acquire);
+        return (avb_interface >= interface_held_.size()) || (!interface_held_.at(avb_interface).load(std::memory_order_acquire));
     }
     /// Whether @p slot's AVB interface is usable for its pair.
     [[nodiscard]] static auto leg_usable(ListenerStreamSlot const& slot) noexcept -> bool
     {
-        return slot.interface_held == nullptr || !slot.interface_held->load(std::memory_order_acquire);
+        return (slot.interface_held == nullptr) || (!slot.interface_held->load(std::memory_order_acquire));
     }
 
     /// Size every input's presentation-margin histogram for a talker that
@@ -402,7 +402,7 @@ struct ListenerStreams
     template <typename Fn>
         requires(
             std::is_invocable_v<Fn&, uint64_t, uint16_t, int64_t, bool> &&
-            !std::is_invocable_v<Fn&, uint64_t, uint16_t, int64_t, bool, uint32_t>)
+            (!std::is_invocable_v<Fn&, uint64_t, uint16_t, int64_t, bool, uint32_t>))
     void set_crf(uint16_t const stream_index, Fn fn)
     {
         set_crf(stream_index, StreamCrfFn{[fn = std::move(fn)](uint64_t ts, uint16_t index, int64_t rx, bool mr, uint32_t) mutable {
@@ -716,7 +716,7 @@ struct ListenerStreams
     void set_stream_stopped(uint16_t stream_index, bool stopped) noexcept;
     [[nodiscard]] auto stream_stopped(uint16_t const stream_index) const noexcept -> bool
     {
-        return stream_index < stream_stopped_.size() && stream_stopped_[stream_index].load(std::memory_order_acquire);
+        return (stream_index < stream_stopped_.size()) && stream_stopped_[stream_index].load(std::memory_order_acquire);
     }
 
     /// The format STREAM_INPUT @p stream_index receives from now on, as a

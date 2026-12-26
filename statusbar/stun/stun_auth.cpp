@@ -49,13 +49,13 @@ void write_u16_be(uint8_t* p, uint16_t v) noexcept
 }  // namespace
 
 auto append_mic(std::span<uint8_t> buf, size_t& cursor, statusbar::crypto::Aes128SivKey const& key) -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     constexpr size_t mic_tlv_size = ATTRIBUTE_HEADER_SIZE + MIC_SIZE;
 
     if (cursor < HEADER_SIZE) {
         return make_error_code(StunError::BufferTooSmall);
     }
-    if (cursor + mic_tlv_size > buf.size()) {
+    if ((cursor + mic_tlv_size) > buf.size()) {
         return make_error_code(StunError::BufferTooSmall);
     }
 
@@ -74,9 +74,9 @@ auto append_mic(std::span<uint8_t> buf, size_t& cursor, statusbar::crypto::Aes12
 
 auto verify_mic(std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, size_t& inner_end_out)
     -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     constexpr size_t mic_tlv_size = ATTRIBUTE_HEADER_SIZE + MIC_SIZE;
-    if (datagram.size() < HEADER_SIZE + mic_tlv_size) {
+    if (datagram.size() < (HEADER_SIZE + mic_tlv_size)) {
         return make_error_code(StunError::AuthenticationMissing);
     }
 

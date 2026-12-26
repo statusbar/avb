@@ -193,7 +193,7 @@ void carry_atdecc(std::span<Side* const> const sides, std::vector<size_t>& heard
 void keep(Frames& into, uint8_t const ch, std::span<float const> const samples, int64_t const pts_ns, int64_t const origin_ns)
 {
     auto const first = std::llround(static_cast<double>(pts_ns - origin_ns) / PERIOD_NS);
-    for (size_t i = 0; ch < CH && i < samples.size(); ++i) {
+    for (size_t i = 0; (ch < CH) && (i < samples.size()); ++i) {
         into[first + static_cast<int64_t>(i)][ch] = samples[i];
     }
 }
@@ -264,7 +264,7 @@ TEST(input_mix_functional, a_connected_talkers_samples_are_added_d_after_they_we
     for (auto const& [at, frame] : mixed) {
         auto const own = talked.find(at);
         auto const delayed = talked.find(at - D);
-        if (at < locked_from || own == talked.end() || delayed == talked.end()) {
+        if ((at < locked_from) || (own == talked.end()) || (delayed == talked.end())) {
             continue;
         }
         for (size_t ch = 0; ch < CH; ++ch) {
@@ -273,7 +273,7 @@ TEST(input_mix_functional, a_connected_talkers_samples_are_added_d_after_they_we
             ++checked;
         }
     }
-    EXPECT_TRUE(checked >= 250 * 12 * CH);
+    EXPECT_TRUE(checked >= (250 * 12 * CH));
     EXPECT_EQ(wrong, size_t{0});
 }
 

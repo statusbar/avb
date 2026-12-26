@@ -44,7 +44,7 @@ auto entity_state_dir_path(std::string const& state_dir, ieee::Eui64 const& enti
 auto ensure_entity_state_dir(std::string const& state_dir, ieee::Eui64 const& entity_id) -> StatusValue<std::string>
 {
     std::error_code error;
-    if (state_dir.empty() || !std::filesystem::is_directory(state_dir, error)) {
+    if (state_dir.empty() || (!std::filesystem::is_directory(state_dir, error))) {
         return failure(std::errc::no_such_file_or_directory);
     }
     auto const dir = std::filesystem::path{state_dir} / entity_state_dir_name(entity_id);
@@ -69,7 +69,7 @@ auto read_model(std::filesystem::path const& dir) -> std::optional<std::string>
     }
     // A shorter file leaves zeros, which are no hex digits.
     bool const hex = std::ranges::all_of(
-        std::string_view{text, 16}, [](char const c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+        std::string_view{text, 16}, [](char const c) { return ((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f')); });
     return hex ? std::optional<std::string>{std::string{text, 16}} : std::nullopt;
 }
 
@@ -77,8 +77,8 @@ auto read_model(std::filesystem::path const& dir) -> std::optional<std::string>
 auto write_model(std::filesystem::path const& dir, std::string const& model) -> std::error_code
 {
     std::FILE* const f = std::fopen((dir / ENTITY_STATE_MODEL_FILE).c_str(), "wb");
-    bool const written = f != nullptr && std::fputs((model + "\n").c_str(), f) >= 0;
-    bool const closed = f != nullptr && std::fclose(f) == 0;
+    bool const written = (f != nullptr) && (std::fputs((model + "\n").c_str(), f) >= 0);
+    bool const closed = (f != nullptr) && (std::fclose(f) == 0);
     return written && closed ? std::error_code{} : std::make_error_code(std::errc::io_error);
 }
 
@@ -86,7 +86,7 @@ auto write_model(std::filesystem::path const& dir, std::string const& model) -> 
 void move_file(
     std::filesystem::path const& from, std::filesystem::path const& to, std::string_view const name, std::error_code& error)
 {
-    if (!error && std::filesystem::exists(from / name, error)) {
+    if ((!error) && std::filesystem::exists(from / name, error)) {
         std::filesystem::rename(from / name, to / name, error);
     }
 }
@@ -145,7 +145,7 @@ auto carry_user_names(
         return false;
     }
     auto const fit = user_names_that_fit(*saved, was, now);
-    bool const any = fit.group.has_value() || !fit.objects.empty();
+    bool const any = fit.group.has_value() || (!fit.objects.empty());
     return any && save_user_names((dir / ENTITY_STATE_KIND_CARRIED_BY_NAME).string(), fit).has_value();
 }
 
@@ -227,10 +227,10 @@ auto found_in(std::filesystem::path const& dir, EntityStateOwner const& owner) -
 {
     auto const was = read_model(dir);
     bool const own = was == entity_state_dir_name(owner.model_id);
-    bool const under_earlier_id = !own && was.has_value() && went_by(owner, *was);
+    bool const under_earlier_id = (!own) && was.has_value() && went_by(owner, *was);
     return EntityStateModel{
         .previous = was.value_or(std::string{}),
-        .set_aside = was.has_value() && !own && !under_earlier_id,
+        .set_aside = was.has_value() && (!own) && (!under_earlier_id),
         .under_earlier_id = under_earlier_id};
 }
 
@@ -242,7 +242,7 @@ auto make_own(std::filesystem::path const& dir, EntityStateModel const& found, E
     std::string const own = entity_state_dir_name(owner.model_id);
     std::error_code error = found.set_aside ? change_model(dir, found.previous, owner) : std::error_code{};
     error = error ? error : record_descriptors(dir, owner);
-    return error || found.previous == own ? error : write_model(dir, own);
+    return error || (found.previous == own) ? error : write_model(dir, own);
 }
 
 /// Whether @p owner's model starts with no files: another model's are in @p dir, as @p found
@@ -250,7 +250,7 @@ auto make_own(std::filesystem::path const& dir, EntityStateModel const& found, E
 auto starts_afresh(std::filesystem::path const& dir, EntityStateModel const& found, EntityStateOwner const& owner) -> bool
 {
     std::error_code ignored;
-    return found.set_aside && !std::filesystem::exists(own_directory(dir, owner), ignored);
+    return found.set_aside && (!std::filesystem::exists(own_directory(dir, owner), ignored));
 }
 
 }  // namespace

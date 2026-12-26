@@ -91,7 +91,7 @@ inline constexpr uint16_t MAX_VID = 4094;
 [[nodiscard]] constexpr auto vids_in_range(mrp::PduVector const& vector) noexcept -> bool
 {
     uint32_t const values = vector.header.number_of_values;
-    return values == 0 || mrp::read_doublet_at(vector.first_value, 0) + (values - 1) <= MAX_VID;
+    return (values == 0) || ((mrp::read_doublet_at(vector.first_value, 0) + (values - 1)) <= MAX_VID);
 }
 
 /// The FirstValue length of each MVRP attribute type, indexed by type

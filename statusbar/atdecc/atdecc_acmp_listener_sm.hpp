@@ -164,7 +164,7 @@ struct ListenerContext
         size_t cleared = 0;
         for (uint16_t i = 0; i < static_cast<uint16_t>(max_streams_); ++i) {
             auto& stream = streams_[i];
-            if (stream.connected && stream.talker_entity_id == talker_id) {
+            if (stream.connected && (stream.talker_entity_id == talker_id)) {
                 on_cleared(i);
                 stream.reset();
                 ++cleared;

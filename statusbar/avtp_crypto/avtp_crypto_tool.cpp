@@ -62,13 +62,13 @@ struct SecureVectorGuard
 /// Convert a single hex character to its 4-bit value, or -1 on invalid input.
 static constexpr auto hex_digit_value(char c) noexcept -> int
 {
-    if (c >= '0' && c <= '9') {
+    if ((c >= '0') && (c <= '9')) {
         return c - '0';
     }
-    if (c >= 'a' && c <= 'f') {
+    if ((c >= 'a') && (c <= 'f')) {
         return c - 'a' + 10;
     }
-    if (c >= 'A' && c <= 'F') {
+    if ((c >= 'A') && (c <= 'F')) {
         return c - 'A' + 10;
     }
     return -1;
@@ -78,7 +78,7 @@ static auto hex_decode(char const* s) -> std::vector<uint8_t>
 {
     std::vector<uint8_t> out;
     size_t const len = std::strlen(s);
-    if (len % 2 != 0) {
+    if ((len % 2) != 0) {
         std::println(stderr, "error: odd-length hex string: {}", s);
         std::exit(1);
     }
@@ -86,7 +86,7 @@ static auto hex_decode(char const* s) -> std::vector<uint8_t>
     for (size_t i = 0; i < len; i += 2) {
         int const hi = hex_digit_value(s[i]);
         int const lo = hex_digit_value(s[i + 1]);
-        if (hi < 0 || lo < 0) {
+        if ((hi < 0) || (lo < 0)) {
             std::println(stderr, "error: invalid hex at position {}: {}", i, s);
             std::exit(1);
         }
@@ -177,7 +177,7 @@ static void usage()
 static void require_args(int argc, int needed, char const* cmd)
 {
     // argc includes program name and command, so actual args = argc - 2
-    if (argc - 2 < needed) {
+    if ((argc - 2) < needed) {
         std::println(stderr, "error: {} requires {} argument(s), got {}", cmd, needed, argc - 2);
         std::exit(1);
     }
@@ -651,13 +651,13 @@ static void cmd_hkdf_extract(int argc, char** argv)
 }
 
 static void cmd_hkdf_expand(int argc, char** argv)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     require_args(argc, 3, "hkdf_expand");
     auto prk_bytes = hex_decode(argv[2]);
     SecureVectorGuard const guard_prk{prk_bytes};
     auto info = hex_decode(argv[3]);
     auto is_invalid_hkdf_length = [](char const* str, char const* end, long val) -> bool {
-        return end == str || *end != '\0' || val <= 0 || val > 255L * 32;
+        return (end == str) || (*end != '\0') || (val <= 0) || (val > (255L * 32));
     };
     char* endptr = nullptr;
     long const length = std::strtol(argv[4], &endptr, 10);
@@ -680,14 +680,14 @@ static void cmd_hkdf_expand(int argc, char** argv)
 }
 
 static void cmd_hkdf(int argc, char** argv)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     require_args(argc, 4, "hkdf");
     auto salt = hex_decode(argv[2]);
     auto ikm = hex_decode(argv[3]);
     SecureVectorGuard const guard_ikm{ikm};
     auto info = hex_decode(argv[4]);
     auto is_invalid_hkdf_length = [](char const* str, char const* end, long val) -> bool {
-        return end == str || *end != '\0' || val <= 0 || val > 255L * 32;
+        return (end == str) || (*end != '\0') || (val <= 0) || (val > (255L * 32));
     };
     char* endptr = nullptr;
     long const length = std::strtol(argv[5], &endptr, 10);
@@ -1504,7 +1504,7 @@ int main(int argc, char** argv)
         cmd_pkcs8_import_ed25519(argc, argv);
     } else if (cmd == "backend") {
         std::println("{}", statusbar::crypto::crypto_backend_summary());
-    } else if (cmd == "--help" || cmd == "-h") {
+    } else if ((cmd == "--help") || (cmd == "-h")) {
         usage();
     } else {
         std::println(stderr, "error: unknown command: {}", argv[1]);

@@ -431,7 +431,7 @@ class PtpTimer : public PtpTimerBase
         while (is_running_atomic()) {
             if (!aligned) {
                 auto const mapping = bridge_.get_mapping();
-                if (!mapping.healthy || !bridge_.is_running()) {
+                if ((!mapping.healthy) || (!bridge_.is_running())) {
                     // No sync: report and retry without blocking forever. A
                     // bridge that has stopped keeps its last mapping, so it
                     // is asked as well: aligning to it would only fail at the

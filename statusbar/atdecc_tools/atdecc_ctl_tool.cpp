@@ -328,7 +328,7 @@ auto snapshot_with(MessageReactor& reactor, ControllerSimple& ctrl, std::vector<
 {
     auto const missing = [&] { return atdecc_tools::unknown_entities(names, ctrl.get_display_entities()); };
     int64_t const left_ms = atdecc_tools::named_entity_wait_left_ms(elapsed_ns() / 1'000'000);
-    if (left_ms > 0 && !missing().empty()) {
+    if ((left_ms > 0) && (!missing().empty())) {
         std::println(stderr, "discovery: {} not seen yet, waiting up to {} ms more", listed(missing()), left_ms);
         (void)pump(reactor, ctrl, left_ms, [&] { return missing().empty(); }, [](auto const&) {});
     }
@@ -446,7 +446,7 @@ auto resolve_stream_endpoints(Op const& op, std::vector<EntityDisplayInfo> const
 {
     auto const tid = resolve_or_report(op.talker.name, snap);
     auto const lid = resolve_or_report(op.listener.name, snap);
-    if (!tid || !lid) {
+    if ((!tid) || (!lid)) {
         return std::nullopt;
     }
     return std::pair{*tid, *lid};
@@ -507,7 +507,7 @@ class HandshakeWatch
         // answers it whatever the answer. Re-sending a CONNECT/DISCONNECT for the same
         // stream is idempotent.
         constexpr int kAttempts = 4;
-        for (int attempt = 0; attempt < kAttempts && !answer_; ++attempt) {
+        for (int attempt = 0; (attempt < kAttempts) && (!answer_); ++attempt) {
             ctrl.dispatch(action, elapsed_ns());
             (void)pump(reactor, ctrl, 2500, [this] { return answer_.has_value(); }, [this](auto const& ev) { on_event(ev); });
         }
@@ -543,10 +543,10 @@ class HandshakeWatch
     // fields: not every device echoes those faithfully.
     void on_event(atdecc_tools::ControllerEvent const& ev)
     {
-        if (auto const* c = std::get_if<AcmpCommandCompletedEvent>(&ev); c != nullptr && !answer_) {
+        if (auto const* c = std::get_if<AcmpCommandCompletedEvent>(&ev); (c != nullptr) && (!answer_)) {
             answer_ = atdecc_tools::sink_command_answer(*c, is_connect_, lid_, op_.listener.unique_id);
         }
-        if (auto const* t = std::get_if<AcmpTraceEvent>(&ev); trace_ && t != nullptr) {
+        if (auto const* t = std::get_if<AcmpTraceEvent>(&ev); trace_ && (t != nullptr)) {
             note_leg(*t);
         }
     }
@@ -556,7 +556,7 @@ class HandshakeWatch
     // by every device, so we key on the listener sink).
     void note_leg(AcmpTraceEvent const& t)
     {
-        if (t.listener_entity_id != lid_ || t.listener_unique_id != op_.listener.unique_id) {
+        if ((t.listener_entity_id != lid_) || (t.listener_unique_id != op_.listener.unique_id)) {
             return;
         }
         if (t.message_type == types_.relay) {
@@ -645,7 +645,7 @@ auto execute_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, b
         case OpKind::Disconnect:
             return execute_stream_op(reactor, ctrl, op, trace, snap);
         case OpKind::SetClockSource:
-        case OpKind::GetClockSource: {
+        case OpKind::GetClockSource: {  // NOLINT(statusbar-block-statements) a long block that waits for a split
             auto const eid = resolve_or_report(op.entity, snap);
             if (!eid) {
                 return false;
@@ -670,7 +670,7 @@ auto execute_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, b
                 return false;
             }
             auto text = describe_completion(done_ev);
-            if (done_ev.ok() && done_ev.response.size() >= aem::AemClockSourcePayload::LENGTH) {
+            if (done_ev.ok() && (done_ev.response.size() >= aem::AemClockSourcePayload::LENGTH)) {
                 aem::AemClockSourcePayload csp{};
                 span_load(csp, std::span<uint8_t const>{done_ev.response.data(), aem::AemClockSourcePayload::LENGTH});
                 text += std::format(" clock_domain={} clock_source={}", csp.descriptor_index.get(), csp.clock_source_index.get());
@@ -679,7 +679,7 @@ auto execute_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, b
             return done_ev.ok();
         }
         case OpKind::SetSignalSelector:
-        case OpKind::GetSignalSelector: {
+        case OpKind::GetSignalSelector: {  // NOLINT(statusbar-block-statements) a long block that waits for a split
             auto const eid = resolve_or_report(op.entity, snap);
             if (!eid) {
                 return false;
@@ -711,7 +711,7 @@ auto execute_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, b
                 return false;
             }
             auto text = describe_completion(done_ev);
-            if (done_ev.ok() && done_ev.response.size() >= aem::AemSignalSelectorPayload::LENGTH - 2) {
+            if (done_ev.ok() && (done_ev.response.size() >= (aem::AemSignalSelectorPayload::LENGTH - 2))) {
                 aem::AemSignalSelectorPayload ssp{};
                 span_load_padded(ssp, std::span<uint8_t const>{done_ev.response.data(), done_ev.response.size()});
                 text += std::format(
@@ -748,7 +748,7 @@ auto leg_connected(
     bool got = false;
     bool connected_here = false;
     constexpr int kAttempts = 3;
-    for (int attempt = 0; attempt < kAttempts && !got; ++attempt) {
+    for (int attempt = 0; (attempt < kAttempts) && (!got); ++attempt) {
         ctrl.query_rx_state(listener_eid, listener_uid, elapsed_ns());
         (void)pump(
             reactor,
@@ -757,9 +757,9 @@ auto leg_connected(
             [&] { return got; },
             [&](auto const& ev) {
                 if (auto const* r = std::get_if<atdecc_tools::RxStateEvent>(&ev)) {
-                    if (r->listener_entity_id == listener_eid && r->listener_unique_id == listener_uid) {
+                    if ((r->listener_entity_id == listener_eid) && (r->listener_unique_id == listener_uid)) {
                         got = true;
-                        connected_here = r->connected && r->talker_entity_id == talker_eid && r->talker_unique_id == talker_uid;
+                        connected_here = r->connected && (r->talker_entity_id == talker_eid) && (r->talker_unique_id == talker_uid);
                     }
                 }
             });
@@ -820,7 +820,7 @@ auto named_entities(Config const& config) -> std::vector<std::string>
 /// entity that discovery could wait for.
 auto lists_every_entity(Config const& config) -> bool
 {
-    return config.command == "list" && config.entity.empty();
+    return (config.command == "list") && config.entity.empty();
 }
 
 /// DISCOVER phase: announce + read every entity's ENTITY descriptor (the
@@ -947,7 +947,7 @@ auto run_query_command(
     // acquire ("Input stream N ... timed out") if any sink does not reply. This
     // probes exactly that: query one sink (--listener NAME:UID) or every sink of
     // an entity (--entity NAME), and report reply-vs-timeout per sink.
-    if (config.command == "get-rx-state") {
+    if (config.command == "get-rx-state") {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         struct Sink
         {
             Eui64 id;
@@ -990,7 +990,7 @@ auto run_query_command(
             std::string text;
             // Re-issue across the budget; a single ACMP datagram can be lost.
             constexpr int kAttempts = 3;
-            for (int attempt = 0; attempt < kAttempts && !got; ++attempt) {
+            for (int attempt = 0; (attempt < kAttempts) && (!got); ++attempt) {
                 ctrl->query_rx_state(s.id, s.uid, elapsed_ns());
                 (void)pump(
                     reactor,
@@ -999,7 +999,7 @@ auto run_query_command(
                     [&] { return got; },
                     [&](auto const& ev) {
                         if (auto const* r = std::get_if<atdecc_tools::RxStateEvent>(&ev)) {
-                            if (r->listener_entity_id == s.id && r->listener_unique_id == s.uid) {
+                            if ((r->listener_entity_id == s.id) && (r->listener_unique_id == s.uid)) {
                                 got = true;
                                 if (r->connected) {
                                     text = std::format(
@@ -1028,7 +1028,7 @@ auto run_query_command(
     // ----- get-tx-state (ACMP talker-source connection state) -----
     // Companion to get-rx-state: probes the TALKER side, which macOS reads
     // successfully. Run both to isolate whether silence is listener-specific.
-    if (config.command == "get-tx-state") {
+    if (config.command == "get-tx-state") {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         auto const t = atdecc_tools::parse_endpoint(config.talker);
         if (!t) {
             std::println(stderr, "Error: get-tx-state needs --talker=NAME:UID");
@@ -1041,7 +1041,7 @@ auto run_query_command(
         bool got = false;
         std::string text;
         constexpr int kAttempts = 3;
-        for (int attempt = 0; attempt < kAttempts && !got; ++attempt) {
+        for (int attempt = 0; (attempt < kAttempts) && (!got); ++attempt) {
             ctrl->query_tx_state(*tid, t->unique_id, elapsed_ns());
             (void)pump(
                 reactor,
@@ -1050,7 +1050,7 @@ auto run_query_command(
                 [&] { return got; },
                 [&](auto const& ev) {
                     if (auto const* c = std::get_if<atdecc_tools::ConnectionAddedEvent>(&ev)) {
-                        if (c->connection.talker_entity_id == *tid && c->connection.talker_unique_id == t->unique_id) {
+                        if ((c->connection.talker_entity_id == *tid) && (c->connection.talker_unique_id == t->unique_id)) {
                             got = true;
                             text = std::format(
                                 "connection present (listener {})", ieee::to_string(c->connection.listener_entity_id).view());
@@ -1075,10 +1075,10 @@ auto run_query_command(
 auto run_op_command(Config const& config, MessageReactor& reactor, ControllerSimple* ctrl) -> std::optional<int>
 {
     // ----- single-op commands -----
-    if (config.command == "connect" || config.command == "disconnect") {
+    if ((config.command == "connect") || (config.command == "disconnect")) {
         auto const t = atdecc_tools::parse_endpoint(config.talker);
         auto const l = atdecc_tools::parse_endpoint(config.listener);
-        if (!t || !l) {
+        if ((!t) || (!l)) {
             std::println(stderr, "Error: --talker and --listener (NAME:UID) are required");
             return 1;
         }
@@ -1091,7 +1091,7 @@ auto run_op_command(Config const& config, MessageReactor& reactor, ControllerSim
             .clock_source = 0};
         return execute_op(reactor, *ctrl, op, config.trace) ? 0 : 1;
     }
-    if (config.command == "set-clock-source" || config.command == "get-clock-source") {
+    if ((config.command == "set-clock-source") || (config.command == "get-clock-source")) {
         if (config.entity.empty()) {
             std::println(stderr, "Error: --entity is required");
             return 1;
@@ -1099,7 +1099,8 @@ auto run_op_command(Config const& config, MessageReactor& reactor, ControllerSim
         // These are descriptor indices (uint16 on the wire). The TOML path range-
         // checks them; the single-command CLI path must too, or e.g. --clock-domain
         // 70000 would silently wrap to 4464.
-        if (config.clock_domain < 0 || config.clock_domain > 0xFFFF || config.clock_source < 0 || config.clock_source > 0xFFFF) {
+        if ((config.clock_domain < 0) || (config.clock_domain > 0xFFFF) || (config.clock_source < 0) ||
+            (config.clock_source > 0xFFFF)) {
             std::println(stderr, "Error: --clock-domain and --clock-source must be 0..65535");
             return 1;
         }
@@ -1113,13 +1114,14 @@ auto run_op_command(Config const& config, MessageReactor& reactor, ControllerSim
         return execute_op(reactor, *ctrl, op) ? 0 : 1;
     }
 
-    if (config.command == "set-signal-selector" || config.command == "get-signal-selector") {
+    if ((config.command == "set-signal-selector") ||
+        (config.command == "get-signal-selector")) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (config.entity.empty()) {
             std::println(stderr, "Error: --entity is required");
             return 1;
         }
-        if (config.descriptor < 0 || config.descriptor > 0xFFFF || config.signal_index < 0 || config.signal_index > 0xFFFF ||
-            config.signal_output < 0 || config.signal_output > 0xFFFF) {
+        if ((config.descriptor < 0) || (config.descriptor > 0xFFFF) || (config.signal_index < 0) ||
+            (config.signal_index > 0xFFFF) || (config.signal_output < 0) || (config.signal_output > 0xFFFF)) {
             std::println(stderr, "Error: --descriptor, --signal-index, and --signal-output must be 0..65535");
             return 1;
         }
@@ -1199,7 +1201,7 @@ auto run_file_command(Config const& config, MessageReactor& reactor, ControllerS
     // not answer GET_RX_STATE is (re)asserted anyway, harmlessly, since CONNECT_RX
     // is a no-op at an already-connected listener. With --watch-ms>0 the pass
     // repeats forever.
-    if (config.command == "supervise") {
+    if (config.command == "supervise") {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (config.file.empty()) {
             std::println(stderr, "Error: --file is required for supervise");
             return 1;
@@ -1221,13 +1223,13 @@ auto run_file_command(Config const& config, MessageReactor& reactor, ControllerS
             int legs = 0;
             int already = 0;
             int asserted = 0;
-            for (auto const& op : *ops) {
+            for (auto const& op : *ops) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
                 if (op.kind != OpKind::Connect) {
                     continue;  // only stream connections are ensured
                 }
                 auto const tid = resolve_or_report(op.talker.name, pass_snap);
                 auto const lid = resolve_or_report(op.listener.name, pass_snap);
-                if (!tid || !lid) {
+                if ((!tid) || (!lid)) {
                     continue;  // unresolved name -> can't act
                 }
                 ++legs;
@@ -1268,7 +1270,7 @@ auto run_file_command(Config const& config, MessageReactor& reactor, ControllerS
 /// given arrives as its default, so a name is one that is not empty, or the empty one --default-name asks for.
 auto value_command_of(Config const& config) -> atdecc_tools::ValueCommand
 {
-    bool const named = config.default_name || !config.name.empty();
+    bool const named = config.default_name || (!config.name.empty());
     return atdecc_tools::ValueCommand{
         .command = config.command,
         .descriptor_type = config.descriptor_type,
@@ -1284,7 +1286,7 @@ auto value_command_of(Config const& config) -> atdecc_tools::ValueCommand
 /// STREAM_OUTPUT's whatever --descriptor-type says.
 auto value_command_label(Config const& config) -> std::string
 {
-    bool const named = config.command == "set-name" || config.command == "get-name";
+    bool const named = (config.command == "set-name") || (config.command == "get-name");
     if (atdecc_tools::audio_map_command_code(config.command).has_value()) {
         bool const output =
             atdecc_tools::detail::stream_port_type(config.descriptor_type) == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT;

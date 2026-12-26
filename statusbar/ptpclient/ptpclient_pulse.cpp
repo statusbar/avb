@@ -29,7 +29,7 @@ constexpr int64_t SECOND_NS = 1'000'000'000;
 [[nodiscard]] constexpr auto nearest_second(int64_t const ns) noexcept -> int64_t
 {
     int64_t const shifted = ns + (SECOND_NS / 2);
-    int64_t const seconds = (shifted / SECOND_NS) - (shifted % SECOND_NS < 0 ? 1 : 0);
+    int64_t const seconds = (shifted / SECOND_NS) - ((shifted % SECOND_NS) < 0 ? 1 : 0);
     return seconds * SECOND_NS;
 }
 
@@ -50,13 +50,13 @@ auto PulseLock::pulse(int64_t const event_ns, int64_t const reference_ns, int64_
     last_pulse_ns_ = local_ns;
     // The reference read within a second after the edge: the sink is not whole seconds off, which a pulse
     // cannot show; a reactor late by under a second still finds it so.
-    bool const same_second = reference_ns - second > -(SECOND_NS / 2) && reference_ns - second < SECOND_NS;
-    return notify_pulse(same_second && magnitude(offset_ns_) <= params_.max_offset_ns);
+    bool const same_second = ((reference_ns - second) > -(SECOND_NS / 2)) && ((reference_ns - second) < SECOND_NS);
+    return notify_pulse(same_second && (magnitude(offset_ns_) <= params_.max_offset_ns));
 }
 
 auto PulseLock::expire(int64_t const local_ns) noexcept -> bool
 {
-    if (local_ns - last_pulse_ns_ < params_.max_silence_ns) {
+    if ((local_ns - last_pulse_ns_) < params_.max_silence_ns) {
         return false;
     }
     return notify_pulse(false);
@@ -65,7 +65,7 @@ auto PulseLock::expire(int64_t const local_ns) noexcept -> bool
 auto PulseLock::notify_pulse(bool const good) noexcept -> bool
 {
     good_in_a_row_ = good ? std::min(good_in_a_row_ + 1, params_.settle_pulses) : 0;
-    bool const locked = good && good_in_a_row_ >= params_.settle_pulses;
+    bool const locked = good && (good_in_a_row_ >= params_.settle_pulses);
     bool const changed = locked != locked_;
     locked_ = locked;
     return changed;
@@ -87,7 +87,7 @@ auto ExttsReader::open(std::string_view const phc_path, uint32_t channel, OnEven
         return forward_failure(phc);
     }
     // Without the mask ioctls (before Linux 6.7) a PHC has one queue, its owner's: reading it would steal.
-    if (::ioctl(phc->fd(), PTP_MASK_CLEAR_ALL) != 0 || ::ioctl(phc->fd(), PTP_MASK_EN_SINGLE, &channel) != 0) {
+    if ((::ioctl(phc->fd(), PTP_MASK_CLEAR_ALL) != 0) || (::ioctl(phc->fd(), PTP_MASK_EN_SINGLE, &channel) != 0)) {
         int const error = errno;
         return failure(error == ENOTTY ? std::make_error_code(std::errc::not_supported) : net::errno_code(error));
     }
@@ -100,13 +100,13 @@ void ExttsReader::on_ready(int64_t const now_ns)
     std::array<ptp_extts_event, 8> events{};
     ssize_t const n = ::read(phc_.fd(), events.data(), sizeof(events));
     if (n < 0) {
-        finished_ = errno != EAGAIN && errno != EINTR;
+        finished_ = (errno != EAGAIN) && (errno != EINTR);
         return;
     }
     size_t const count = static_cast<size_t>(n) / sizeof(ptp_extts_event);
     for (size_t i = 0; i < count; ++i) {
         ptp_extts_event const& event = events.at(i);
-        if (event.index == channel_ && on_event_) {
+        if ((event.index == channel_) && on_event_) {
             on_event_((event.t.sec * SECOND_NS) + event.t.nsec, now_ns);
         }
     }

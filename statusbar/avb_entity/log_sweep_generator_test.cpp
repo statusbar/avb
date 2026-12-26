@@ -34,13 +34,13 @@ TEST(log_sweep, frequency_sweeps_log_start_to_end_and_repeats)
 
     // Advance to the geometric midpoint (t = DUR/2): log sweep => 20*sqrt(1000/20)
     // = 20*sqrt(50) ~= 141.42 Hz.
-    for (uint64_t i = 0; i < period / 2; ++i) {
+    for (uint64_t i = 0; i < (period / 2); ++i) {
         (void)g.next();
     }
     EXPECT_TRUE(approx(g.current_frequency_hz(), 20.0 * std::sqrt(50.0), 0.5));
 
     // Advance to just before the end: frequency approaches f_end.
-    for (uint64_t i = period / 2; i < period - 1; ++i) {
+    for (uint64_t i = period / 2; i < (period - 1); ++i) {
         (void)g.next();
     }
     EXPECT_TRUE(g.current_frequency_hz() > 980.0);
@@ -61,18 +61,18 @@ TEST(log_sweep, output_bounded_by_amplitude_and_monotonic_freq_within_period)
     double prev_f = g.current_frequency_hz();
     bool monotonic = true;
     float peak = 0.0F;
-    for (uint64_t i = 0; i < period - 1; ++i) {
+    for (uint64_t i = 0; i < (period - 1); ++i) {
         float const s = g.next();
         peak = std::max(peak, std::fabs(s));
         double const f = g.current_frequency_hz();
-        if (f < prev_f - 1e-9) {
+        if (f < (prev_f - 1e-9)) {
             monotonic = false;
         }
         prev_f = f;
     }
-    EXPECT_TRUE(monotonic);             // frequency rises across the sweep
-    EXPECT_TRUE(peak <= 0.5F + 1e-6F);  // never exceeds amplitude
-    EXPECT_TRUE(peak > 0.1F);           // actually produced signal
+    EXPECT_TRUE(monotonic);               // frequency rises across the sweep
+    EXPECT_TRUE(peak <= (0.5F + 1e-6F));  // never exceeds amplitude
+    EXPECT_TRUE(peak > 0.1F);             // actually produced signal
 }
 
 TEST(log_sweep, reset_returns_to_start)

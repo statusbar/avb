@@ -293,7 +293,7 @@ class AvbEntityStereoIO
     /// timer when stream_rx_rt_timer is set; a no-op when RX is on the reactor instead.
     auto drain_stream_rx(realtime::GptpClock0::time_point const wake_gptp, net::RxTimePoint const wake_raw) -> size_t
     {
-        return (rt_rx_handler_ != nullptr && listener_ != nullptr) ? listener_->drain_rx(wake_gptp, wake_raw) : 0;
+        return ((rt_rx_handler_ != nullptr) && (listener_ != nullptr)) ? listener_->drain_rx(wake_gptp, wake_raw) : 0;
     }
 
     /// The tool's RX timer did not start: the kept handler goes onto @p reactor,

@@ -133,7 +133,7 @@ TEST(ptp_fit_time, slope_clamped_to_max_ppm)
 
     EXPECT_TRUE(result.valid);
     // Slope should be clamped: 1.0 + 200ppm = 1.0002
-    EXPECT_TRUE(result.slope <= 1.0 + 200.0e-6 + 1e-9);
+    EXPECT_TRUE(result.slope <= (1.0 + 200.0e-6 + 1e-9));
 }
 
 TEST(ptp_fit_time, large_timestamps)
@@ -197,7 +197,7 @@ TEST(ptp_fit_time, a_residual_at_a_tai_scale_epoch_is_the_real_one)
             .bracket_ns = 400};
     }
     auto const fit = fit_time_mapping(samples, 200.0);
-    EXPECT_TRUE(fit.max_residual > 690.0 && fit.max_residual < 700.0);
+    EXPECT_TRUE((fit.max_residual > 690.0) && (fit.max_residual < 700.0));
     EXPECT_TRUE(fit.rms_residual < 50.0);
 }
 
@@ -221,7 +221,7 @@ TEST(ptp_fit_time, residuals_reported)
     std::array<TimeSample, 10> samples{};
     for (int i = 0; i < 10; ++i) {
         int64_t mono = static_cast<int64_t>(i) * 1'000'000LL;
-        int64_t noise = (i % 2 == 0) ? 100 : -100;
+        int64_t noise = ((i % 2) == 0) ? 100 : -100;
         samples[i] = {.monotonic_ns = mono, .ptp_ns = mono + 5000 + noise, .bracket_ns = 10};
     }
 
@@ -253,8 +253,8 @@ TEST(ptp_fit_time, steep_clean_line_has_low_residual)
     // residual is computed against the unclamped slope it stays ~0.
     auto narrow = fit_time_mapping(samples.data(), samples.size(), 200.0);
     EXPECT_TRUE(narrow.valid);
-    EXPECT_TRUE(narrow.rms_residual < 1.0);              // clean line -> ~0 residual
-    EXPECT_TRUE(narrow.slope <= 1.0 + 200.0e-6 + 1e-9);  // published slope still clamped
+    EXPECT_TRUE(narrow.rms_residual < 1.0);                // clean line -> ~0 residual
+    EXPECT_TRUE(narrow.slope <= (1.0 + 200.0e-6 + 1e-9));  // published slope still clamped
 
     // Wide clamp (±20%): the real +10% slope passes through unclamped.
     auto wide = fit_time_mapping(samples.data(), samples.size(), 200'000.0);

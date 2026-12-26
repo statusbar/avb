@@ -100,7 +100,7 @@ struct StreamPortConfig
 {
     auto const header = stream_frame_header(dest_mac, src_mac, vlan_id, pcp);
     size_t const header_length = ieee::wire_size(header);
-    if (buffer.size() < header_length + payload.size()) {
+    if (buffer.size() < (header_length + payload.size())) {
         return 0;
     }
     (void)ieee::store_unchecked(buffer, header);
@@ -154,7 +154,7 @@ class StreamPort
                 .xdp_queue_id = config.xdp_queue,
                 .xdp_filter_rules = rules_,
             });
-        serialize_ = status.has_value() && !port_.tx_rx_independent();
+        serialize_ = status.has_value() && (!port_.tx_rx_independent());
         if (status) {
             ++generation_;
             tx_queue_path_ = tx_queue_path_of(*backend, config);
@@ -166,7 +166,7 @@ class StreamPort
     [[nodiscard]] auto open_test(net::TestPortConfig const& config) -> Status
     {
         auto status = port_.open_test(config);
-        serialize_ = status.has_value() && !port_.tx_rx_independent();
+        serialize_ = status.has_value() && (!port_.tx_rx_independent());
         if (status) {
             ++generation_;
         }

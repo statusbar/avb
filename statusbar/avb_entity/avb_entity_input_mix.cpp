@@ -93,11 +93,11 @@ void InputMix::on_channel(
     if (channel == 0) {
         begin_block(lane, samples.size(), pts);
     }
-    if (lane.pending == nullptr || channel >= lane.spec.channels) {
+    if ((lane.pending == nullptr) || (channel >= lane.spec.channels)) {
         return;
     }
     gather(lane, channel, samples);
-    if (channel + 1U == lane.spec.channels) {
+    if ((channel + 1U) == lane.spec.channels) {
         publish(lane);
     }
 }
@@ -144,7 +144,7 @@ auto InputMix::mix(
     std::span<float const> const audio,
     size_t const frames) noexcept -> std::span<float const>
 {
-    if (lanes_.empty() || frames > MAX_BLOCK_FRAMES) {
+    if (lanes_.empty() || (frames > MAX_BLOCK_FRAMES)) {
         return audio;
     }
     follow(clock, static_cast<int64_t>(first_index) - delay_frames_);
@@ -160,7 +160,7 @@ void InputMix::follow(ptpclient::MediaClockGenerator const& clock, int64_t const
         aligned_ = false;
         std::ranges::for_each(lanes_, [this](Lane& lane) { lose_lock(lane); });
     }
-    if (aligned_ && read_at == read_at_) {
+    if (aligned_ && (read_at == read_at_)) {
         return;
     }
     std::ranges::for_each(lanes_, [read_at](Lane& lane) { lane.buffer.set_center_time(read_at); });
@@ -174,7 +174,7 @@ auto InputMix::mix_lanes(
     bool mixed = false;
     for (auto& lane : lanes_) {
         take_blocks(lane, clock);
-        if (!read(lane, frames) || !lane.lock.playing) {
+        if ((!read(lane, frames)) || (!lane.lock.playing)) {
             continue;
         }
         if (!mixed) {
@@ -221,7 +221,7 @@ void InputMix::check_lock(Lane& lane, realtime::Nanoseconds const deviation) noe
         return;
     }
     lane.lock.steady = std::min(lane.lock.steady + 1U, steady_blocks_);
-    lane.lock.playing = lane.lock.playing || lane.lock.steady >= steady_blocks_;
+    lane.lock.playing = lane.lock.playing || (lane.lock.steady >= steady_blocks_);
     lane.counters.locked.store(lane.lock.playing, std::memory_order_relaxed);
     lane.counters.blocks_muted.fetch_add(lane.lock.playing ? 0U : 1U, std::memory_order_relaxed);
 }

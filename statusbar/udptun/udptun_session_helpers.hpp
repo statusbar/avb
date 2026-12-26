@@ -71,7 +71,7 @@ inline void bind_to_device(int fd, std::string const& iface)
     }
     // With no latest time that can be held, every time that can be is before it.
     auto const latest = realtime::checked_add(rx_wire.time_since_epoch(), MAX_AHEAD);
-    return !latest.has_value() || (pt.time_since_epoch() <= *latest);
+    return (!latest.has_value()) || (pt.time_since_epoch() <= *latest);
 }
 
 /// The same question in counts of nanoseconds, the form that came first.

@@ -34,8 +34,8 @@ void TalkerTransitTimes::ask(uint16_t const stream_index, ieee::Eui64 const& tal
         return;
     }
     auto& sink = sinks_.at(stream_index);
-    bool const same = sink && sink->talker == talker && sink->talker_unique_id == talker_unique_id;
-    if (sink && !same && report_) {
+    bool const same = sink && (sink->talker == talker) && (sink->talker_unique_id == talker_unique_id);
+    if (sink && (!same) && report_) {
         report(stream_index, std::nullopt, Source::max_transit_time);  // the last binding's offset is not this one's
     }
     sink = Sink{.talker = talker, .talker_unique_id = talker_unique_id, .generation = ++generations_};
@@ -43,7 +43,7 @@ void TalkerTransitTimes::ask(uint16_t const stream_index, ieee::Eui64 const& tal
 
 void TalkerTransitTimes::forget(uint16_t const stream_index)
 {
-    if (stream_index >= MAX_SINKS || !sinks_.at(stream_index)) {
+    if ((stream_index >= MAX_SINKS) || (!sinks_.at(stream_index))) {
         return;
     }
     sinks_.at(stream_index).reset();
@@ -77,9 +77,9 @@ auto TalkerTransitTimes::read_answered_by(std::span<uint8_t const> const payload
     }
     atdecc::AemDu header{};
     span_load(header, payload);
-    bool const response = header.message_type() == atdecc::AECP_MESSAGE_TYPE_AEM_RESPONSE && !header.is_unsolicited();
-    auto const index = response && header.controller_entity_id == ctx_.my_id ? ctx_.find_inflight(header)
-                                                                             : atdecc::AemControllerContext::MAX_INFLIGHT;
+    bool const response = (header.message_type() == atdecc::AECP_MESSAGE_TYPE_AEM_RESPONSE) && (!header.is_unsolicited());
+    auto const index = response && (header.controller_entity_id == ctx_.my_id) ? ctx_.find_inflight(header)
+                                                                               : atdecc::AemControllerContext::MAX_INFLIGHT;
     return index < atdecc::AemControllerContext::MAX_INFLIGHT ? std::optional{Answer{.header = header, .index = index}}
                                                               : std::nullopt;
 }
@@ -110,10 +110,10 @@ void TalkerTransitTimes::time_out(TimePoint const now)
 
 void TalkerTransitTimes::send_due(TimePoint const now)
 {
-    for (size_t k = 0; k < sinks_.size() && ctx_.inflight_count() < atdecc::AemControllerContext::MAX_INFLIGHT; ++k) {
+    for (size_t k = 0; (k < sinks_.size()) && (ctx_.inflight_count() < atdecc::AemControllerContext::MAX_INFLIGHT); ++k) {
         auto& sink = sinks_.at(k);
         bool const reachable = sink && sink->due && mac_for_ && mac_for_(sink->talker).has_value();
-        if (reachable && !reading(sink->talker)) {
+        if (reachable && (!reading(sink->talker))) {
             read(static_cast<uint16_t>(k), *sink, now);  // one read to a talker at a time; an undiscovered one waits
         }
     }
@@ -121,7 +121,7 @@ void TalkerTransitTimes::send_due(TimePoint const now)
 
 auto TalkerTransitTimes::reading(ieee::Eui64 const& talker) const -> bool
 {
-    return std::ranges::any_of(sinks_, [&talker](auto const& sink) { return sink && sink->in_flight && sink->talker == talker; });
+    return std::ranges::any_of(sinks_, [&talker](auto const& sink) { return sink && sink->in_flight && (sink->talker == talker); });
 }
 
 void TalkerTransitTimes::read(uint16_t const stream_index, Sink& sink, TimePoint const now)
@@ -152,7 +152,7 @@ void TalkerTransitTimes::send_read(uint16_t const stream_index, Sink& sink, uint
 void TalkerTransitTimes::answered(uint16_t const stream_index, uint32_t const generation, atdecc::AemCommandResult const& result)
 {
     auto& sink = sinks_.at(stream_index);
-    if (!sink || sink->generation != generation || !report_) {
+    if ((!sink) || (sink->generation != generation) || (!report_)) {
         return;  // asked again, bound elsewhere or forgotten since (and reported so): stale
     }
     sink->in_flight = false;
@@ -167,14 +167,14 @@ void TalkerTransitTimes::answered_transit(uint16_t const stream_index, Sink& sin
 {
     atdecc::aem::AemGetMaxTransitTimeResponsePayload answer{};
     bool const responded = result.delivery == atdecc::AemCommandDelivery::Responded;
-    bool const good = responded && result.status == atdecc::AEM_STATUS_SUCCESS && result.response.size() >= answer.LENGTH;
+    bool const good = responded && (result.status == atdecc::AEM_STATUS_SUCCESS) && (result.response.size() >= answer.LENGTH);
     if (good) {
         span_load(answer, result.response.first(answer.LENGTH));
         bool const ours = answer.descriptor_index.get() == sink.talker_unique_id;
         report(stream_index, ours ? std::optional{answer.max_transit_time.get()} : std::nullopt, Source::max_transit_time);
         return;
     }
-    fall_back(stream_index, sink, responded || result.delivery == atdecc::AemCommandDelivery::TimedOut);
+    fall_back(stream_index, sink, responded || (result.delivery == atdecc::AemCommandDelivery::TimedOut));
 }
 
 void TalkerTransitTimes::fall_back(uint16_t const stream_index, Sink& sink, bool const refused)
@@ -191,13 +191,13 @@ void TalkerTransitTimes::answered_stream_info(uint16_t const stream_index, Sink&
 {
     // Milan v1.3 Section 5.4.2.10.2's note: the PDU length tells a pre-1.3 talker, whose field is its offset.
     atdecc::aem::AemStreamInfoPayload info{};
-    bool const pre_1_3 = result.delivery == atdecc::AemCommandDelivery::Responded && result.status == atdecc::AEM_STATUS_SUCCESS &&
-        result.response.size() == PRE_1_3_MILAN_STREAM_INFO_LENGTH;
+    bool const pre_1_3 = (result.delivery == atdecc::AemCommandDelivery::Responded) &&
+        (result.status == atdecc::AEM_STATUS_SUCCESS) && (result.response.size() == PRE_1_3_MILAN_STREAM_INFO_LENGTH);
     if (pre_1_3) {
         span_load(info, result.response.first(info.LENGTH));
     }
-    bool const ours = pre_1_3 && info.descriptor_type.get() == atdecc::aem::DESCRIPTOR_STREAM_OUTPUT &&
-        info.descriptor_index.get() == sink.talker_unique_id;
+    bool const ours = pre_1_3 && (info.descriptor_type.get() == atdecc::aem::DESCRIPTOR_STREAM_OUTPUT) &&
+        (info.descriptor_index.get() == sink.talker_unique_id);
     report(stream_index, ours ? std::optional{uint64_t{info.msrp_accumulated_latency.get()}} : std::nullopt, Source::stream_info);
 }
 
@@ -212,7 +212,7 @@ void TalkerTransitTimes::report(uint16_t const stream_index, std::optional<uint6
 
 auto TalkerTransitTimes::source_for(uint16_t const stream_index) const -> std::optional<Source>
 {
-    if (stream_index >= MAX_SINKS || !sinks_.at(stream_index)) {
+    if ((stream_index >= MAX_SINKS) || (!sinks_.at(stream_index))) {
         return std::nullopt;
     }
     return sinks_.at(stream_index)->source;

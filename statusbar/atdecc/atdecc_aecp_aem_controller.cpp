@@ -125,7 +125,7 @@ auto retry_command(AemControllerContext& ctx, AemInflightCommand& entry, sm::Tim
     std::array<uint8_t, AemDu::LENGTH + AemInflightCommand::MAX_PAYLOAD> send_buffer{};
     auto const out_frame = span_pack_header_payload(
         send_buffer, entry.sent_header, std::span<uint8_t const>{entry.payload.data(), entry.payload.size()});
-    if (!ctx.tx_command || !ctx.tx_command(out_frame)) {
+    if ((!ctx.tx_command) || (!ctx.tx_command(out_frame))) {
         return false;
     }
     entry.retried = true;
@@ -165,7 +165,7 @@ void handle_aem_timeout(AemControllerContext& ctx, sm::TimePoint const event_tim
     // Figure 9-4 TIMEOUT: a command that has not been retried is sent again;
     // only the retry's timeout reaches the application. The ACMP controller
     // beside this one does the same, as 8.1 and 9.3.6 both ask.
-    if (!entry->retried && retry_command(ctx, *entry, event_time)) {
+    if ((!entry->retried) && retry_command(ctx, *entry, event_time)) {
         return;
     }
     report_timeout(ctx, *entry, idx, event_time);

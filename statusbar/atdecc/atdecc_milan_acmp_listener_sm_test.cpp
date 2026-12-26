@@ -186,7 +186,7 @@ struct Sink
     /// was sent getting there.
     void enter(State const target)
     {
-        if (target == State::PrbWAvail || target == State::PrbWDelay) {
+        if ((target == State::PrbWAvail) || (target == State::PrbWDelay)) {
             ctx.binding = MilanBinding{
                 .listener_unique_id = SINK,
                 .talker_entity_id = TALKER,
@@ -197,16 +197,16 @@ struct Sink
         if (target == State::PrbWDelay) {
             fire(Event::TalkerDiscovered, at(0));
         }
-        if (target != State::Unbound && target != State::PrbWAvail && target != State::PrbWDelay) {
+        if ((target != State::Unbound) && (target != State::PrbWAvail) && (target != State::PrbWDelay)) {
             bind(TALKER, at(0));
         }
-        if (target == State::PrbWResp2 || target == State::PrbWRetry) {
+        if ((target == State::PrbWResp2) || (target == State::PrbWRetry)) {
             expire(at(200));
         }
         if (target == State::PrbWRetry) {
             expire(at(400));
         }
-        if (target == State::SettledNoRsv || target == State::SettledRsvOk) {
+        if ((target == State::SettledNoRsv) || (target == State::SettledRsvOk)) {
             receive_probe_response(probe_response(ACMP_STATUS_SUCCESS), at(10));
         }
         if (target == State::SettledRsvOk) {
@@ -230,7 +230,7 @@ struct Sink
 
 auto settled(State const state) -> bool
 {
-    return state == State::SettledNoRsv || state == State::SettledRsvOk;
+    return (state == State::SettledNoRsv) || (state == State::SettledRsvOk);
 }
 
 /// The fields every response repeats from its command.
@@ -561,7 +561,7 @@ TEST(milan_sink, get_rx_state_while_settled_reports_the_stream_and_registering_f
             EXPECT_EQ(resp.talker_entity_id, TALKER);
             EXPECT_EQ(resp.talker_unique_id.get(), SOURCE);
             EXPECT_EQ(resp.connection_count.get(), 1);
-            bool const failed = state == State::SettledRsvOk && registration == MilanTalkerRegistration::Failed;
+            bool const failed = (state == State::SettledRsvOk) && (registration == MilanTalkerRegistration::Failed);
             EXPECT_EQ(
                 resp.flags.get(),
                 failed ? acmp_flags::FAST_CONNECT | acmp_flags::SRP_REGISTRATION_FAILED : acmp_flags::FAST_CONNECT);
@@ -920,7 +920,7 @@ TEST(milan_sink, an_event_table_5_31_marks_impossible_leaves_the_state_alone)
         if (state != State::PrbWDelay) {
             sink.fire(Event::TmrDelay, at(9000));
         }
-        if (state != State::PrbWResp && state != State::PrbWResp2) {
+        if ((state != State::PrbWResp) && (state != State::PrbWResp2)) {
             sink.fire(Event::TmrNoResp, at(9000));
         }
         if (state != State::PrbWRetry) {

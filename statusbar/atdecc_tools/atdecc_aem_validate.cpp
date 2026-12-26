@@ -20,7 +20,7 @@ namespace {
 [[nodiscard]] auto find_desc(std::vector<RawDescriptor> const& d, uint16_t type, uint16_t index) -> RawDescriptor const*
 {
     for (auto const& r : d) {
-        if (r.type == type && r.index == index) {
+        if ((r.type == type) && (r.index == index)) {
             return &r;
         }
     }
@@ -38,7 +38,7 @@ using Add = std::function<void(Severity, std::string, std::string)>;
 /// ENTITY: a usable static model id is what controllers cache the model under.
 void check_entity(std::vector<RawDescriptor> const& descs, Add const& add)
 {
-    if (auto const* e = find_desc(descs, DESCRIPTOR_ENTITY, 0); (e != nullptr) && e->data.size() >= DescriptorEntity::LENGTH) {
+    if (auto const* e = find_desc(descs, DESCRIPTOR_ENTITY, 0); (e != nullptr) && (e->data.size() >= DescriptorEntity::LENGTH)) {
         DescriptorEntity d{};
         span_load_padded(d, make_const_span(e->data));
         if (!d.entity_model_id.is_set()) {
@@ -61,7 +61,7 @@ void check_avb_interfaces(std::vector<RawDescriptor> const& descs, Add const& ad
     if (count_type(descs, DESCRIPTOR_AVB_INTERFACE) == 0) {
         add(Severity::Error, "AVB_INTERFACE", "no AVB_INTERFACE descriptor.");
     }
-    for (auto const& r : descs) {
+    for (auto const& r : descs) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (r.type != DESCRIPTOR_AVB_INTERFACE) {
             continue;
         }
@@ -80,7 +80,7 @@ void check_avb_interfaces(std::vector<RawDescriptor> const& descs, Add const& ad
                 where,
                 "clock_identity is all-zero — must be the gPTP clock identity (typically MAC[0:3]:FF:FE:MAC[3:6]).");
         }
-        if (a.clock_class.get() == 0 || a.clock_accuracy.get() == 0) {
+        if ((a.clock_class.get() == 0) || (a.clock_accuracy.get() == 0)) {
             add(Severity::Warn,
                 where,
                 std::format(
@@ -96,7 +96,7 @@ void check_avb_interfaces(std::vector<RawDescriptor> const& descs, Add const& ad
 void check_clock_sources(std::vector<RawDescriptor> const& descs, Add const& add)
 {
     bool has_input_stream_clock = false;
-    for (auto const& r : descs) {
+    for (auto const& r : descs) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (r.type != DESCRIPTOR_CLOCK_SOURCE) {
             continue;
         }
@@ -110,14 +110,14 @@ void check_clock_sources(std::vector<RawDescriptor> const& descs, Add const& add
         if (c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INPUT_STREAM) {
             has_input_stream_clock = true;
         }
-        if (c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INTERNAL && c.clock_source_location_type.get() == 0 &&
-            c.clock_source_location_index.get() == 0) {
+        if ((c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INTERNAL) && (c.clock_source_location_type.get() == 0) &&
+            (c.clock_source_location_index.get() == 0)) {
             add(Severity::Warn,
                 where,
                 "INTERNAL clock source has no clock_source_location reference (should point at the AUDIO_UNIT/entity).");
         }
     }
-    if (!has_input_stream_clock && count_type(descs, DESCRIPTOR_CLOCK_SOURCE) > 0) {
+    if ((!has_input_stream_clock) && (count_type(descs, DESCRIPTOR_CLOCK_SOURCE) > 0)) {
         add(Severity::Info,
             "CLOCK_SOURCE",
             "no INPUT_STREAM clock source — a controller cannot select 'lock to incoming stream' on this entity.");
@@ -127,7 +127,7 @@ void check_clock_sources(std::vector<RawDescriptor> const& descs, Add const& add
 /// JACKs: optional in the spec, but several controllers expect them.
 void check_jacks(std::vector<RawDescriptor> const& descs, Add const& add)
 {
-    if (count_type(descs, DESCRIPTOR_JACK_INPUT) == 0 && count_type(descs, DESCRIPTOR_JACK_OUTPUT) == 0) {
+    if ((count_type(descs, DESCRIPTOR_JACK_INPUT) == 0) && (count_type(descs, DESCRIPTOR_JACK_OUTPUT) == 0)) {
         add(Severity::Info,
             "JACK",
             "no JACK_INPUT/JACK_OUTPUT descriptors — some controllers expect physical jacks to render the routing UI.");
@@ -140,7 +140,7 @@ void check_jacks(std::vector<RawDescriptor> const& descs, Add const& add)
 void note_formats_left_out(Add const& add, std::string const& where, std::span<uint8_t const> const data)
 {
     auto const sent = received_stream_formats(data);
-    if (sent && sent->left_out() != 0) {
+    if (sent && (sent->left_out() != 0)) {
         add(Severity::Info,
             where,
             std::format(
@@ -169,7 +169,7 @@ void check_stream(Add const& add, std::string const& where, std::span<uint8_t co
     if (s->number_of_formats.get() == 0) {
         add(Severity::Warn, where, "number_of_formats is 0 — no advertised format list.");
     }
-    if (auto const sent = received_stream_formats(data); sent && sent->count != 0 && sent->offset != DescriptorStream::LENGTH) {
+    if (auto const sent = received_stream_formats(data); sent && (sent->count != 0) && (sent->offset != DescriptorStream::LENGTH)) {
         add(Severity::Info,
             where,
             std::format("formats_offset is {} where IEEE 1722.1-2021 has 138; the formats were read from there.", sent->offset));
@@ -181,7 +181,7 @@ void check_stream(Add const& add, std::string const& where, std::span<uint8_t co
 void check_streams(std::vector<RawDescriptor> const& descs, Add const& add)
 {
     for (auto const& r : descs) {
-        if (r.type != DESCRIPTOR_STREAM_INPUT && r.type != DESCRIPTOR_STREAM_OUTPUT) {
+        if ((r.type != DESCRIPTOR_STREAM_INPUT) && (r.type != DESCRIPTOR_STREAM_OUTPUT)) {
             continue;
         }
         std::string const where =
@@ -195,11 +195,11 @@ void check_streams(std::vector<RawDescriptor> const& descs, Add const& add)
 void check_configuration(std::vector<RawDescriptor> const& descs, Add const& add)
 {
     if (auto const* cfg = find_desc(descs, DESCRIPTOR_CONFIGURATION, 0);
-        (cfg != nullptr) && cfg->data.size() >= DescriptorConfiguration::LENGTH) {
+        (cfg != nullptr) && (cfg->data.size() >= DescriptorConfiguration::LENGTH)) {
         DescriptorConfiguration d{};
         span_load_padded(d, make_const_span(cfg->data));
         uint16_t const n = d.descriptor_counts_count.get();
-        for (uint16_t i = 0; i < n && i < d.descriptor_counts.size(); ++i) {
+        for (uint16_t i = 0; (i < n) && (i < d.descriptor_counts.size()); ++i) {
             uint16_t const type = d.descriptor_counts[i].descriptor_type.get();
             uint16_t const declared = d.descriptor_counts[i].count.get();
             size_t const present = count_type(descs, type);

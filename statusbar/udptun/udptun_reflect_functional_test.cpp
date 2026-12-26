@@ -69,7 +69,7 @@ auto send_to(net::FileDescriptor const& fd, std::vector<uint8_t> const& bytes, n
 auto readable(net::FileDescriptor const& fd) -> bool
 {
     pollfd pfd{.fd = fd.get(), .events = POLLIN, .revents = 0};
-    return ::poll(&pfd, 1, WAIT_MS) == 1 && (pfd.revents & POLLIN) != 0;
+    return (::poll(&pfd, 1, WAIT_MS) == 1) && ((pfd.revents & POLLIN) != 0);
 }
 
 /// Drain the reflector until it has handled @p datagrams, or a wait finds
@@ -80,7 +80,7 @@ void drain_until(
     udptun::ReflectStats& stats,
     uint64_t const datagrams)
 {
-    while (stats.reflected + stats.dropped_invalid < datagrams && readable(reflector)) {
+    while (((stats.reflected + stats.dropped_invalid) < datagrams) && readable(reflector)) {
         udptun::drain_reflect_rx(codec, reflector.get(), stats);
     }
 }
@@ -108,7 +108,7 @@ TEST(udptun_reflect_drain, a_valid_datagram_comes_back_to_its_sender_byte_for_by
     std::array<uint8_t, 9216> echo{};
     auto const n = ::recv(sender.get(), echo.data(), echo.size(), MSG_DONTWAIT);
     EXPECT_EQ(n, static_cast<ssize_t>(datagram.size()));
-    EXPECT_TRUE(n > 0 && std::vector<uint8_t>(echo.begin(), echo.begin() + n) == datagram);
+    EXPECT_TRUE((n > 0) && (std::vector<uint8_t>(echo.begin(), echo.begin() + n) == datagram));
     // Only the valid datagram came back.
     EXPECT_EQ(::recv(sender.get(), echo.data(), echo.size(), MSG_DONTWAIT), ssize_t{-1});
 }

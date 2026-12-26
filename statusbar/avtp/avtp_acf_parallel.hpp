@@ -70,7 +70,7 @@ struct AcfParallelMessage
     [[nodiscard]] constexpr auto pad() const noexcept -> uint8_t
     {
         auto const octets = header.msg_length_octets();
-        if (octets < LENGTH + payload_octets()) {
+        if (octets < (LENGTH + payload_octets())) {
             return 0U;
         }
         return static_cast<uint8_t>(octets - LENGTH - payload_octets());
@@ -100,13 +100,13 @@ struct AcfParallelMessage
             return false;
         }
         auto const octets = header.msg_length_octets();
-        if (octets < LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS) ||
-            octets > LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS)) {
+        if ((octets < (LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS))) ||
+            (octets > (LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS)))) {
             return false;
         }
         // No pad field: the declared length must be exactly the quadlets the
         // fields' payload needs (9.4.1.7)
-        if (octets != LENGTH + (acf_quadlets_for_octets(payload_octets()) * ACF_QUADLET_OCTETS)) {
+        if (octets != (LENGTH + (acf_quadlets_for_octets(payload_octets()) * ACF_QUADLET_OCTETS))) {
             return false;
         }
         return true;

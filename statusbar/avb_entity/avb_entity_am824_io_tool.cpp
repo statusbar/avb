@@ -530,7 +530,7 @@ class MainLoop
     void check_lock_timeout(std::string_view const current_state, std::chrono::steady_clock::time_point const now)
     {
         auto const time_in_state = now - last_state_change_time;
-        if (current_state == "Init" && time_in_state > GPTP_LOCK_TIMEOUT) {
+        if ((current_state == "Init") && (time_in_state > GPTP_LOCK_TIMEOUT)) {
             entity.on_timeout(TimePoint{now.time_since_epoch()});
             last_state_change_time = now;
         }
@@ -542,7 +542,7 @@ class MainLoop
     template <typename Timer, typename RxTimer>
     void print_telemetry(Timer& timer, RxTimer& rx_timer, std::chrono::steady_clock::time_point const now)
     {
-        if (config.verbose && ctx.bridge && now - last_telemetry_time >= std::chrono::seconds(1)) {
+        if (config.verbose && ctx.bridge && ((now - last_telemetry_time) >= std::chrono::seconds(1))) {
             last_telemetry_time = now;
             auto const bt = ctx.bridge->telemetry();
             std::print(

@@ -60,7 +60,7 @@ auto read_lines(std::filesystem::path const& path) -> std::vector<std::string>
     std::vector<std::string> lines;
     std::string line;
     while (std::getline(in, line)) {
-        if (!line.empty() && line.back() == '\r') {  // CsvWriter emits CRLF
+        if ((!line.empty()) && (line.back() == '\r')) {  // CsvWriter emits CRLF
             line.pop_back();
         }
         lines.push_back(line);

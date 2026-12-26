@@ -38,11 +38,11 @@ void NanoAvbAdpAdvertiser::start_at_once(TimePoint const now)
 
 void NanoAvbAdpAdvertiser::hold(bool const on, TimePoint const now)
 {
-    if (on && !held_) {
+    if (on && (!held_)) {
         hold_since_ = now;
     }
     held_ = on;
-    if (on || state_ != AdpAdvertiserState::Advertising) {
+    if (on || (state_ != AdpAdvertiserState::Advertising)) {
         return;
     }
     if (config_.milan_advertise) {
@@ -57,7 +57,7 @@ void NanoAvbAdpAdvertiser::hold(bool const on, TimePoint const now)
 
 void NanoAvbAdpAdvertiser::stop(TimePoint /*now*/)
 {
-    if (state_ == AdpAdvertiserState::Stopped && !link_paused_) {
+    if ((state_ == AdpAdvertiserState::Stopped) && (!link_paused_)) {
         return;  // Already stopped, idempotent
     }
 
@@ -94,7 +94,7 @@ auto NanoAvbAdpAdvertiser::notify_entity_changed() -> void
     }
     // If advertising, send updated Entity Available immediately
     // (send_entity_available will increment available_index per IEEE 1722.1)
-    if (state_ == AdpAdvertiserState::Advertising && !held_) {
+    if ((state_ == AdpAdvertiserState::Advertising) && (!held_)) {
         send_entity_available();
     }
 }
@@ -132,11 +132,11 @@ void NanoAvbAdpAdvertiser::tick_milan(TimePoint const now)
     // 5.6.3.5.7, GM_CHANGE in WAITING, and 5.6.3.5.5, TMR_ADVERTISE: both
     // start TMR_DELAY. In DELAY a change is ignored (Table 5.56): the
     // ENTITY_AVAILABLE that is owed will carry it.
-    if (milan_state_ == MilanAdvertise::Waiting && (changed || now >= milan_deadline_)) {
+    if ((milan_state_ == MilanAdvertise::Waiting) && (changed || (now >= milan_deadline_))) {
         begin_milan_delay(now, MILAN_ADP_TMR_DELAY_MAX);
     }
     // A delay of nothing ends in the tick that started it; one that ends while held stays owed till the release.
-    if (milan_state_ == MilanAdvertise::Waiting || now < milan_deadline_ || held_) {
+    if ((milan_state_ == MilanAdvertise::Waiting) || (now < milan_deadline_) || held_) {
         return;
     }
     // 5.6.3.5.9, TMR_DELAY: send, start TMR_ADVERTISE, go to WAITING.
@@ -199,7 +199,7 @@ auto NanoAvbAdpAdvertiser::receive_adpdu(AdpDu const& adpdu, TimePoint now) -> v
         bool const is_broadcast = (adpdu.entity_id == Eui64{});
         bool const is_targeted = (adpdu.entity_id == entity_.entity_id);
 
-        if ((is_broadcast || is_targeted) && state_ == AdpAdvertiserState::Advertising) {
+        if ((is_broadcast || is_targeted) && (state_ == AdpAdvertiserState::Advertising)) {
             // Respond with Entity Available: at once, or after Milan's TMR_DELAY
             answer_discover(now);
         }
@@ -213,7 +213,7 @@ auto NanoAvbAdpAdvertiser::receive_adpdu(AdpDu const& adpdu, TimePoint now) -> v
 
 auto NanoAvbAdpAdvertiser::end_hold_past_its_limit(TimePoint const now) -> bool
 {
-    if (!held_ || state_ != AdpAdvertiserState::Advertising || now - hold_since_ < ADP_HOLD_LIMIT) {
+    if ((!held_) || (state_ != AdpAdvertiserState::Advertising) || ((now - hold_since_) < ADP_HOLD_LIMIT)) {
         return false;
     }
     hold(false, now);
@@ -222,7 +222,7 @@ auto NanoAvbAdpAdvertiser::end_hold_past_its_limit(TimePoint const now) -> bool
 
 auto NanoAvbAdpAdvertiser::tick(TimePoint now) -> void
 {
-    if (state_ != AdpAdvertiserState::Advertising || end_hold_past_its_limit(now)) {
+    if ((state_ != AdpAdvertiserState::Advertising) || end_hold_past_its_limit(now)) {
         return;
     }
     if (config_.milan_advertise) {

@@ -42,12 +42,12 @@ TEST(milan_settings_file, what_was_written_is_read_back)
     (void)settings.domains.try_push_back({.clock_domain = 2, .user_priority = std::nullopt, .domain_name = AtdeccString{}});
     auto const back = parse_milan_settings(serialize_milan_settings(settings));
     EXPECT_TRUE(back.has_value());
-    EXPECT_TRUE(back->system.has_value() && back->system->id == 7 && back->system->name.value == settings.system->name.value);
+    EXPECT_TRUE(back->system.has_value() && (back->system->id == 7) && (back->system->name.value == settings.system->name.value));
     EXPECT_EQ(back->domains.size(), size_t{2});
-    EXPECT_TRUE(back->domains[0].clock_domain == 3 && back->domains[0].user_priority == uint8_t{0});
+    EXPECT_TRUE((back->domains[0].clock_domain == 3) && (back->domains[0].user_priority == uint8_t{0}));
     EXPECT_TRUE(back->domains[0].domain_name.as_string_view() == "A");
     // No user priority, and a name of no octets: both are kept as they are.
-    EXPECT_TRUE(back->domains[1].clock_domain == 2 && !back->domains[1].user_priority.has_value());
+    EXPECT_TRUE((back->domains[1].clock_domain == 2) && (!back->domains[1].user_priority.has_value()));
     EXPECT_EQ(back->domains[1].domain_name.length(), size_t{0});
 }
 
@@ -55,9 +55,9 @@ TEST(milan_settings_file, a_system_with_no_name_and_a_file_with_nothing_are_read
 {
     auto const unnamed = parse_milan_settings("statusbar-milan-settings v1\nsystem 00000000000000ff\n");
     EXPECT_TRUE(unnamed.has_value() && unnamed->system.has_value());
-    EXPECT_TRUE(unnamed->system->id == 0xff && unnamed->system->name.length() == 0);
+    EXPECT_TRUE((unnamed->system->id == 0xff) && (unnamed->system->name.length() == 0));
     auto const none = parse_milan_settings("# nothing set\nstatusbar-milan-settings v1\n\n");
-    EXPECT_TRUE(none.has_value() && !none->system.has_value() && none->domains.empty());
+    EXPECT_TRUE(none.has_value() && (!none->system.has_value()) && none->domains.empty());
 }
 
 TEST(milan_settings_file, a_file_that_is_not_one_is_refused_whole)
@@ -90,7 +90,7 @@ TEST(milan_settings_file, more_clock_domains_than_are_kept_fail_the_file)
 TEST(milan_settings_file, a_missing_file_is_no_saved_setting)
 {
     auto const loaded = load_milan_settings("/no-such-directory-of-statusbar/milan-settings");
-    EXPECT_TRUE(loaded.has_value() && !loaded->system.has_value() && loaded->domains.empty());
+    EXPECT_TRUE(loaded.has_value() && (!loaded->system.has_value()) && loaded->domains.empty());
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_milan_settings_file_test)

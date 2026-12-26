@@ -115,7 +115,7 @@ void UdptunEgressPath::take_datagram(
     // watchdog's tunnel-liveness check -- a keepalive proves the pinhole is open.
     telemetry_.any_rx().add(1);
     auto const dec = egress_codec_->decode(std::span<uint8_t const>{rxbuf_.data(), len});
-    if (!dec || dec->audio.size() < frame_bytes) {
+    if ((!dec) || (dec->audio.size() < frame_bytes)) {
         return;
     }
     uint16_t const nf = queue_for_playout(*dec, frame_bytes);
@@ -151,7 +151,7 @@ void UdptunEgressPath::record_timing(
     // Per-packet timing: latency = local rx TAI - the packet's TAI
     // presentation time. Same TAI basis (the entity's time reference) the
     // ingest stamps with, so both ends share one absolute timeline.
-    if (!egress_colbin_ || !received.has_value()) {
+    if ((!egress_colbin_) || (!received.has_value())) {
         return;
     }
     auto const record = timing_record(dec, *received, nf);
@@ -245,7 +245,7 @@ void UdptunEgressPath::played(bool const was_locked, size_t const real, size_t c
     if (was_locked && (real < samples)) {
         telemetry_.egress_silent_frames().add(samples - real);
     }
-    if (!was_locked && egress_->locked()) {
+    if ((!was_locked) && egress_->locked()) {
         telemetry_.egress_locks().add(1);
     }
     // Interleaved int32 (network byte order) -> float audio_buffer_. Missing

@@ -111,7 +111,7 @@ struct HeldMaapPort
     {
         constexpr int64_t SEC = 1'000'000'000;
         handler->port_operational(from_ns);
-        for (int k = 1; k <= 12 && !handler->is_acquired(); ++k) {
+        for (int k = 1; (k <= 12) && (!handler->is_acquired()); ++k) {
             handler->tick(from_ns + (k * SEC));
         }
     }
@@ -372,7 +372,8 @@ TEST(avb_entity_kit_maap, ready_is_told_at_each_change_and_only_then)
     maap.set_on_ready_changed([&told, &kit](bool const ready) {
         told.push_back(ready);
         auto const dest = kit->talker().slot_for(1)->dest_mac.to_uint64();
-        bool const in_pool = dest >= avtp::MAAP_DYNAMIC_POOL_START.to_uint64() && dest <= avtp::MAAP_DYNAMIC_POOL_END.to_uint64();
+        bool const in_pool =
+            (dest >= avtp::MAAP_DYNAMIC_POOL_START.to_uint64()) && (dest <= avtp::MAAP_DYNAMIC_POOL_END.to_uint64());
         if (ready) {
             EXPECT_TRUE(in_pool);
         }
@@ -431,7 +432,7 @@ TEST(avb_entity_kit_maap, a_maap_set_up_without_a_socket_fails)
         {},
         TimePoint{});
     EXPECT_FALSE(set_up.has_value());
-    EXPECT_TRUE(!set_up.has_value() && set_up.error() == std::make_error_code(std::errc::address_not_available));
+    EXPECT_TRUE((!set_up.has_value()) && (set_up.error() == std::make_error_code(std::errc::address_not_available)));
     EXPECT_TRUE(told.empty());
     EXPECT_FALSE(maap.next_deadline_ns().has_value());
 
@@ -447,7 +448,7 @@ TEST(avb_entity_kit_maap, a_maap_set_up_without_a_socket_fails)
         kit->host().ctl_log(),
         {},
         TimePoint{});
-    EXPECT_TRUE(!refused.has_value() && refused.error() == std::make_error_code(std::errc::address_not_available));
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::make_error_code(std::errc::address_not_available)));
     EXPECT_TRUE(told.empty());
 
     auto config = make_config(2, "classic");
@@ -866,7 +867,7 @@ struct RateControllers
     [[nodiscard]] auto notifications_to(Eui48 const& dest, uint16_t const command) const -> size_t
     {
         return static_cast<size_t>(std::ranges::count_if(sent, [&](SentFrame const& f) {
-            return f.dest == dest && f.header().is_unsolicited() && f.header().command_code() == command;
+            return (f.dest == dest) && f.header().is_unsolicited() && (f.header().command_code() == command);
         }));
     }
 
@@ -876,10 +877,10 @@ struct RateControllers
     {
         std::vector<std::tuple<uint16_t, uint16_t, uint64_t>> found;
         for (auto const& f : sent) {
-            if (dest && f.dest != *dest) {
+            if (dest && (f.dest != *dest)) {
                 continue;
             }
-            if (f.header().is_unsolicited() && f.header().command_code() == atdecc::AEM_COMMAND_SET_STREAM_FORMAT) {
+            if (f.header().is_unsolicited() && (f.header().command_code() == atdecc::AEM_COMMAND_SET_STREAM_FORMAT)) {
                 atdecc::aem::AemStreamFormatPayload payload{};
                 span_load(payload, f.body());
                 ieee::octlet_t word{};
@@ -936,7 +937,7 @@ TEST(avb_entity_kit_rate, a_unit_rate_hook_retimes_the_units_streams_notified_af
         auto const& [rate, streams] = data_plane.asked.front();
         EXPECT_EQ(rate, 96'000U);
         EXPECT_EQ(streams.size(), size_t{2});
-        EXPECT_TRUE(std::ranges::all_of(streams, [](auto const& s) { return s.from == AAF_48K_8CH && s.to == AAF_96K_8CH; }));
+        EXPECT_TRUE(std::ranges::all_of(streams, [](auto const& s) { return (s.from == AAF_48K_8CH) && (s.to == AAF_96K_8CH); }));
     }
     // The response first, to A; the rate's notification to B alone; then each stream's to both, A
     // included: a change beyond what it requested (Milan v1.3 Section 5.4.5.3).
@@ -1177,7 +1178,7 @@ struct BridgeOverMsrp
     template <typename Done>
     void cycles_until(int const rounds, Done done)
     {
-        for (int round = 0; round < rounds && !done(); ++round) {
+        for (int round = 0; (round < rounds) && (!done()); ++round) {
             cycle();
         }
     }
@@ -1234,12 +1235,12 @@ TEST(avb_entity_kit_admission, a_withdrawal_over_msrp_is_known_at_the_cycle_the_
     EXPECT_TRUE(deadline.has_value());
     auto const stamped = BridgeOverMsrp::raw_of(wire.now);  // the cycle that saw it go
     EXPECT_TRUE(stamped > before);
-    EXPECT_TRUE(deadline.value_or(AvbEntityKit::RawTimePoint{}) == stamped + TalkerGate::GRACE);
+    EXPECT_TRUE(deadline.value_or(AvbEntityKit::RawTimePoint{}) == (stamped + TalkerGate::GRACE));
     EXPECT_TRUE(kit->admitted_talker_streams() == AvbEntityKit::AdmittedStreams{idx});  // within the grace
 
     // 40 ms further into the cycle, by the reactor clock alone.
     int64_t const later_ns = BridgeOverMsrp::ns_of(wire.now + milliseconds{40});
-    EXPECT_TRUE(kit->raw_at(later_ns) == stamped + milliseconds{40});
+    EXPECT_TRUE(kit->raw_at(later_ns) == (stamped + milliseconds{40}));
     EXPECT_TRUE(kit->poll_timeout_ms(60'000, later_ns) <= 4960);  // the deadline is 4960 ms off, or a timer sooner
     EXPECT_EQ(kit->poll_timeout_ms(60'000, later_ns), kit->poll_timeout_ms(60'000, later_ns, stamped + milliseconds{40}));
     int64_t const at_deadline_ns = BridgeOverMsrp::ns_of(wire.now) + 5'000'000'000;
@@ -1410,10 +1411,10 @@ TEST(avb_entity_kit_admission, the_timer_at_one_grace_end_arms_the_next)
     recorder.install(kit);
     kit->notify_listener_ready(talker_sid(kit, 2), false, ADMIT_T0 + seconds{2});
     kit->notify_listener_ready(talker_sid(kit, 1), false, ADMIT_T0 + seconds{3});
-    EXPECT_TRUE(kit->admission_deadline() == ADMIT_T0 + seconds{2} + grace);
+    EXPECT_TRUE(kit->admission_deadline() == (ADMIT_T0 + seconds{2} + grace));
     end_cycle_at(kit, 1, ADMIT_T0 + seconds{2} + grace);
     EXPECT_TRUE(recorder.told == std::vector<V>{V{1}});
-    EXPECT_TRUE(kit->admission_deadline() == ADMIT_T0 + seconds{3} + grace);
+    EXPECT_TRUE(kit->admission_deadline() == (ADMIT_T0 + seconds{3} + grace));
     end_cycle_at(kit, 2, ADMIT_T0 + seconds{3} + grace);
     EXPECT_TRUE((recorder.told == std::vector<V>{V{1}, V{}}));
     EXPECT_FALSE(kit->admission_deadline().has_value());
@@ -1512,12 +1513,12 @@ TEST(avb_entity_kit_stream_port, the_stream_frames_are_spread_under_either_profi
     KitUnderTest kit{config};
     auto* const wire = start_on_test_port(kit, TimePoint{std::chrono::seconds{1}});
     auto* const slot = kit->talker().slot_of(StreamKind::aaf);
-    EXPECT_TRUE(wire != nullptr && slot != nullptr);
-    if (wire == nullptr || slot == nullptr) {
+    EXPECT_TRUE((wire != nullptr) && (slot != nullptr));
+    if ((wire == nullptr) || (slot == nullptr)) {
         return;
     }
     // Two class intervals, for the two AVTPDUs of a stream a wake sends.
-    EXPECT_TRUE(kit->talker().tx_spreading_window() == TalkerStreams::CLASS_A_INTERVAL * 2);
+    EXPECT_TRUE(kit->talker().tx_spreading_window() == (TalkerStreams::CLASS_A_INTERVAL * 2));
     RawTimePoint const wake{std::chrono::seconds{3}};
     kit->talker().tell_wake_time(wake);
     std::vector<float> const audio(size_t{slot->aaf_samples} * slot->spec.format.channels);
@@ -1543,7 +1544,7 @@ TEST(avb_entity_kit_stream_port, a_port_opened_before_the_start_carries_the_talk
     EXPECT_EQ(kit->stream_port().generation(), 1U);  // not opened again
     auto* const slot = kit->talker().slot_of(StreamKind::aaf);
     EXPECT_TRUE(slot != nullptr);
-    if (wire == nullptr || slot == nullptr) {
+    if ((wire == nullptr) || (slot == nullptr)) {
         return;
     }
     std::vector<float> const audio(size_t{slot->aaf_samples} * slot->spec.format.channels);
@@ -1629,7 +1630,7 @@ auto send(KitUnderTest& kit, net::TestPortContext& wire, StreamKind const kind, 
 {
     std::vector<StreamBits> captured;
     auto* const slot = kit->talker().slot_of(kind);
-    for (size_t i = 0; slot != nullptr && i < count; ++i) {
+    for (size_t i = 0; (slot != nullptr) && (i < count); ++i) {
         (void)kit->talker_should_transmit(slot->spec.index, wake);
         transmit_one(kit->talker(), *slot);
         auto const frame = wire.pop_tx();
@@ -2131,7 +2132,7 @@ TEST(avb_entity_kit_maap, a_connect_tx_waits_for_the_maap_block_and_gets_its_add
     EXPECT_EQ(talker.held_connects(), size_t{0});
     EXPECT_EQ(talker.connection_count(idx), size_t{1});
     auto const* stream = talker.get_stream(idx);
-    EXPECT_TRUE(stream != nullptr && stream->stream_dest_mac.to_uint64() >> 16U == 0x91E0F000ULL);
+    EXPECT_TRUE((stream != nullptr) && ((stream->stream_dest_mac.to_uint64() >> 16U) == 0x91E0F000ULL));
 }
 
 // IEEE 1722-2025 Annex B.3: in "maap" address mode a stream streams only while its block is defended. The
@@ -2255,7 +2256,7 @@ auto crf_inputs_blob(uint16_t const located) -> std::vector<uint8_t>
     nanoavb::AemBlobWriter w;
     for (uint16_t type = 0; type <= atdecc::aem::DESCRIPTOR_CONTROL_BLOCK; ++type) {
         for (uint16_t index = 0; storage->get_descriptor(0, type, index).has_value(); ++index) {
-            bool const relocated = type == atdecc::aem::DESCRIPTOR_CLOCK_SOURCE && index == 1;
+            bool const relocated = (type == atdecc::aem::DESCRIPTOR_CLOCK_SOURCE) && (index == 1);
             w.add(0, type, index, relocated ? make_const_span(source) : *storage->get_descriptor(0, type, index));
         }
     }
@@ -2289,7 +2290,7 @@ void tell_clock(ListenerStreamSlot& slot, int64_t const event_ns, uint32_t const
 auto feed_crf(KitUnderTest& kit, uint16_t const index) -> bool
 {
     auto* const slot = kit->listener()->slot_for(index);
-    if ((slot == nullptr) || (!slot->on_crf && !slot->on_clock)) {
+    if ((slot == nullptr) || ((!slot->on_crf) && (!slot->on_clock))) {
         return false;
     }
     if (slot->on_crf) {
@@ -2333,7 +2334,7 @@ TEST(avb_entity_kit_crf, the_kit_its_talker_and_its_listener_read_the_wake_the_k
     EXPECT_TRUE(ls->last_gptp_wake() == wake);
     EXPECT_EQ(ls->current_gptp_ns(), 40'000'125'000);
     kit->tell_gptp_wake(wake + std::chrono::microseconds{125});
-    EXPECT_TRUE(ls->last_gptp_wake() == wake + std::chrono::microseconds{125});
+    EXPECT_TRUE(ls->last_gptp_wake() == (wake + std::chrono::microseconds{125}));
 }
 
 namespace {
@@ -2427,12 +2428,12 @@ TEST(avb_entity_kit_crf, the_listener_takes_an_interface_s_time_offset_as_a_dura
         Nanoseconds const most = statusbar::avb_entity::MAX_INTERFACE_TIME_OFFSET * sign;
         EXPECT_TRUE(ls->set_interface_time_offset(0, most).has_value());
         auto const refused = ls->set_interface_time_offset(0, most + Nanoseconds{sign});
-        EXPECT_TRUE(!refused.has_value() && refused.error() == std::errc::result_out_of_range);
+        EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::errc::result_out_of_range));
         ls->set_interface_time_offset(0, (most + Nanoseconds{sign}).count());
         EXPECT_TRUE(ls->interface_offset(0) == most);
     }
     auto const no_interface = ls->set_interface_time_offset(nanoavb::MAX_AVB_INTERFACES, Nanoseconds{7});
-    EXPECT_TRUE(!no_interface.has_value() && no_interface.error() == std::errc::invalid_argument);
+    EXPECT_TRUE((!no_interface.has_value()) && (no_interface.error() == std::errc::invalid_argument));
     EXPECT_TRUE(ls->interface_offset(nanoavb::MAX_AVB_INTERFACES) == Nanoseconds{0});
 }
 
@@ -2444,7 +2445,7 @@ TEST(avb_entity_kit_crf, the_recovery_is_told_to_hold_when_its_inputs_timestamps
     KitUnderTest kit{crf_inputs_config(), /*crf_clock_source=*/1};
     EXPECT_TRUE(kit.start(TimePoint{std::chrono::seconds{1}}));
     auto* const slot = kit->listener()->slot_for(1);
-    bool const bound = slot != nullptr && slot->on_clock && slot->on_timestamp_hold;
+    bool const bound = (slot != nullptr) && slot->on_clock && slot->on_timestamp_hold;
     EXPECT_TRUE(bound);
     if (!bound) {
         return;
@@ -2582,7 +2583,7 @@ TEST(avb_entity_kit_crf, a_typed_consumer_the_host_binds_before_start_is_kept)
     EXPECT_TRUE(kit->listener()->set_clock_timestamps(1, [&host_calls](StreamClockTimestamp const&) { ++host_calls; }).has_value());
     EXPECT_TRUE(kit.start(TimePoint{std::chrono::seconds{1}}));
     auto* const slot = kit->listener()->slot_for(1);
-    bool const kept = (slot != nullptr) && slot->on_clock && !slot->on_crf && !slot->on_timestamp_hold;
+    bool const kept = (slot != nullptr) && slot->on_clock && (!slot->on_crf) && (!slot->on_timestamp_hold);
     EXPECT_TRUE(kept);
     if (kept) {
         slot->on_clock(StreamClockTimestamp{.source = 1});
@@ -2607,7 +2608,7 @@ auto dual_config() -> AvbEntityAudioIOConfig
 auto feed_am824_timestamps(KitUnderTest& kit, uint16_t const index, int const n, double const ratio) -> bool
 {
     auto* const slot = kit->listener()->slot_for(index);
-    if ((slot == nullptr) || !slot->am824 || (!slot->on_media_timestamp && !slot->on_clock)) {
+    if ((slot == nullptr) || (!slot->am824) || ((!slot->on_media_timestamp) && (!slot->on_clock))) {
         return false;
     }
     for (int k = 0; k < n; ++k) {
@@ -2723,7 +2724,7 @@ TEST(avb_entity_kit_am824_clock, a_typed_consumer_the_host_binds_before_start_is
     EXPECT_TRUE(kit->listener()->set_clock_timestamps(0, [](StreamClockTimestamp const&) {}).has_value());
     EXPECT_TRUE(kit.start(TimePoint{std::chrono::seconds{1}}));
     auto const* const slot = kit->listener()->slot_for(0);
-    EXPECT_TRUE((slot != nullptr) && slot->on_clock && !slot->on_media_timestamp && !slot->on_timestamp_hold);
+    EXPECT_TRUE((slot != nullptr) && slot->on_clock && (!slot->on_media_timestamp) && (!slot->on_timestamp_hold));
 }
 
 // With the input the host's, the media clock is left alone under that input's clock source: the
@@ -2817,7 +2818,7 @@ TEST(avb_entity_kit_cycle, a_kit_told_time_points_answers_as_one_told_counts)
     counted->tell_cycle_time(start_ns, raw_start);
     typed->tell_cycle_time(reactor_time(start_ns), raw_start);
     int deadlines_seen = 0;
-    for (int64_t t = start_ns; t <= start_ns + (2500 * ms); t += 7 * ms) {
+    for (int64_t t = start_ns; t <= (start_ns + (2500 * ms)); t += 7 * ms) {
         EXPECT_TRUE(counted->raw_at(t) == typed->raw_at(reactor_time(t)));
         EXPECT_EQ(counted->poll_timeout_ms(100, t), typed->poll_timeout_ms(100, reactor_time(t)));
         EXPECT_EQ(counted->poll_timeout_ms(100, t, raw_start), typed->poll_timeout_ms(100, reactor_time(t), raw_start));
@@ -2845,12 +2846,12 @@ TEST(avb_entity_kit_cycle, the_next_control_deadline_is_a_time_point_of_the_reac
     auto const interval = std::chrono::nanoseconds{AvbEntityKit::COUNTERS_INTERVAL_NS};
     EXPECT_FALSE(kit->next_control_deadline().has_value());
     kit->end_cycle(start);
-    EXPECT_TRUE(kit->next_control_deadline() == start + interval);
+    EXPECT_TRUE(kit->next_control_deadline() == (start + interval));
     EXPECT_EQ(kit->poll_timeout_ms(100, start + interval - std::chrono::milliseconds{50}), 50);
     kit->end_cycle(start + interval - std::chrono::nanoseconds{1});  // not yet over
-    EXPECT_TRUE(kit->next_control_deadline() == start + interval);
+    EXPECT_TRUE(kit->next_control_deadline() == (start + interval));
     kit->end_cycle(start + interval);  // over: the next one begins
-    EXPECT_TRUE(kit->next_control_deadline() == start + (2 * interval));
+    EXPECT_TRUE(kit->next_control_deadline() == (start + (2 * interval)));
 }
 
 // The wait told a RAW instant is measured to the admission deadline from that instant; told the
@@ -2880,8 +2881,8 @@ TEST(avb_entity_kit_cycle, the_pair_told_as_a_time_point_is_carried_forward)
     EXPECT_TRUE(kit->raw_at(reactor_time(5'000'000'000)) == AvbEntityKit::RawTimePoint{});  // told no pair
     kit->tell_cycle_time(reactor_time(5'000'000'000), ADMIT_T0);
     EXPECT_TRUE(kit->raw_at(reactor_time(5'000'000'000)) == ADMIT_T0);
-    EXPECT_TRUE(kit->raw_at(reactor_time(5'040'000'000)) == ADMIT_T0 + std::chrono::milliseconds{40});
-    EXPECT_TRUE(kit->raw_at(reactor_time(4'999'000'000)) == ADMIT_T0 - std::chrono::milliseconds{1});
+    EXPECT_TRUE(kit->raw_at(reactor_time(5'040'000'000)) == (ADMIT_T0 + std::chrono::milliseconds{40}));
+    EXPECT_TRUE(kit->raw_at(reactor_time(4'999'000'000)) == (ADMIT_T0 - std::chrono::milliseconds{1}));
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_kit_test)

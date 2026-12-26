@@ -27,8 +27,8 @@ TEST(max_transit_times_file, the_text_is_the_magic_and_one_line_per_stream_outpu
         {{.stream_index = 0, .offset_ns = 1'500'000}, {.stream_index = 2, .offset_ns = 0}}};
     EXPECT_EQ(serialize_max_transit_times(times), std::string{"statusbar-max-transit-times v1\noutput 0 1500000\noutput 2 0\n"});
     auto const back = parse_max_transit_times(serialize_max_transit_times(times));
-    EXPECT_TRUE(back.has_value() && back->size() == 2);
-    EXPECT_TRUE((*back)[0] == times[0] && (*back)[1] == times[1]);
+    EXPECT_TRUE(back.has_value() && (back->size() == 2));
+    EXPECT_TRUE(((*back)[0] == times[0]) && ((*back)[1] == times[1]));
 }
 
 TEST(max_transit_times_file, a_file_with_no_stream_holds_none)

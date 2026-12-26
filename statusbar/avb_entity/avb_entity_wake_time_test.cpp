@@ -96,10 +96,10 @@ TEST(wake_time, a_thread_reads_whole_wakes_in_order_while_another_tells)
     int64_t read = 0;
     std::thread reader{[&] {
         int64_t before = 0;
-        while (!done.load(std::memory_order_acquire) || (read == 0)) {
+        while ((!done.load(std::memory_order_acquire)) || (read == 0)) {
             int64_t const now = wake.ns();
             if (now != 0) {
-                torn += (((now - FIRST) % STEP) != 0) || (now < FIRST) || (now > FIRST + (WAKES * STEP)) ? 1 : 0;
+                torn += (((now - FIRST) % STEP) != 0) || (now < FIRST) || (now > (FIRST + (WAKES * STEP))) ? 1 : 0;
                 backwards += (now < before) ? 1 : 0;
                 before = now;
                 ++read;

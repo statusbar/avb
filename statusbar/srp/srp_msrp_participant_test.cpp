@@ -153,7 +153,7 @@ auto leaveall_types(std::span<uint8_t const> pdu) -> std::vector<uint8_t>
 {
     std::vector<uint8_t> types{};
     for (auto const& message : test_support::messages_carried(pdu)) {
-        if (!message.vectors.empty() && message.vectors.front().leave_all) {
+        if ((!message.vectors.empty()) && message.vectors.front().leave_all) {
             types.push_back(message.attribute_type);
         }
     }
@@ -240,7 +240,7 @@ auto vector_num_values(std::span<uint8_t const> pdu, AttributeType want) -> std:
     std::vector<uint16_t> out{};
     for (auto const& message : test_support::messages_carried(pdu)) {
         for (auto const& vector : message.vectors) {
-            if (message.attribute_type == static_cast<uint8_t>(want) && vector.number_of_values != 0) {
+            if ((message.attribute_type == static_cast<uint8_t>(want)) && (vector.number_of_values != 0)) {
                 out.push_back(vector.number_of_values);
             }
         }
@@ -614,7 +614,7 @@ TEST(msrp_participant, each_registrar_leaves_a_full_leave_time_after_its_own_lea
     auto const t1 = clock.advance(std::chrono::milliseconds(250));
     a.tick(t1);
     fab.deliver_a_to_b(b, t1);  // b's Registrar for 0x0001 enters Lv at t1
-    EXPECT_TRUE(b.next_deadline() <= t1 + std::chrono::milliseconds(1000));
+    EXPECT_TRUE(b.next_deadline() <= (t1 + std::chrono::milliseconds(1000)));
 
     a.withdraw_talker(make_stream_id(0x0002), clock.advance(std::chrono::milliseconds(500)));
     auto const t2 = clock.advance(std::chrono::milliseconds(250));
@@ -626,15 +626,15 @@ TEST(msrp_participant, each_registrar_leaves_a_full_leave_time_after_its_own_lea
     b.tick(clock.advance(std::chrono::milliseconds(350)));  // t1 + 1000: the first timer, not the second
     EXPECT_EQ(b.talker_advertise_count(), 1U);
     EXPECT_EQ(timer_left.size(), 1U);
-    EXPECT_TRUE(!timer_left.empty() && timer_left.front() == 0x0001);
-    EXPECT_TRUE(b.next_deadline() <= t2 + std::chrono::milliseconds(1000));
+    EXPECT_TRUE((!timer_left.empty()) && (timer_left.front() == 0x0001));
+    EXPECT_TRUE(b.next_deadline() <= (t2 + std::chrono::milliseconds(1000)));
 
     b.tick(clock.advance(std::chrono::milliseconds(300)));  // t1 + 1300: still only the first
     EXPECT_EQ(b.talker_advertise_count(), 1U);
     b.tick(clock.advance(std::chrono::milliseconds(350)));  // t2 + 1000: now the second
     EXPECT_EQ(b.talker_advertise_count(), 0U);
     EXPECT_EQ(timer_left.size(), 2U);
-    EXPECT_TRUE(timer_left.size() == 2 && timer_left.back() == 0x0002);
+    EXPECT_TRUE((timer_left.size() == 2) && (timer_left.back() == 0x0002));
 }
 
 TEST(msrp_participant, listener_declare_reaches_peer)
@@ -1554,7 +1554,7 @@ TEST(msrp_participant, a_changed_talker_advertise_leaves_the_old_value_before_de
     EXPECT_EQ(a.talker_advertise_count(), 1u);
     for (auto const& pdu : fab.a_to_b) {
         for (auto const& carried : talker_advertise_carried(pdu)) {
-            EXPECT_TRUE(carried.event == AttributeEvent::Mt || carried.event == AttributeEvent::In);
+            EXPECT_TRUE((carried.event == AttributeEvent::Mt) || (carried.event == AttributeEvent::In));
         }
     }
     fab.a_to_b.clear();
@@ -1570,8 +1570,8 @@ TEST(msrp_participant, a_changed_talker_advertise_leaves_the_old_value_before_de
         auto const carried = talker_advertise_carried(pdu);
         anew.insert(anew.end(), carried.begin(), carried.end());
     }
-    EXPECT_TRUE(!anew.empty() && anew.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!anew.empty() && anew.front().max_frame_size == 300U);
+    EXPECT_TRUE((!anew.empty()) && (anew.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!anew.empty()) && (anew.front().max_frame_size == 300U));
     EXPECT_EQ(a.talker_advertise_count(), 1u);
 }
 
@@ -1591,7 +1591,7 @@ auto all_talkers_carried(std::vector<std::vector<uint8_t>> const& pdus) -> std::
 /// Whether @p event declares its value: New, JoinIn or JoinMt.
 auto declares(AttributeEvent const event) -> bool
 {
-    return event == AttributeEvent::New || event == AttributeEvent::JoinIn || event == AttributeEvent::JoinMt;
+    return (event == AttributeEvent::New) || (event == AttributeEvent::JoinIn) || (event == AttributeEvent::JoinMt);
 }
 
 /// Participant @p a declares stream 1's Talker Advertise, sends it, withdraws
@@ -1603,7 +1603,7 @@ void declare_then_withdraw_stream_1(MsrpParticipant& a, Fabric& fab, TestClock c
     a.withdraw_talker(make_stream_id(1), clock.now);
     a.transmit_pending(clock.now);
     auto const sent = all_talkers_carried(fab.a_to_b);
-    EXPECT_TRUE(sent.size() == 2 && sent.back().event == AttributeEvent::Lv);
+    EXPECT_TRUE((sent.size() == 2) && (sent.back().event == AttributeEvent::Lv));
     fab.a_to_b.clear();
 }
 
@@ -1651,8 +1651,8 @@ TEST(msrp_participant, another_value_after_a_withdrawal_waits_two_leaveall_perio
     auto const anew = all_talkers_carried(fab.a_to_b);
     bool told_new = false;
     for (auto const& carried : anew) {
-        told_new = told_new || (carried.event == AttributeEvent::New && carried.max_frame_size == 300U);
-        EXPECT_TRUE(carried.max_frame_size == 300U || !declares(carried.event));
+        told_new = told_new || ((carried.event == AttributeEvent::New) && (carried.max_frame_size == 300U));
+        EXPECT_TRUE((carried.max_frame_size == 300U) || (!declares(carried.event)));
     }
     EXPECT_TRUE(told_new);
 }
@@ -1672,7 +1672,7 @@ TEST(msrp_participant, another_value_follows_the_lv_on_the_wire_by_no_less_than_
         TestClock clock{};
         a.start(clock.now);
         EXPECT_TRUE(is_success(a.declare_talker_advertise(make_talker_adv(1), clock.now)));
-        for (int step = 0; step < 300 + (offset_ms / 10); ++step) {
+        for (int step = 0; step < (300 + (offset_ms / 10)); ++step) {
             a.tick(clock.advance(std::chrono::milliseconds(10)));
         }
         fab.a_to_b.clear();
@@ -1683,18 +1683,18 @@ TEST(msrp_participant, another_value_follows_the_lv_on_the_wire_by_no_less_than_
         EXPECT_TRUE(is_success(a.declare_talker_advertise(after, clock.now)));
         std::optional<TimePoint> lv{};
         std::optional<TimePoint> anew{};
-        for (int step = 0; step < 4500 && !anew.has_value(); ++step) {
+        for (int step = 0; (step < 4500) && (!anew.has_value()); ++step) {
             a.tick(clock.advance(std::chrono::milliseconds(10)));
             for (auto const& carried : all_talkers_carried(fab.a_to_b)) {
-                lv = !lv.has_value() && carried.event == AttributeEvent::Lv ? std::optional{clock.now} : lv;
-                anew = carried.event == AttributeEvent::New && carried.max_frame_size == 300U ? std::optional{clock.now} : anew;
+                lv = (!lv.has_value()) && (carried.event == AttributeEvent::Lv) ? std::optional{clock.now} : lv;
+                anew = (carried.event == AttributeEvent::New) && (carried.max_frame_size == 300U) ? std::optional{clock.now} : anew;
             }
             fab.a_to_b.clear();
         }
         EXPECT_TRUE(lv.has_value() && anew.has_value());
         if (lv.has_value() && anew.has_value()) {
-            EXPECT_TRUE(*anew - *lv >= std::chrono::seconds(30) + std::chrono::milliseconds(100));
-            EXPECT_TRUE(*anew - *lv < std::chrono::seconds(32));  // and no longer than a LeaveAll pass makes it
+            EXPECT_TRUE((*anew - *lv) >= (std::chrono::seconds(30) + std::chrono::milliseconds(100)));
+            EXPECT_TRUE((*anew - *lv) < std::chrono::seconds(32));  // and no longer than a LeaveAll pass makes it
         }
     }
 }
@@ -1732,11 +1732,11 @@ TEST(msrp_participant, after_a_restart_another_value_than_the_old_runs_waits_two
     EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
     bool told_new = false;
     for (auto const& carried : all_talkers_carried(fab.a_to_b)) {
-        told_new = told_new || carried.event == AttributeEvent::New;
+        told_new = told_new || (carried.event == AttributeEvent::New);
     }
     EXPECT_TRUE(told_new);
     auto const* const declared = a.find_talker_advertise(make_stream_id(1));
-    EXPECT_TRUE(declared != nullptr && declared->destination_address == changed.destination_address);
+    EXPECT_TRUE((declared != nullptr) && (declared->destination_address == changed.destination_address));
 }
 
 // The value the old run declared is the same registration in the new run: it
@@ -1756,7 +1756,7 @@ TEST(msrp_participant, after_a_restart_the_old_runs_value_is_declared_at_once)
         EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
         a.transmit_pending(clock.now);
         auto const sent = all_talkers_carried(fab.a_to_b);
-        EXPECT_TRUE(!sent.empty() && sent.front().event == AttributeEvent::New);
+        EXPECT_TRUE((!sent.empty()) && (sent.front().event == AttributeEvent::New));
     }
 }
 
@@ -1779,7 +1779,7 @@ TEST(msrp_participant, a_hold_after_a_restart_ends_by_itself_and_then_any_value_
     EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
     a.transmit_pending(clock.now);
     auto const sent = all_talkers_carried(fab.a_to_b);
-    EXPECT_TRUE(!sent.empty() && sent.front().event == AttributeEvent::New && sent.front().max_frame_size == 300U);
+    EXPECT_TRUE((!sent.empty()) && (sent.front().event == AttributeEvent::New) && (sent.front().max_frame_size == 300U));
 }
 
 // A wait is running from the moment the old run's value is told, a value
@@ -1826,7 +1826,7 @@ TEST(msrp_participant, a_hold_told_for_a_stream_this_run_has_declared_is_ignored
     older.max_frame_size = 300;
     EXPECT_TRUE(is_success(a.hold_talker_value_after_restart(older, clock.now)));
     auto const* const declared = a.find_talker_advertise(make_stream_id(1));
-    EXPECT_TRUE(declared != nullptr && declared->max_frame_size.get() == make_talker_adv(1).max_frame_size.get());
+    EXPECT_TRUE((declared != nullptr) && (declared->max_frame_size.get() == make_talker_adv(1).max_frame_size.get()));
     EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
 }
 
@@ -1847,8 +1847,8 @@ TEST(msrp_participant, the_withdrawn_value_may_be_declared_again_at_once)
     EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
     a.transmit_pending(clock.now);
     auto const back = all_talkers_carried(fab.a_to_b);
-    EXPECT_TRUE(back.size() == 1 && declares(back.front().event));
-    EXPECT_TRUE(back.size() == 1 && back.front().max_frame_size == 150U);
+    EXPECT_TRUE((back.size() == 1) && declares(back.front().event));
+    EXPECT_TRUE((back.size() == 1) && (back.front().max_frame_size == 150U));
 
     // And with the old value declared again the wait is over: a change from
     // here is an ordinary change of a declared value.
@@ -1880,8 +1880,8 @@ TEST(msrp_participant, after_the_wait_another_value_is_declared_at_once_and_an_u
     EXPECT_FALSE(a.talker_change_pending(make_stream_id(1)));
     a.transmit_pending(clock.now);
     auto const sent = all_talkers_carried(fab.a_to_b);
-    EXPECT_TRUE(sent.size() == 1 && sent.front().event == AttributeEvent::New);
-    EXPECT_TRUE(sent.size() == 1 && sent.front().max_frame_size == 300U);
+    EXPECT_TRUE((sent.size() == 1) && (sent.front().event == AttributeEvent::New));
+    EXPECT_TRUE((sent.size() == 1) && (sent.front().max_frame_size == 300U));
 }
 
 // A change whose old value has already left keeps its wait through a
@@ -2111,16 +2111,16 @@ TEST(msrp_participant, a_talker_advertise_whose_latency_would_increase_becomes_a
     std::vector<CarriedFailed> failed{};
     for (auto const& pdu : fab.a_to_b) {
         for (auto const& carried : talker_advertise_carried(pdu)) {
-            advertise_left = advertise_left || carried.event == AttributeEvent::Lv;
+            advertise_left = advertise_left || (carried.event == AttributeEvent::Lv);
         }
         auto const f = talker_failed_carried(pdu);
         failed.insert(failed.end(), f.begin(), f.end());
     }
     EXPECT_TRUE(advertise_left);
     EXPECT_EQ(failed.size(), 1u);
-    EXPECT_TRUE(!failed.empty() && failed.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!failed.empty() && failed.front().failure_code == 7);
-    EXPECT_TRUE(!failed.empty() && failed.front().accumulated_latency == 2'000'000U);
+    EXPECT_TRUE((!failed.empty()) && (failed.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!failed.empty()) && (failed.front().failure_code == 7));
+    EXPECT_TRUE((!failed.empty()) && (failed.front().accumulated_latency == 2'000'000U));
     EXPECT_TRUE(a.find_talker_failed(make_stream_id(1)) != nullptr);
 }
 
@@ -2179,11 +2179,11 @@ TEST(msrp_participant, a_latency_that_grew_is_advertised_new_two_leaveall_period
     EXPECT_EQ(a.find_talker_advertise(make_stream_id(1))->accumulated_latency.get(), 2'000'000U);
     bool told_new = false;
     for (auto const& carried : all_talkers_carried(fab.a_to_b)) {
-        told_new = told_new || carried.event == AttributeEvent::New;
+        told_new = told_new || (carried.event == AttributeEvent::New);
     }
     EXPECT_TRUE(told_new);
     auto const failed = all_failed_carried(fab.a_to_b);
-    EXPECT_TRUE(!failed.empty() && failed.back().event == AttributeEvent::Lv);
+    EXPECT_TRUE((!failed.empty()) && (failed.back().event == AttributeEvent::Lv));
 }
 
 TEST(msrp_participant, instant_leave_retires_a_withdrawn_registration_on_arrival)
@@ -2217,7 +2217,7 @@ TEST(msrp_participant, instant_leave_retires_a_withdrawn_registration_on_arrival
     fab.deliver_a_to_b(b, t1);
     // Told on arrival; the registration is gone without a leavetimer.
     EXPECT_EQ(left.size(), 1U);
-    EXPECT_TRUE(!left.empty() && left.front() == 0x0001);
+    EXPECT_TRUE((!left.empty()) && (left.front() == 0x0001));
 }
 
 TEST(msrp_participant, a_same_value_redeclaration_sends_no_leave)
@@ -2303,7 +2303,7 @@ TEST(msrp_participant, a_leaveall_between_the_leave_and_the_new_declares_nothing
     // Table 10-3's LO answers the LeaveAll with an Mt, which declares nothing.
     for (auto const& pdu : fab.a_to_b) {
         for (auto const& carried : talker_advertise_carried(pdu)) {
-            EXPECT_TRUE(carried.event == AttributeEvent::Mt || carried.event == AttributeEvent::In);
+            EXPECT_TRUE((carried.event == AttributeEvent::Mt) || (carried.event == AttributeEvent::In));
         }
     }
     EXPECT_TRUE(a.talker_change_pending(make_stream_id(1)));
@@ -2331,7 +2331,7 @@ TEST(msrp_participant, a_leaveall_with_nothing_declared_carries_an_empty_vector_
     expected.push_back(0x00);
     expected.push_back(0x00);  // message EndMark
     EXPECT_EQ(fab.a_to_b.size(), 1U);
-    EXPECT_TRUE(!fab.a_to_b.empty() && fab.a_to_b.front() == expected);
+    EXPECT_TRUE((!fab.a_to_b.empty()) && (fab.a_to_b.front() == expected));
 }
 
 // The first declaration of an attribute the port was not declaring is told
@@ -2364,10 +2364,10 @@ TEST(msrp_participant, a_first_declaration_is_told_new)
     auto const faileds = talker_failed_carried(pdu);
     auto const listeners = test_support::listener_carried(std::span<uint8_t const>(pdu));
     auto const domains = domain_carried(pdu);
-    EXPECT_TRUE(talkers.size() == 1 && talkers.front().event == AttributeEvent::New);
-    EXPECT_TRUE(faileds.size() == 1 && faileds.front().event == AttributeEvent::New);
-    EXPECT_TRUE(listeners.size() == 1 && listeners.front().event == AttributeEvent::New);
-    EXPECT_TRUE(domains.size() == 1 && domains.front().event == AttributeEvent::New);
+    EXPECT_TRUE((talkers.size() == 1) && (talkers.front().event == AttributeEvent::New));
+    EXPECT_TRUE((faileds.size() == 1) && (faileds.front().event == AttributeEvent::New));
+    EXPECT_TRUE((listeners.size() == 1) && (listeners.front().event == AttributeEvent::New));
+    EXPECT_TRUE((domains.size() == 1) && (domains.front().event == AttributeEvent::New));
 }
 
 // A Listener's Declaration Type changes under the StreamID the port already
@@ -2394,34 +2394,34 @@ TEST(msrp_participant, a_listener_whose_declaration_type_changes_sends_it_as_a_j
         return carried;
     };
     auto const is_join = [](AttributeEvent const event) {
-        return event == AttributeEvent::JoinMt || event == AttributeEvent::JoinIn;
+        return (event == AttributeEvent::JoinMt) || (event == AttributeEvent::JoinIn);
     };
 
     EXPECT_TRUE(is_success(a.declare_listener(sid, ListenerDeclaration::AskingFailed, clock.now)));
     auto const first = settle();
-    EXPECT_TRUE(!first.empty() && first.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!first.empty() && first.front().declaration == ListenerDeclaration::AskingFailed);
+    EXPECT_TRUE((!first.empty()) && (first.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!first.empty()) && (first.front().declaration == ListenerDeclaration::AskingFailed));
     // Settled: the declaration is re-asserted as a Join, no longer as New.
-    EXPECT_TRUE(!first.empty() && is_join(first.back().event));
+    EXPECT_TRUE((!first.empty()) && is_join(first.back().event));
 
     EXPECT_TRUE(is_success(a.declare_listener(sid, ListenerDeclaration::Ready, clock.now)));
     a.transmit_pending(clock.now);
     auto const upgraded = settle();
-    EXPECT_TRUE(!upgraded.empty() && is_join(upgraded.front().event));
-    EXPECT_TRUE(!upgraded.empty() && upgraded.front().declaration == ListenerDeclaration::Ready);
+    EXPECT_TRUE((!upgraded.empty()) && is_join(upgraded.front().event));
+    EXPECT_TRUE((!upgraded.empty()) && (upgraded.front().declaration == ListenerDeclaration::Ready));
     EXPECT_EQ(a.listener_count(), 1u);
 
     EXPECT_TRUE(is_success(a.declare_listener(sid, ListenerDeclaration::AskingFailed, clock.now)));
     a.transmit_pending(clock.now);
     auto const downgraded = settle();
-    EXPECT_TRUE(!downgraded.empty() && is_join(downgraded.front().event));
-    EXPECT_TRUE(!downgraded.empty() && downgraded.front().declaration == ListenerDeclaration::AskingFailed);
+    EXPECT_TRUE((!downgraded.empty()) && is_join(downgraded.front().event));
+    EXPECT_TRUE((!downgraded.empty()) && (downgraded.front().declaration == ListenerDeclaration::AskingFailed));
 
     // One attribute throughout, never left, and New only while it was new.
     for (auto const& carried : everything) {
         EXPECT_EQ(carried.unique_id, 0x0051);
         EXPECT_TRUE(carried.event != AttributeEvent::Lv);
-        EXPECT_TRUE(carried.event != AttributeEvent::New || carried.declaration == ListenerDeclaration::AskingFailed);
+        EXPECT_TRUE((carried.event != AttributeEvent::New) || (carried.declaration == ListenerDeclaration::AskingFailed));
     }
 }
 
@@ -2442,7 +2442,7 @@ TEST(msrp_participant, a_peer_listener_whose_type_changes_with_a_join_is_reporte
     int leaves = 0;
     Observer obs{};
     obs.on_listener = [&](tsn::StreamId const&, ListenerDeclaration const decl, Operation) {
-        if (reported.empty() || reported.back() != decl) {
+        if (reported.empty() || (reported.back() != decl)) {
             reported.push_back(decl);
         }
     };
@@ -2491,13 +2491,13 @@ TEST(msrp_participant, a_declaration_made_again_after_its_leave_went_out_is_new)
     a.withdraw_listener(sid, clock.now);
     a.transmit_pending(clock.now);  // the Lv goes out; no reclaim sweep runs here
     auto const left = test_support::listener_carried(fab.a_to_b);
-    EXPECT_TRUE(left.size() == 1 && left.front().event == AttributeEvent::Lv);
+    EXPECT_TRUE((left.size() == 1) && (left.front().event == AttributeEvent::Lv));
     fab.a_to_b.clear();
 
     EXPECT_TRUE(is_success(a.declare_listener(sid, ListenerDeclaration::Ready, clock.now)));
     a.transmit_pending(clock.now);
     auto const again = test_support::listener_carried(fab.a_to_b);
-    EXPECT_TRUE(again.size() == 1 && again.front().event == AttributeEvent::New);
+    EXPECT_TRUE((again.size() == 1) && (again.front().event == AttributeEvent::New));
 }
 
 // A declaration no peer ever declared back has a Registrar that never saw an
@@ -2523,7 +2523,7 @@ TEST(msrp_participant, a_withdrawn_declaration_is_reclaimed_once_its_leave_has_g
         a.tick(clock.advance(std::chrono::milliseconds(250)));
     }
     auto const sent = test_support::listener_carried(fab.a_to_b);
-    EXPECT_TRUE(sent.size() == 1 && sent.front().event == AttributeEvent::Lv);
+    EXPECT_TRUE((sent.size() == 1) && (sent.front().event == AttributeEvent::Lv));
     EXPECT_EQ(a.listener_count(), 0u);
 }
 
@@ -2640,9 +2640,9 @@ void expect_new_twice_then_joinmt(std::vector<TimedEvent> const& events)
     }
     EXPECT_EQ(events[0].event, AttributeEvent::New);
     EXPECT_EQ(events[1].event, AttributeEvent::New);
-    EXPECT_TRUE(events[1].at - events[0].at == std::chrono::milliseconds(200));
+    EXPECT_TRUE((events[1].at - events[0].at) == std::chrono::milliseconds(200));
     EXPECT_EQ(events[2].event, AttributeEvent::JoinMt);
-    EXPECT_TRUE(events[2].at - events[1].at <= std::chrono::milliseconds(1200));
+    EXPECT_TRUE((events[2].at - events[1].at) <= std::chrono::milliseconds(1200));
 }
 
 }  // namespace
@@ -2710,7 +2710,7 @@ TEST(msrp_end_station, e2_7_a_leaveall_comes_every_ten_to_fifteen_seconds_with_t
     EXPECT_TRUE(leavealls.size() >= 7);
     auto previous = started;
     for (auto const at : leavealls) {
-        EXPECT_TRUE(at - previous >= std::chrono::seconds(10) && at - previous <= std::chrono::seconds(15));
+        EXPECT_TRUE(((at - previous) >= std::chrono::seconds(10)) && ((at - previous) <= std::chrono::seconds(15)));
         previous = at;
     }
 }
@@ -2737,7 +2737,7 @@ TEST(msrp_end_station, e2_7_after_a_received_leaveall_the_domain_is_sent_twice_w
     std::optional<TimePoint> peer_leaveall{};
     size_t delivered = 0;
     // The peer's LeaveAll comes 10 to 15 s after its start.
-    for (int i = 0; i < 1600 && !peer_leaveall.has_value(); ++i) {
+    for (int i = 0; (i < 1600) && (!peer_leaveall.has_value()); ++i) {
         auto const now = clock.advance(std::chrono::milliseconds(10));
         peer.tick(now);
         a.tick(now);
@@ -2757,8 +2757,8 @@ TEST(msrp_end_station, e2_7_after_a_received_leaveall_the_domain_is_sent_twice_w
         }
     }
     EXPECT_EQ(domains.size(), 2u);
-    EXPECT_TRUE(domains.size() == 2 && domains[0] == *peer_leaveall);
-    EXPECT_TRUE(domains.size() == 2 && domains[1] - domains[0] <= std::chrono::milliseconds(200));
+    EXPECT_TRUE((domains.size() == 2) && (domains[0] == *peer_leaveall));
+    EXPECT_TRUE((domains.size() == 2) && ((domains[1] - domains[0]) <= std::chrono::milliseconds(200)));
 }
 
 // AVnu 35.e3.1 and 35.e3.2: a Talker Advertise is indicated once, however many
@@ -3179,9 +3179,9 @@ TEST(msrp_participant, a_held_value_is_declared_as_its_hold_ends_when_only_the_p
     EXPECT_TRUE(is_success(a.declare_talker_advertise(new_value, clock.now)));
     auto const peer_leaveall = build_leave_all_pdu(AttributeType::TalkerAdvertise);
     auto run_until = [&](std::chrono::milliseconds const until) {
-        while (clock.now - started_at < until) {
+        while ((clock.now - started_at) < until) {
             a.tick(clock.advance(std::chrono::milliseconds(125)));
-            if ((clock.now - started_at) % std::chrono::seconds(9) == std::chrono::milliseconds(0)) {
+            if (((clock.now - started_at) % std::chrono::seconds(9)) == std::chrono::milliseconds(0)) {
                 a.receive_pdu(peer_leaveall, clock.now);  // restarts our leavealltimer each time
             }
         }
@@ -3198,7 +3198,7 @@ TEST(msrp_participant, a_held_value_is_declared_as_its_hold_ends_when_only_the_p
     bool declared_new = false;
     for (auto const& pdu : fab.a_to_b) {
         for (auto const& carried : talker_advertise_carried(pdu)) {
-            declared_new = declared_new || carried.event == AttributeEvent::New;
+            declared_new = declared_new || (carried.event == AttributeEvent::New);
         }
     }
     EXPECT_TRUE(declared_new);
@@ -3219,7 +3219,7 @@ TEST(msrp_participant, a_settled_declaration_goes_out_again_only_with_a_leaveall
         a.tick(clock.advance(std::chrono::milliseconds(50)));
     }
     fab.a_to_b.clear();
-    EXPECT_TRUE(a.next_deadline() - clock.now > std::chrono::seconds(5));  // no periodictimer running
+    EXPECT_TRUE((a.next_deadline() - clock.now) > std::chrono::seconds(5));  // no periodictimer running
 
     // 1 s to 9.5 s: short of the earliest LeaveAll (LeaveAllTime 10 s).
     for (int i = 0; i < 170; ++i) {
@@ -3247,10 +3247,10 @@ TEST(msrp_participant, a_start_leaves_no_periodictimer_running)
     MsrpParticipant a{test_msrp_config(), 0xaa12};
     TestClock clock{};
     a.start(clock.now);
-    EXPECT_TRUE(a.next_deadline() - clock.now > std::chrono::seconds(5));
+    EXPECT_TRUE((a.next_deadline() - clock.now) > std::chrono::seconds(5));
     a.stop();
     a.start(clock.advance(std::chrono::seconds(1)));
-    EXPECT_TRUE(a.next_deadline() - clock.now > std::chrono::seconds(5));
+    EXPECT_TRUE((a.next_deadline() - clock.now) > std::chrono::seconds(5));
 }
 
 //
@@ -3677,12 +3677,12 @@ TEST(msrp_participant, a_leave_skipped_for_space_rides_the_next_pdu)
     // The Talker Advertises need three passes to settle; the Talker Failed
     // message rides the first PDU with room for it, Lv intact.
     std::optional<AttributeEvent> lv_seen{};
-    for (int i = 0; i < 4 && !lv_seen.has_value(); ++i) {
+    for (int i = 0; (i < 4) && (!lv_seen.has_value()); ++i) {
         fab.a_to_b.clear();
         a.tick(clock.advance(std::chrono::milliseconds(250)));
         lv_seen = talker_failed_event(fab.a_to_b, 0x0777);
     }
-    EXPECT_TRUE(lv_seen.has_value() && *lv_seen == AttributeEvent::Lv);
+    EXPECT_TRUE(lv_seen.has_value() && (*lv_seen == AttributeEvent::Lv));
 }
 
 //
@@ -3723,7 +3723,7 @@ auto run_two_msrp_on_a_lan(int const seconds) -> MsrpLanTraffic
     (void)a.declare_domain(make_domain(3, 2), clock.now);
     (void)b.declare_domain(make_domain(3, 2), clock.now);
     (void)a.declare_talker_advertise(make_talker_adv(0xA001), clock.now);
-    for (int ms = 0; ms < (seconds + 20) * 1000; ms += 10) {
+    for (int ms = 0; ms < ((seconds + 20) * 1000); ms += 10) {
         counting = ms >= 20'000;
         auto const t = clock.advance(std::chrono::milliseconds{10});
         a.tick(t);
@@ -3731,7 +3731,7 @@ auto run_two_msrp_on_a_lan(int const seconds) -> MsrpLanTraffic
         b.tick(t);
         fab.deliver_b_to_a(a, t);
         bool const registered = b.find_registered_talker_advertise(make_stream_id(0xA001)) != nullptr;
-        seen.talker_stayed_registered = seen.talker_stayed_registered && (!counting || registered);
+        seen.talker_stayed_registered = seen.talker_stayed_registered && ((!counting) || registered);
     }
     return seen;
 }
@@ -3744,9 +3744,9 @@ TEST(msrp_quiet_opportunity, two_on_one_lan_do_not_answer_each_other)
     // optional Joins of everything declared, about three PDUs a second from
     // each, for ever. What is left is each one's LeaveAll.
     auto const seen = run_two_msrp_on_a_lan(60);
-    EXPECT_TRUE(seen.from_a >= 4 && seen.from_a <= 80);
+    EXPECT_TRUE((seen.from_a >= 4) && (seen.from_a <= 80));
     EXPECT_TRUE(seen.from_b <= 80);
-    EXPECT_TRUE(seen.from_a + seen.from_b <= 140);
+    EXPECT_TRUE((seen.from_a + seen.from_b) <= 140);
     EXPECT_TRUE(seen.talker_stayed_registered);  // A's stream stayed registered at B throughout
 }
 
@@ -3768,7 +3768,7 @@ TEST(msrp_quiet_opportunity, an_opportunity_nobody_asked_for_sends_nothing)
         a.tick(t);
         peer.tick(t);
     }
-    EXPECT_TRUE(!fab.a_to_b.empty() && !fab.b_to_a.empty());
+    EXPECT_TRUE((!fab.a_to_b.empty()) && (!fab.b_to_a.empty()));
     auto const heard = fab.b_to_a.back();
     fab.a_to_b.clear();
 
@@ -3850,7 +3850,7 @@ TEST(msrp_participant, an_lv_for_another_destination_leaves_the_registered_talke
     rig.receive(talker_message(other, AttributeEvent::Lv));
     auto const* registered = rig.p.find_registered_talker_advertise(ta.stream_id);
     EXPECT_NE(registered, nullptr);
-    EXPECT_TRUE(registered != nullptr && registered->destination_address == ta.destination_address);
+    EXPECT_TRUE((registered != nullptr) && (registered->destination_address == ta.destination_address));
     EXPECT_EQ(rig.leaves, 0);
     rig.receive(talker_message(ta, AttributeEvent::Lv));
     EXPECT_EQ(rig.p.find_registered_talker_advertise(ta.stream_id), nullptr);
@@ -3927,7 +3927,7 @@ TEST(msrp_participant, a_link_restart_forgets_the_registrations_and_declares_aga
     b.subscribe(obs);
 
     b.restart_port(clock.advance(std::chrono::milliseconds(1)));
-    EXPECT_TRUE(left.has_value() && *left == sid);
+    EXPECT_TRUE(left.has_value() && (*left == sid));
     EXPECT_TRUE(b.find_registered_talker_advertise(sid) == nullptr);
     EXPECT_TRUE(any_has_leaveall(fab.b_to_a));                       // sent in restart_port, no tick
     EXPECT_TRUE(any_declares(fab.b_to_a, AttributeType::Listener));  // our declaration again

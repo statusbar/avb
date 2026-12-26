@@ -25,10 +25,10 @@ constexpr RawTimePoint RAW{Nanoseconds{77 * SECOND}};
 
 // A reading of the reactor's clock and its time point are the same instant, both ways.
 static_assert(reactor_time(0) == sm::TimePoint{});
-static_assert(reactor_ns(reactor_time(5 * SECOND)) == 5 * SECOND);
+static_assert(reactor_ns(reactor_time(5 * SECOND)) == (5 * SECOND));
 static_assert(reactor_ns(reactor_time(-1)) == -1);
 static_assert(reactor_ns(reactor_time(LAST_NS)) == LAST_NS);
-static_assert(reactor_time(5 * SECOND) - reactor_time(3 * SECOND) == std::chrono::seconds{2});
+static_assert((reactor_time(5 * SECOND) - reactor_time(3 * SECOND)) == std::chrono::seconds{2});
 
 static_assert(reactor_time(LAST_NS) == sm::TimePoint::max());
 static_assert(reactor_ns(sm::TimePoint::min()) == std::numeric_limits<int64_t>::min());

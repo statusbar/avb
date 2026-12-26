@@ -171,7 +171,7 @@ TEST(tone_create, the_main_loop_sees_each_avb_interface)
     EXPECT_TRUE(entity_net_handlers(tone, 1) == nullptr);  // not started
 
     auto one = AvbEntityToneGenerator::create(make_config_with_blob(load_file(entity_tone_bin_path())));
-    EXPECT_TRUE(one.has_value() && avb_interfaces_of(**one) == 1);
+    EXPECT_TRUE(one.has_value() && (avb_interfaces_of(**one) == 1));
 }
 
 TEST(tone_create, empty_blob_fails)
@@ -286,7 +286,7 @@ TEST(tone_gate, crf_gates_independently_of_audio_streams)
     auto const* crf_stream = comps.acmp_talker.get_stream(k_crf);
     EXPECT_NE(aaf_stream, nullptr);
     EXPECT_NE(crf_stream, nullptr);
-    if (aaf_stream == nullptr || crf_stream == nullptr) {
+    if ((aaf_stream == nullptr) || (crf_stream == nullptr)) {
         return;
     }
     auto const as_stream_id = [](Eui64 const& e) {

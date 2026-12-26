@@ -1466,8 +1466,8 @@ TEST(gptp_time_bridge, to_gptp_rated_extrapolates_using_rate_offset)
 
     int64_t const ppt = b.rate_offset_ppt();
     // ppt should be about 1e6 (1 ppm). Allow ±100 for round-off.
-    EXPECT_TRUE(ppt > 1'000'000 - 100);
-    EXPECT_TRUE(ppt < 1'000'000 + 100);
+    EXPECT_TRUE(ppt > (1'000'000 - 100));
+    EXPECT_TRUE(ppt < (1'000'000 + 100));
 
     // Now query: what does app=2'000'000'000 (1 s after anchor) project to?
     // Without rate compensation: 2e9 + 1000 = 2'000'001'000
@@ -1498,7 +1498,7 @@ TEST(gptp_time_bridge, from_gptp_rated_inverts_to_gptp_rated_within_tolerance)
     int64_t const start_app = 2'000'000'000;
     int64_t const round_trip = from_gptp_rated_ns(b, to_gptp_rated_ns(b, start_app));
     int64_t const err = round_trip - start_app;
-    EXPECT_TRUE(err >= -2 && err <= 2);
+    EXPECT_TRUE((err >= -2) && (err <= 2));
 }
 
 TEST(gptp_time_bridge, phase_step_does_not_spike_rate)

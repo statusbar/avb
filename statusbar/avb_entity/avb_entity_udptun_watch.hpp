@@ -58,7 +58,7 @@ template <UdptunTimePoint TimePoint>
         return true;
     }
     auto const since = realtime::checked_subtract(now.time_since_epoch(), mark->time_since_epoch());
-    return !since.has_value() || (*since > limit);
+    return (!since.has_value()) || (*since > limit);
 }
 
 /// The media thread's marks on one tunnel socket: when it came into use, when the peer was last
@@ -97,7 +97,7 @@ class UdptunTunnelWatch
     /// is @p streaming: its audio keeps the pinhole open.
     [[nodiscard]] constexpr auto take_keepalive(bool const streaming, TunnelInstant const now) noexcept -> bool
     {
-        if (streaming || !udptun_longer_than(last_keepalive_, now, KEEPALIVE_GAP)) {
+        if (streaming || (!udptun_longer_than(last_keepalive_, now, KEEPALIVE_GAP))) {
             return false;
         }
         last_keepalive_ = now;
@@ -182,7 +182,7 @@ class UdptunEgressHeal
         if (real_frames != play_baseline_) {
             return played(now, real_frames);
         }
-        if (!udptun_within(last_audio_, now, AUDIO_WINDOW) || !udptun_longer_than(last_play_, now, SILENT_LIMIT)) {
+        if ((!udptun_within(last_audio_, now, AUDIO_WINDOW)) || (!udptun_longer_than(last_play_, now, SILENT_LIMIT))) {
             return Verdict::healthy;
         }
         last_play_ = now;  // the wait before the next look

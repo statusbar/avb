@@ -69,11 +69,11 @@ std::string type_segment(std::uint16_t type)
 /// MEYER_FAN_STATUS / JDKS_IPV4_PARAMETERS), else the EUI-64 as 16 hex
 /// digits — never a non-identifying placeholder.
 std::string control_type_segment(ieee::Eui64 const& type)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto name = control_type_name(type);
     bool identifying = !name.empty();
     for (char c : name) {
-        if (!(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_') {
+        if ((!((c >= 'A') && (c <= 'Z'))) && (!((c >= 'a') && (c <= 'z'))) && (!((c >= '0') && (c <= '9'))) && (c != '_')) {
             identifying = false;
             break;
         }
@@ -81,10 +81,10 @@ std::string control_type_segment(ieee::Eui64 const& type)
     std::string lowered;
     if (identifying) {
         for (char c : name) {
-            lowered.push_back(c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c);
+            lowered.push_back((c >= 'A') && (c <= 'Z') ? char(c - 'A' + 'a') : c);
         }
-        if (lowered == "reserved" || lowered == "vendor" || lowered == "vendor_defined" || lowered == "unknown" ||
-            lowered == "expansion") {
+        if ((lowered == "reserved") || (lowered == "vendor") || (lowered == "vendor_defined") || (lowered == "unknown") ||
+            (lowered == "expansion")) {
             identifying = false;
         }
     }
@@ -148,10 +148,10 @@ struct Walker
     void claim_controls(std::uint16_t config, std::string const& owner, std::uint16_t base, std::uint16_t count)
     {
         std::map<std::string, unsigned> ordinals;
-        for (std::uint16_t i = 0; i < count; ++i) {
+        for (std::uint16_t i = 0; i < count; ++i) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
             auto index = std::uint16_t(base + i);
             auto const* raw = find(config, DESCRIPTOR_CONTROL, index);
-            if (raw == nullptr || symbols.contains(Key{config, DESCRIPTOR_CONTROL, index})) {
+            if ((raw == nullptr) || symbols.contains(Key{config, DESCRIPTOR_CONTROL, index})) {
                 continue;
             }
             DescriptorControl c;
@@ -209,7 +209,7 @@ struct Walker
             }
             auto port_symbol = unit_symbol + "/" + segment + std::to_string(p);
             (void)claim(config, port_type, port_index, port_symbol);
-            if (port_type == DESCRIPTOR_STREAM_PORT_INPUT || port_type == DESCRIPTOR_STREAM_PORT_OUTPUT) {
+            if ((port_type == DESCRIPTOR_STREAM_PORT_INPUT) || (port_type == DESCRIPTOR_STREAM_PORT_OUTPUT)) {
                 DescriptorStreamPort port;
                 span_load_padded(port, raw->bytes);
                 claim_controls(config, port_symbol, port.base_control.get(), port.number_of_controls.get());
@@ -401,7 +401,7 @@ struct Walker
             return raw;
         }
         for (auto const& [key, candidate] : by_key) {
-            if (std::get<0>(key) == config && std::get<1>(key) == DESCRIPTOR_CONFIGURATION) {
+            if ((std::get<0>(key) == config) && (std::get<1>(key) == DESCRIPTOR_CONFIGURATION)) {
                 return candidate;
             }
         }
@@ -430,7 +430,7 @@ struct Walker
     /// has claimed.
     bool unclaimed(Key const& key, std::uint16_t config, std::uint16_t type) const
     {
-        return std::get<0>(key) == config && std::get<1>(key) == type && !symbols.contains(key);
+        return (std::get<0>(key) == config) && (std::get<1>(key) == type) && (!symbols.contains(key));
     }
 
     /// The configuration's own CONTROL_BLOCKs. descriptor_counts declares
@@ -498,7 +498,7 @@ struct Walker
 }  // namespace
 
 std::vector<AemSymbol> derive_aem_symbols(std::span<AemRawDescriptor const> descriptors)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     Walker w{descriptors, {}, {}};
     for (auto const& d : descriptors) {
         w.by_key[{d.configuration, d.descriptor_type, d.descriptor_index}] = &d;
@@ -533,8 +533,8 @@ std::vector<AemSymbol> derive_aem_symbols(std::span<AemRawDescriptor const> desc
     }
     for (auto const& [key, raw] : w.by_key) {
         auto [config, type, index] = key;
-        if (type == DESCRIPTOR_JACK_INPUT || type == DESCRIPTOR_JACK_OUTPUT || type == DESCRIPTOR_AVB_INTERFACE ||
-            type == DESCRIPTOR_PTP_INSTANCE) {
+        if ((type == DESCRIPTOR_JACK_INPUT) || (type == DESCRIPTOR_JACK_OUTPUT) || (type == DESCRIPTOR_AVB_INTERFACE) ||
+            (type == DESCRIPTOR_PTP_INSTANCE)) {
             w.walk_config_owner(config, "cfg" + std::to_string(config), type, index);
         }
     }

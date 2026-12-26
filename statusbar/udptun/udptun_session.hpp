@@ -449,7 +449,7 @@ template <Codec C>
         return false;
     }
     bool const ours = is_self_role(codec.classify(pkt, ctx.my_pair_id));
-    return !ours || (ctx.self_timeline == nullptr) || ctx.self_timeline->measurable(codec.sequence(pkt), rx_wire.epoch);
+    return (!ours) || (ctx.self_timeline == nullptr) || ctx.self_timeline->measurable(codec.sequence(pkt), rx_wire.epoch);
 }
 
 /// The figure a packet of @p role is recorded with: for one of our own,
@@ -461,7 +461,7 @@ template <Codec C>
     -> std::optional<realtime::Nanoseconds>
 {
     auto const own = time_on_the_way(presentation_time, rx_wire, realtime::Nanoseconds{ctx.worst_case_latency_ns});
-    if (is_self_role(role) || !own.has_value()) {
+    if (is_self_role(role) || (!own.has_value())) {
         return own;
     }
     return realtime::checked_add(*own, realtime::Nanoseconds{ctx.peer_tai_offset_ns});
@@ -601,7 +601,7 @@ struct TakenDatagram
     // legitimate sender is the configured peer. Drop anything else
     // before it reaches the parser — this is the primary defense
     // against off-path injection on the public-internet socket.
-    if (ctx.source_gate_enabled && !same_host(src, ctx.peer)) {
+    if (ctx.source_gate_enabled && (!same_host(src, ctx.peer))) {
         ctx.tracker.increment_dropped_invalid();
         return false;
     }
@@ -932,7 +932,7 @@ class Session
         auto const earliest = earlier_deadline(tx_timer_.next_deadline(), report_timer_.next_deadline());
         int const timeout_ms = deadline_to_poll_timeout_ms(realtime::read_monotonic_raw(), earliest, /*max_ms=*/100);
         int const rv = ::poll(fds.data(), fds.size(), timeout_ms);
-        return !(rv < 0 && errno == EINTR);
+        return !((rv < 0) && (errno == EINTR));
     }
 
     /// One pass over what poll() found: the time reference does its own
@@ -1042,7 +1042,7 @@ class Session
     [[nodiscard]] auto wait_until_ready(statusbar::itc::StopToken& stop) -> bool
     {
         RxContext const rx_ctx = build_rx_context();
-        while (!stop.stop_requested() && !reference_->ready()) {
+        while ((!stop.stop_requested()) && (!reference_->ready())) {
             warmup_poll_once(rx_ctx);
         }
         return !stop.stop_requested();
@@ -1085,7 +1085,7 @@ class Session
         }
         bool const usable = drain_ready(rx_ctx);
         periodic_samples(realtime::read_monotonic_raw());
-        if (tx_interval_ns > 0 && usable) {
+        if ((tx_interval_ns > 0) && usable) {
             send_if_due(tx_ctx, rx_ctx);
         }
         duration_gate(event, monitor_ptr, stop, *tripwire_start_ns);
@@ -1150,7 +1150,7 @@ class Session
         statusbar::itc::StopToken& stop,
         int64_t const tripwire_start_ns)
     {
-        if (monitor_ptr != nullptr && tripwire_start_ns != 0 && !stop.stop_requested() && clock_gate_.usable()) {
+        if ((monitor_ptr != nullptr) && (tripwire_start_ns != 0) && (!stop.stop_requested()) && clock_gate_.usable()) {
             (void)observe_duration_and_handle_tripwire(*monitor_ptr, event, tripwire_start_ns);
         }
     }
@@ -1447,7 +1447,7 @@ class Session
             .udp_fd = udp_.get(),
             .my_pair_id = my_pair_id_,
             .peer = peer_,
-            .source_gate_enabled = peer_.valid() && !is_ipv4_multicast(peer_),
+            .source_gate_enabled = peer_.valid() && (!is_ipv4_multicast(peer_)),
             .worst_case_latency_ns = cfg_.worst_case_latency_ns,
             .peer_tai_offset_ns = cfg_.peer_tai_offset_ns,
             .clock = clock_,

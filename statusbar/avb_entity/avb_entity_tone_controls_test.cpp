@@ -80,7 +80,7 @@ auto frequency_of(std::span<float const> const samples) -> double
     size_t first = 0;
     size_t last = 0;
     for (size_t i = 1; i < samples.size(); ++i) {
-        if (samples[i - 1] < 0.0F && samples[i] >= 0.0F) {
+        if ((samples[i - 1] < 0.0F) && (samples[i] >= 0.0F)) {
             first = rises == 0 ? i : first;
             last = i;
             ++rises;
@@ -390,10 +390,10 @@ TEST(tone_controls, the_targets_keep_each_tones_frequency_and_amplitude_apart)
 
 // The tones' sample is two vectors of four floats. Their oscillator's sample, coefficient and state are
 // eight doubles, which the bank gives before their levels.
-static_assert(sizeof(ToneFrame) == 8 * sizeof(float));
+static_assert(sizeof(ToneFrame) == (8 * sizeof(float)));
 static_assert(dsp::simd_size<ToneFrame>::value == 2);
 static_assert(dsp::simd_flattened_size<ToneFrame>::value == 8);
-static_assert(sizeof(ToneFrame64) == 8 * sizeof(double));
+static_assert(sizeof(ToneFrame64) == (8 * sizeof(double)));
 static_assert(dsp::simd_flattened_size<ToneFrame64>::value == 8);
 static_assert(std::is_same_v<decltype(dsp::Oscillator<ToneFrame64>::State::z1_), ToneFrame64>);
 static_assert(std::is_same_v<decltype(std::declval<ToneBank&>().unit()), ToneFrame64>);

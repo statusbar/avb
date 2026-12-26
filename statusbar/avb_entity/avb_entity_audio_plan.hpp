@@ -26,13 +26,13 @@ namespace statusbar::avb_entity {
 /// 96 kHz clients both lock to it. Each CRF timestamp covers the audio's sample rate /
 /// AUDIO_CRF_BASE_FREQUENCY audio samples: 1 at 48 kHz, 2 at 96 kHz.
 inline constexpr uint32_t AUDIO_CRF_BASE_FREQUENCY = 48000;
-static_assert(ClassA96k::SAMPLE_RATE % AUDIO_CRF_BASE_FREQUENCY == 0, "CRF base must divide the audio sample rate");
+static_assert((ClassA96k::SAMPLE_RATE % AUDIO_CRF_BASE_FREQUENCY) == 0, "CRF base must divide the audio sample rate");
 
 /// Whether @p rate_hz is a sample rate this kind runs: a whole number of samples in each Class A
 /// packet (8,000 a second) and in each CRF timestamp's period.
 [[nodiscard]] constexpr auto is_class_a_audio_rate(uint32_t const rate_hz) noexcept -> bool
 {
-    return rate_hz != 0 && rate_hz % ClassA96k::CLASS_A_PACKETS_PER_SEC == 0 && rate_hz % AUDIO_CRF_BASE_FREQUENCY == 0;
+    return (rate_hz != 0) && ((rate_hz % ClassA96k::CLASS_A_PACKETS_PER_SEC) == 0) && ((rate_hz % AUDIO_CRF_BASE_FREQUENCY) == 0);
 }
 
 /// Everything the entity is built from that the descriptor blob decides.

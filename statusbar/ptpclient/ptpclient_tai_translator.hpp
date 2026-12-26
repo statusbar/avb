@@ -138,7 +138,7 @@ inline constexpr double GPS_TAI_RATE_SIGMAS = 3.0;
     -> std::optional<realtime::Nanoseconds>
 {
     auto const forward = realtime::checked_subtract(a, b);
-    if (!forward.has_value() || (*forward >= realtime::Nanoseconds::zero())) {
+    if ((!forward.has_value()) || (*forward >= realtime::Nanoseconds::zero())) {
         return forward;
     }
     return realtime::checked_subtract(realtime::Nanoseconds::zero(), *forward);
@@ -168,7 +168,7 @@ inline constexpr double GPS_TAI_RATE_SIGMAS = 3.0;
     -> realtime::Nanoseconds
 {
     auto const apart = time_apart(realtime::Nanoseconds{master_ns}, realtime::Nanoseconds{snap.last_master_ns});
-    if (!snap.valid || !snap.pair.is_bounded() || !apart.has_value()) {
+    if ((!snap.valid) || (!snap.pair.is_bounded()) || (!apart.has_value())) {
         return realtime::UNBOUNDED_ACCURACY;
     }
     auto const drifted = realtime::accumulated_drift(*apart, tai_growth_ppb(snap));
@@ -235,7 +235,7 @@ class GpsTaiTranslator
     {
         auto const offset = realtime::checked_subtract(master.time_since_epoch(), utc.time_since_epoch());
         auto const since = realtime::checked_subtract(utc.time_since_epoch(), realtime::Nanoseconds{last_utc_ns_});
-        if (!offset.has_value() || !since.has_value()) {
+        if ((!offset.has_value()) || (!since.has_value())) {
             return failure(std::errc::result_out_of_range);
         }
         feed(master.time_since_epoch().count(), realtime::UtcClock::to_ns(utc));

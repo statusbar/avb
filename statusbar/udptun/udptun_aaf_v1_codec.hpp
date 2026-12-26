@@ -178,7 +178,7 @@ class AafV1OverAnnexJCodec
     /// stream_id so the per-source tracker shows one row per logical stream.
     [[nodiscard]] auto sender_pair_id(DecodedPacket const& p) const noexcept -> ieee::Eui64
     {
-        if (has_redundancy() && p.pdu.stream_id() == cfg_.redundant_stream_id) {
+        if (has_redundancy() && (p.pdu.stream_id() == cfg_.redundant_stream_id)) {
             return to_eui64(cfg_.stream_id);
         }
         return to_eui64(p.pdu.stream_id());

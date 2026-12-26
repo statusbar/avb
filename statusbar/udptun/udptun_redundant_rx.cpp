@@ -18,7 +18,7 @@ RedundantRxTracker::RedundantRxTracker(int64_t slot_width_ns) noexcept
     : map_{slot_width_ns}
     , slot_width_ns_{slot_width_ns}
 {
-    STATUSBAR_ASSERT(slot_width_ns_ > 0 && "RedundantRxTracker: slot_width_ns must be > 0");
+    STATUSBAR_ASSERT((slot_width_ns_ > 0) && "RedundantRxTracker: slot_width_ns must be > 0");
 }
 
 void RedundantRxTracker::make_room_for(int64_t pt_ns) noexcept
@@ -71,7 +71,7 @@ void RedundantRxTracker::retire_slot(int64_t slot) noexcept
         ++true_loss_;
         return;
     }
-    if (!cov->primary_received && cov->redundant_received) {
+    if ((!cov->primary_received) && cov->redundant_received) {
         ++recovered_;
     }
     // Primary-received slots (with or without redundant) were already
@@ -99,7 +99,7 @@ void RedundantRxTracker::retire_up_to(int64_t end_slot) noexcept
 void RedundantRxTracker::scan(int64_t latest_pt_ns, int64_t grace_ns) noexcept
 {
     auto const cutoff = realtime::checked_subtract(realtime::Nanoseconds{latest_pt_ns}, realtime::Nanoseconds{grace_ns});
-    if (!cursor_initialized_ || !cutoff.has_value()) {
+    if ((!cursor_initialized_) || (!cutoff.has_value())) {
         return;
     }
     // A slot is retired once all of it lies at or before the cutoff: the slot
@@ -110,7 +110,7 @@ void RedundantRxTracker::scan(int64_t latest_pt_ns, int64_t grace_ns) noexcept
 
 void RedundantRxTracker::flush_all(int64_t end_pt_ns) noexcept
 {
-    if (!cursor_initialized_ || (end_pt_ns < 0)) {
+    if ((!cursor_initialized_) || (end_pt_ns < 0)) {
         return;
     }
     // Up to and including the slot that owns end_pt_ns.

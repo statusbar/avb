@@ -147,8 +147,8 @@ TEST(ptp_management, parses_default_data_set)
     slave_only[0] = 0x02;
     slave_only[18] = 7;
     auto const other = parse_management_message(response(management_id::default_data_set, slave_only));
-    EXPECT_TRUE(other.has_value() && std::get_if<DefaultDataSet>(&other->data) != nullptr);
-    EXPECT_TRUE(std::get<DefaultDataSet>(other->data).slave_only && !std::get<DefaultDataSet>(other->data).two_step);
+    EXPECT_TRUE(other.has_value() && (std::get_if<DefaultDataSet>(&other->data) != nullptr));
+    EXPECT_TRUE(std::get<DefaultDataSet>(other->data).slave_only && (!std::get<DefaultDataSet>(other->data).two_step));
     EXPECT_EQ(std::get<DefaultDataSet>(other->data).domain_number, uint8_t{7});
     // too short for the data set
     EXPECT_FALSE(parse_management_message(response(management_id::default_data_set, std::vector<uint8_t>(18))).has_value());
@@ -289,7 +289,7 @@ TEST(ptp_management, grandmaster_settings_encode_as_linuxptp_reads_them)
     EXPECT_TRUE(parsed->action == ManagementAction::set);
     EXPECT_EQ(parsed->domain, uint8_t{127});
     auto const* back = std::get_if<GrandmasterSettingsNp>(&parsed->data);
-    EXPECT_TRUE(back != nullptr && *back == settings);
+    EXPECT_TRUE((back != nullptr) && (*back == settings));
     EXPECT_EQ(
         build_management_message(
             std::span<uint8_t>{out}.first(61),

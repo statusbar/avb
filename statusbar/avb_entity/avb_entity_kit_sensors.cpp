@@ -23,7 +23,7 @@ auto host_sensors_are_read() noexcept -> bool
 
 void AvbEntityKit::poll_host_sensors(int64_t const now_ns)
 {
-    if (next_host_sensor_poll_ns_.has_value() && now_ns < *next_host_sensor_poll_ns_) {
+    if (next_host_sensor_poll_ns_.has_value() && (now_ns < *next_host_sensor_poll_ns_)) {
         return;
     }
     if (!next_host_sensor_poll_ns_.has_value()) {
@@ -50,7 +50,7 @@ void AvbEntityKit::publish_temperatures()
     auto const& control = *host_sensors_.temperature;
     auto readings = current_readings(control.index);
     size_t const read = take_temperatures(readings, control.multiplier);
-    publish_readings(control.index, readings, read == readings.size() / READING_ITEM_OCTETS);
+    publish_readings(control.index, readings, read == (readings.size() / READING_ITEM_OCTETS));
 }
 
 auto AvbEntityKit::take_temperatures(Readings& readings, int8_t const multiplier) const -> size_t
@@ -79,7 +79,7 @@ void AvbEntityKit::publish_cpu_usage()
     auto const now = read_cpu_times(config_.sensors_cpu_times);
     auto readings = current_readings(control.index);
     size_t const read = take_cpu_usages(readings, std::exchange(host_sensors_.cpu_times, now), now, control.multiplier);
-    publish_readings(control.index, readings, read == readings.size() / READING_ITEM_OCTETS);
+    publish_readings(control.index, readings, read == (readings.size() / READING_ITEM_OCTETS));
 }
 
 }  // namespace statusbar::avb_entity

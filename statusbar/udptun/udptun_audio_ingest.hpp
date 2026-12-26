@@ -99,7 +99,7 @@ class AudioIngest
     void discipline(realtime::TaiClock::time_point const target) noexcept
     {
         auto const away = realtime::checked_subtract(target.time_since_epoch(), realtime::Nanoseconds{running_tai_ns_});
-        if (!started_ || !away.has_value()) {
+        if ((!started_) || (!away.has_value())) {
             return;
         }
         int64_t const err = away->count();
@@ -108,7 +108,7 @@ class AudioIngest
             step = MAX_STEP_NS;
         } else if (step < -MAX_STEP_NS) {
             step = -MAX_STEP_NS;
-        } else if (step == 0 && err != 0) {
+        } else if ((step == 0) && (err != 0)) {
             step = (err > 0) ? 1 : -1;  // always creep toward a sub-divisor error
         }
         running_tai_ns_ += step;

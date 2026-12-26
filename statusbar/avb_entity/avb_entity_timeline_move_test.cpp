@@ -43,7 +43,7 @@ TEST(timeline_move, strays_that_do_not_follow_each_other_are_none)
 {
     TimelineMove move{};
     for (int64_t i = 0; i < 20; ++i) {
-        EXPECT_FALSE(move.confirms((i % 2 == 0 ? 1 : -1) * (i + 1) * 1'000'000'000));
+        EXPECT_FALSE(move.confirms(((i % 2) == 0 ? 1 : -1) * (i + 1) * 1'000'000'000));
     }
 }
 
@@ -109,7 +109,7 @@ TEST(timeline_move, a_receiver_takes_what_goes_on_and_a_move_and_nothing_else)
     EXPECT_FALSE(move.takes(last, at - FAR, SPACING, now));
     EXPECT_FALSE(move.takes(last, at - FAR + SPACING, SPACING, now + SPACING));
     EXPECT_TRUE(move.takes(last, at - FAR + (2 * SPACING), SPACING, now + (2 * SPACING)));
-    EXPECT_TRUE(last == at - FAR + (2 * SPACING));
+    EXPECT_TRUE(last == (at - FAR + (2 * SPACING)));
     EXPECT_TRUE(move.takes(last, at - FAR + (3 * SPACING), SPACING, now + (3 * SPACING)));  // and on from there
     EXPECT_TRUE(move.takes(last, at, SPACING, now + (3 * SPACING) + FAR));                  // silent for as long
 }

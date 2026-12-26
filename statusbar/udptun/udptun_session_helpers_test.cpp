@@ -153,7 +153,7 @@ auto record_option(int /*fd*/, int level, int name, void const* value, socklen_t
 auto find_option(int const name) -> SetOption const*
 {
     for (auto const& o : recorder().options) {
-        if (o.name == name && o.level == IPPROTO_IP) {
+        if ((o.name == name) && (o.level == IPPROTO_IP)) {
             return &o;
         }
     }
@@ -172,9 +172,9 @@ TEST(session_helpers, configure_multicast_joins_the_group_then_sets_the_ttl_and_
     auto const* join = find_option(IP_ADD_MEMBERSHIP);
     auto const* ttl = find_option(IP_MULTICAST_TTL);
     auto const* loop = find_option(IP_MULTICAST_LOOP);
-    EXPECT_TRUE(join != nullptr && join->group_be == htonl(0xEFFF2A07U));
-    EXPECT_TRUE(ttl != nullptr && ttl->int_value == 5);
-    EXPECT_TRUE(loop != nullptr && loop->int_value == 0);
+    EXPECT_TRUE((join != nullptr) && (join->group_be == htonl(0xEFFF2A07U)));
+    EXPECT_TRUE((ttl != nullptr) && (ttl->int_value == 5));
+    EXPECT_TRUE((loop != nullptr) && (loop->int_value == 0));
     // No interface named: the kernel picks the one to send on.
     EXPECT_TRUE(find_option(IP_MULTICAST_IF) == nullptr);
     EXPECT_EQ(recorder().options.size(), size_t{3});
@@ -193,7 +193,7 @@ TEST(session_helpers, configure_multicast_refused_the_ttl_still_turns_loopback_o
     recorder() = Recorder{.refused_name = IP_MULTICAST_TTL};
     EXPECT_TRUE(udptun::configure_multicast(3, "", kGroup, 9, &record_option));
     auto const* loop = find_option(IP_MULTICAST_LOOP);
-    EXPECT_TRUE(loop != nullptr && loop->int_value == 0);
+    EXPECT_TRUE((loop != nullptr) && (loop->int_value == 0));
 }
 
 // The window holds what it was asked for, between one anchor and its most.

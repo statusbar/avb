@@ -58,7 +58,7 @@ inline constexpr realtime::Nanoseconds MAX_PRESENTATION_SHIFT{int64_t{1} << 33U}
 inline constexpr realtime::Nanoseconds MAX_INTERFACE_TIME_OFFSET{(int64_t{1} << 62U) - MAX_PRESENTATION_SHIFT.count()};
 // A time moved by the most of both still fits, so the sum made for each AVTPDU is not checked.
 static_assert(
-    MAX_STREAM_TIME.count() + MAX_INTERFACE_TIME_OFFSET.count() + MAX_PRESENTATION_SHIFT.count() ==
+    (MAX_STREAM_TIME.count() + MAX_INTERFACE_TIME_OFFSET.count() + MAX_PRESENTATION_SHIFT.count()) ==
     std::numeric_limits<int64_t>::max());
 
 /// Whether @p value is no further than @p most from zero, either way.
@@ -255,11 +255,11 @@ inline constexpr uint16_t MAX_AAF_INPUT_CHANNELS = 64;
 [[nodiscard]] constexpr auto aaf_input_can_take(StreamFormatFields const& opened, uint64_t const word) noexcept -> bool
 {
     auto const wanted = decode_stream_format(word);
-    bool const both_aaf = opened.kind == StreamKind::aaf && wanted.kind == StreamKind::aaf;
-    bool const same_but_channels = wanted.sample_rate_hz == opened.sample_rate_hz && wanted.aaf_format == opened.aaf_format &&
-        wanted.bit_depth == opened.bit_depth && aaf_samples_per_pdu(wanted) == aaf_samples_per_pdu(opened);
-    bool const channels_ok = wanted.channels >= 1 && wanted.channels <= MAX_AAF_INPUT_CHANNELS;
-    return both_aaf && same_but_channels && channels_ok && !avtp::AafStreamFormat::from_u64(word).ut();
+    bool const both_aaf = (opened.kind == StreamKind::aaf) && (wanted.kind == StreamKind::aaf);
+    bool const same_but_channels = (wanted.sample_rate_hz == opened.sample_rate_hz) && (wanted.aaf_format == opened.aaf_format) &&
+        (wanted.bit_depth == opened.bit_depth) && (aaf_samples_per_pdu(wanted) == aaf_samples_per_pdu(opened));
+    bool const channels_ok = (wanted.channels >= 1) && (wanted.channels <= MAX_AAF_INPUT_CHANNELS);
+    return both_aaf && same_but_channels && channels_ok && (!avtp::AafStreamFormat::from_u64(word).ut());
 }
 
 /// The MSRP TSpec max_frame_size implied by @p format at the Class A cadence:

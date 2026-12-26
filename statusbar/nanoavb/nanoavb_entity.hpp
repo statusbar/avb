@@ -518,7 +518,7 @@ class AemCommandHandler
     /// A GET_AUDIO_MAP partition under classic, within an AECPDU's 524 octets of control data.
     static constexpr size_t AUDIO_MAP_MAPPINGS = (MAX_AEM_BODY - AemAudioMapResponseHeader::LENGTH) / AemAudioMapping::LENGTH;
     static_assert(
-        AemAudioMapResponseHeader::LENGTH + (MILAN_AUDIO_MAP_MAPPINGS * AemAudioMapping::LENGTH) <= MAX_AEM_RESPONSE_SIZE);
+        (AemAudioMapResponseHeader::LENGTH + (MILAN_AUDIO_MAP_MAPPINGS * AemAudioMapping::LENGTH)) <= MAX_AEM_RESPONSE_SIZE);
     /// The STREAM_OUTPUTs an output port's GET_AUDIO_MAP partitions count (Milan v1.3 Section 5.4.2.26).
     static constexpr size_t MAX_PARTITIONED_STREAMS = 256;
 
@@ -783,7 +783,7 @@ class AemCommandHandler
     /// What every local change answers; a host asks it before changing state on its own.
     [[nodiscard]] auto local_change_refusal() const noexcept -> std::optional<uint8_t>
     {
-        return profile_ == Profile::milan13 && locked_ ? std::optional<uint8_t>{AEM_STATUS_ENTITY_LOCKED} : std::nullopt;
+        return (profile_ == Profile::milan13) && locked_ ? std::optional<uint8_t>{AEM_STATUS_ENTITY_LOCKED} : std::nullopt;
     }
 
     /// Emit an unsolicited AEM response (U-bit set) carrying @p command_type and
@@ -965,12 +965,12 @@ class AemCommandHandler
     /// acquisition is shared when there is one at all (set_milan_acquire).
     [[nodiscard]] auto acquisition_shuts_out(Eui64 const& controller) const noexcept -> bool
     {
-        bool const exclusive = profile_ != Profile::milan13 && acquire_mode_ == AcquireMode::exclusive;
-        return exclusive && acquired_ && !(acquiring_controller_ == controller);
+        bool const exclusive = (profile_ != Profile::milan13) && (acquire_mode_ == AcquireMode::exclusive);
+        return exclusive && acquired_ && (!(acquiring_controller_ == controller));
     }
     /// Whether an ACQUIRE_ENTITY is one this entity grants at all: not under milan13 (Milan v1.3
     /// 5.4.2.1) unless set_milan_acquire() says so.
-    [[nodiscard]] auto grants_acquisitions() const noexcept -> bool { return profile_ != Profile::milan13 || milan_acquire_; }
+    [[nodiscard]] auto grants_acquisitions() const noexcept -> bool { return (profile_ != Profile::milan13) || milan_acquire_; }
 
     /// Build a rejection response: the given status, echoing the command payload so
     /// the controller can match the response. Applies no mutation.

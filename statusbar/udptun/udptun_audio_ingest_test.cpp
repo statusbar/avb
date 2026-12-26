@@ -153,7 +153,7 @@ auto run_offrate(double ppm, bool use_discipline, int64_t* worst_after_warmup = 
         }
         int64_t const err = static_cast<int64_t>(live) - ing.running_tai_ns();
         last_err = err < 0 ? -err : err;
-        if (i > 500 && last_err > worst) {
+        if ((i > 500) && (last_err > worst)) {
             worst = last_err;  // steady-state, after convergence
         }
         ing.submit(frames, 12, [](auto const&) {});
@@ -203,7 +203,7 @@ TEST(audio_ingest_discipline, emitted_timestamps_stay_monotonic)
         live += 125'000.0 * (1.0 + 172.0 / 1.0e6);
         ing.discipline(static_cast<int64_t>(live));
         ing.submit(frames, 12, [&](auto const& p) {
-            if (packets > 0 && p.tai_ns <= prev) {
+            if ((packets > 0) && (p.tai_ns <= prev)) {
                 monotonic = false;
             }
             prev = p.tai_ns;
@@ -289,7 +289,7 @@ TEST(audio_ingest_typed, a_target_out_of_reach_steers_nothing)
     EXPECT_TRUE(ing.running() == anchor);
     // One within reach still steers, by the clamp at most.
     ing.discipline(anchor + realtime::Nanoseconds{1'000'000'000});
-    EXPECT_TRUE(ing.running() == anchor + realtime::Nanoseconds{50'000});
+    EXPECT_TRUE(ing.running() == (anchor + realtime::Nanoseconds{50'000}));
 }
 
 // away_from(): how far a target is ahead of the running time, which discipline() steers a part

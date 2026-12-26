@@ -45,7 +45,7 @@ void AafV1StreamInputContext::process_packet_header(AafV1Pdu const& pdu, Nanosec
 void AafV1StreamInputContext::update_sequence_num(uint32_t const seq_num) noexcept
 {
     // 32-bit sequence gap detection
-    if (packets_received > 0 && seq_num != last_sequence_num + 1U) {
+    if ((packets_received > 0) && (seq_num != (last_sequence_num + 1U))) {
         ++sequence_gaps;
     }
     last_sequence_num = seq_num;
@@ -64,7 +64,7 @@ void AafV1StreamInputContext::take_timestamp(AafV1Pdu const& pdu) noexcept
 void AafV1StreamInputContext::note_grandmaster(ClockIdentity const& gm) noexcept
 {
     // Track grandmaster changes
-    if (packets_received > 0 && gm != last_grandmaster) {
+    if ((packets_received > 0) && (gm != last_grandmaster)) {
         grandmaster_changed = true;
     }
     last_grandmaster = gm;

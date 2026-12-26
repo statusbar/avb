@@ -152,12 +152,12 @@ constexpr uint16_t CONTROL_VALUE_TYPE_EXPANSION = 0x3FFF;
 
 [[nodiscard]] constexpr auto is_selector_value_type(uint16_t vt) noexcept -> bool
 {
-    return vt >= CONTROL_SELECTOR_INT8 && vt <= CONTROL_SELECTOR_STRING;
+    return (vt >= CONTROL_SELECTOR_INT8) && (vt <= CONTROL_SELECTOR_STRING);
 }
 
 [[nodiscard]] constexpr auto is_array_value_type(uint16_t vt) noexcept -> bool
 {
-    return vt >= CONTROL_ARRAY_INT8 && vt <= CONTROL_ARRAY_DOUBLE;
+    return (vt >= CONTROL_ARRAY_INT8) && (vt <= CONTROL_ARRAY_DOUBLE);
 }
 
 /// Element size V in octets (the "Value Size" column of Table 7.12).
@@ -325,7 +325,7 @@ struct LinearValueEntry
     uint16_t const value_type, std::span<uint8_t const> const details, size_t const item) noexcept -> std::optional<ControlUnits>
 {
     auto const offset = control_value_units_offset(value_type, item);
-    if (!offset.has_value() || details.size() < *offset + sizeof(ControlUnits)) {
+    if ((!offset.has_value()) || (details.size() < (*offset + sizeof(ControlUnits)))) {
         return std::nullopt;
     }
     ControlUnits units{};
@@ -384,7 +384,7 @@ template <typename T>
     T const lo = linear_field_at<T>(entry);
     T const hi = linear_field_at<T>(entry.subspan(sizeof(T)));
     T const v = linear_field_at<T>(value);
-    return !(lo < hi) || (v >= lo && v <= hi);
+    return (!(lo < hi)) || ((v >= lo) && (v <= hi));
 }
 
 /// Whether an integer @p value of @p element_size octets lies between the entry's minimum and maximum, a
@@ -399,7 +399,7 @@ template <typename T>
     uint64_t const hi = linear_order_key(entry.subspan(element_size), element_size, is_signed);
     uint64_t const v = linear_order_key(value, element_size, is_signed);
     uint64_t const step = linear_unsigned(entry.subspan(2 * element_size), element_size);
-    return lo >= hi || (v >= lo && v <= hi && (step == 0 || (v - lo) % step == 0));
+    return (lo >= hi) || ((v >= lo) && (v <= hi) && ((step == 0) || (((v - lo) % step) == 0)));
 }
 
 }  // namespace detail

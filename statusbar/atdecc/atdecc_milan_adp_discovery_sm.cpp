@@ -16,7 +16,7 @@ namespace {
 
 [[nodiscard]] auto on_our_gptp(AdpDu const& adp, MilanGptpState const& own) noexcept -> bool
 {
-    return adp.gptp_grandmaster_id == own.grandmaster_id && adp.gptp_domain_number.get() == own.domain_number;
+    return (adp.gptp_grandmaster_id == own.grandmaster_id) && (adp.gptp_domain_number.get() == own.domain_number);
 }
 
 /// The advertisement's current_configuration_index, when its capabilities
@@ -36,8 +36,8 @@ namespace {
 {
     auto const configuration = configuration_of(adp);
     bool const reconfigured = configuration.has_value() && ctx.current_configuration_index.has_value() &&
-        *configuration != *ctx.current_configuration_index;
-    return adp.available_index.get() <= ctx.available_index || reconfigured;
+        (*configuration != *ctx.current_configuration_index);
+    return (adp.available_index.get() <= ctx.available_index) || reconfigured;
 }
 
 [[nodiscard]] auto discovered_talker_event(MilanDiscoveryContext const& ctx, AdpDu const& adp, MilanGptpState const& own) noexcept
@@ -118,10 +118,10 @@ auto milan_discovery_event_for(
     -> std::optional<MilanDiscoveryEvent>
 {
     bool const available = adp.is_entity_available();
-    if (state == MilanDiscoveryState::TkNotDiscovered && available && on_our_gptp(adp, own)) {
+    if ((state == MilanDiscoveryState::TkNotDiscovered) && available && on_our_gptp(adp, own)) {
         return MilanDiscoveryEvent::Available;
     }
-    if (state == MilanDiscoveryState::TkDiscovered && (available || adp.is_entity_departing())) {
+    if ((state == MilanDiscoveryState::TkDiscovered) && (available || adp.is_entity_departing())) {
         return discovered_talker_event(ctx, adp, own);
     }
     return std::nullopt;

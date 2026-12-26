@@ -129,7 +129,7 @@ inline constexpr size_t CPU_IOWAIT_FIELD = 4;
         if (!field.has_value()) {
             break;
         }
-        bool const idle = taken == CPU_IDLE_FIELD || taken == CPU_IOWAIT_FIELD;
+        bool const idle = (taken == CPU_IDLE_FIELD) || (taken == CPU_IOWAIT_FIELD);
         times.total += *field;
         times.busy += idle ? 0 : *field;
     }
@@ -145,9 +145,9 @@ constexpr void take_cpu_line(std::string_view line, CpuTimesByNumber& cpus) noex
     }
     line.remove_prefix(NAME.size());
     // The line of all CPUs together is "cpu" and a blank: no number follows the name at once.
-    bool const numbered = !line.empty() && line.front() >= '0' && line.front() <= '9';
+    bool const numbered = (!line.empty()) && (line.front() >= '0') && (line.front() <= '9');
     auto const number = numbered ? take_decimal<size_t>(line) : std::nullopt;
-    if (number.has_value() && *number < cpus.size()) {
+    if (number.has_value() && (*number < cpus.size())) {
         cpus[*number] = times_of_fields(line);
     }
 }
@@ -190,7 +190,7 @@ inline constexpr int64_t ALL_OF_IT_MILLIPERCENT = 100'000;
 /// from nothing again).
 [[nodiscard]] constexpr auto cpu_usage_millipercent(CpuTimes const& before, CpuTimes const& now) noexcept -> std::optional<int64_t>
 {
-    if (now.total <= before.total || now.busy < before.busy) {
+    if ((now.total <= before.total) || (now.busy < before.busy)) {
         return std::nullopt;
     }
     uint64_t const total = now.total - before.total;
@@ -218,7 +218,7 @@ namespace host_sensors_detail {
     int64_t const whole = value / divisor;  // towards nothing
     int64_t const rest = value % divisor;   // of value's sign, and smaller than the divisor
     int64_t const left_over = rest < 0 ? -rest : rest;
-    bool const half_or_more = left_over >= divisor - left_over;
+    bool const half_or_more = left_over >= (divisor - left_over);
     return half_or_more ? whole + (value < 0 ? -1 : 1) : whole;
 }
 
@@ -287,9 +287,9 @@ namespace host_sensors_detail {
 {
     std::error_code ignored{};
     std::filesystem::directory_iterator monitors{hwmon_dir, ignored};
-    for (; !name.empty() && !ignored && monitors != std::filesystem::directory_iterator{}; monitors.increment(ignored)) {
+    for (; (!name.empty()) && (!ignored) && (monitors != std::filesystem::directory_iterator{}); monitors.increment(ignored)) {
         auto const said = listener_bindings_detail::read_file((monitors->path() / "name").string());
-        if (said.has_value() && trimmed(*said) == name) {
+        if (said.has_value() && (trimmed(*said) == name)) {
             return (monitors->path() / "temp1_input").string();
         }
     }

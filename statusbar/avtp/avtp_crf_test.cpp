@@ -173,28 +173,28 @@ TEST(crf_frequency, multiply_1_div_1001)
 {
     double const expected = 48000.0 / 1.001;
     double const result = crf_calculate_frequency(48000, CRF_PULL_MULT_1_DIV_1001);
-    EXPECT_TRUE(result > expected - 0.001 && result < expected + 0.001);
+    EXPECT_TRUE((result > (expected - 0.001)) && (result < (expected + 0.001)));
 }
 
 TEST(crf_frequency, multiply_1001)
 {
     double const expected = 48000.0 * 1.001;
     double const result = crf_calculate_frequency(48000, CRF_PULL_MULT_1001);
-    EXPECT_TRUE(result > expected - 0.001 && result < expected + 0.001);
+    EXPECT_TRUE((result > (expected - 0.001)) && (result < (expected + 0.001)));
 }
 
 TEST(crf_frequency, multiply_24_div_25)
 {
     double const expected = 48000.0 * 24.0 / 25.0;
     double const result = crf_calculate_frequency(48000, CRF_PULL_MULT_24_DIV_25);
-    EXPECT_TRUE(result > expected - 0.001 && result < expected + 0.001);
+    EXPECT_TRUE((result > (expected - 0.001)) && (result < (expected + 0.001)));
 }
 
 TEST(crf_frequency, multiply_25_div_24)
 {
     double const expected = 48000.0 * 25.0 / 24.0;
     double const result = crf_calculate_frequency(48000, CRF_PULL_MULT_25_DIV_24);
-    EXPECT_TRUE(result > expected - 0.001 && result < expected + 0.001);
+    EXPECT_TRUE((result > (expected - 0.001)) && (result < (expected + 0.001)));
 }
 
 TEST(crf_frequency, multiply_1_div_8)

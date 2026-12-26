@@ -97,7 +97,7 @@ TEST(aem_print, format_unknown_descriptor)
     format_descriptor(std::back_inserter(result), *result_parsed.value(), raw.size());
     // Unknown descriptor types get the type name and hex dump
     EXPECT_TRUE(result.find("Descriptor") != std::string::npos);
-    EXPECT_TRUE(result.find("de") != std::string::npos || result.find("DE") != std::string::npos);
+    EXPECT_TRUE((result.find("de") != std::string::npos) || (result.find("DE") != std::string::npos));
 }
 
 //
@@ -1536,7 +1536,7 @@ auto text_of(Eui64 const& format) -> std::string
 auto holds(DescriptorStream const& loaded, std::span<Eui64 const> formats) -> bool
 {
     auto const got = loaded.used_stream_formats();
-    return got.size() == formats.size() && std::equal(got.begin(), got.end(), formats.begin());
+    return (got.size() == formats.size()) && std::equal(got.begin(), got.end(), formats.begin());
 }
 
 }  // namespace
@@ -1549,7 +1549,7 @@ TEST(aem_stream_formats_offset, a_2021_descriptor_loads_as_it_is)
     EXPECT_TRUE(holds(*loaded, formats));
     EXPECT_EQ(loaded->formats_offset.get(), 138);
     EXPECT_EQ(loaded->number_of_redundant_streams.get(), 1);
-    EXPECT_TRUE(loaded->used_redundant_streams().size() == 1 && loaded->used_redundant_streams()[0] == 0xEEEE);
+    EXPECT_TRUE((loaded->used_redundant_streams().size() == 1) && (loaded->used_redundant_streams()[0] == 0xEEEE));
     EXPECT_EQ(loaded->timing.get(), 0x7777);
 }
 
@@ -1627,7 +1627,7 @@ TEST(aem_stream_formats_offset, a_full_2013_descriptor_has_forty_seven_formats_a
     EXPECT_EQ(sent->end(), AEM_DESCRIPTOR_SIZE);
     for (size_t i = 0; i < formats.size(); ++i) {
         auto const format = received_stream_format(wire, i);
-        EXPECT_TRUE(format.has_value() && *format == formats[i]);
+        EXPECT_TRUE(format.has_value() && (*format == formats[i]));
     }
     EXPECT_FALSE(received_stream_format(wire, 47).has_value());
 
@@ -1650,11 +1650,11 @@ TEST(aem_stream_formats_offset, a_full_2021_descriptor_has_forty_six_formats_and
     auto const formats = test_formats(46);
     auto const wire = stream_wire(138, formats);
     auto const sent = received_stream_formats(wire);
-    EXPECT_TRUE(sent.has_value() && sent->count == 46 && sent->left_out() == 0);
+    EXPECT_TRUE(sent.has_value() && (sent->count == 46) && (sent->left_out() == 0));
     auto const loaded = load_stream_descriptor(wire);
     EXPECT_TRUE(loaded.has_value() && holds(*loaded, formats));
     auto const last = received_stream_format(wire, 45);
-    EXPECT_TRUE(last.has_value() && *last == formats[45]);
+    EXPECT_TRUE(last.has_value() && (*last == formats[45]));
     EXPECT_FALSE(received_stream_format(wire, 46).has_value());
     auto const text = formatted(wire);
     EXPECT_TRUE(text.find("formats: count=46 offset=138") != std::string::npos);
@@ -1669,12 +1669,12 @@ TEST(aem_stream_formats_offset, a_count_past_what_a_descriptor_has_room_for_is_h
     auto wire = stream_wire(132, formats);
     span_store(make_span(wire, {.start = offsetof(DescriptorStream, number_of_formats), .length = 2}), doublet_t{60});
     auto const sent = received_stream_formats(wire);
-    EXPECT_TRUE(sent.has_value() && sent->count == 47);
+    EXPECT_TRUE(sent.has_value() && (sent->count == 47));
 
     auto at_138 = stream_wire(138, std::span<Eui64 const>{formats}.first(46));
     span_store(make_span(at_138, {.start = offsetof(DescriptorStream, number_of_formats), .length = 2}), doublet_t{47});
     auto const held = received_stream_formats(at_138);
-    EXPECT_TRUE(held.has_value() && held->count == 46);
+    EXPECT_TRUE(held.has_value() && (held->count == 46));
 }
 
 // Formats claimed where a descriptor has no room for one are no formats of a descriptor.

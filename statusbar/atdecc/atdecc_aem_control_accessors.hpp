@@ -136,7 +136,7 @@ template <typename T>
 /// number_of_values`. `index == 0` for the common single-value case.
 template <typename T>
 [[nodiscard]] auto linear_entry(DescriptorControl const& d, size_t index) noexcept -> std::optional<LinearValueEntry<T>>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const bits = unpack_control_value_type(d.control_value_type.get());
     if (bits.value_type != detail::linear_value_type_for<T>()) {
         return std::nullopt;
@@ -146,7 +146,7 @@ template <typename T>
     }
     size_t const entry_size = sizeof(LinearValueEntry<T>);
     size_t const offset = index * entry_size;
-    if (offset + entry_size > DescriptorControl::MAX_VALUE_DETAILS) {
+    if ((offset + entry_size) > DescriptorControl::MAX_VALUE_DETAILS) {
         return std::nullopt;
     }
     LinearValueEntry<T> entry{};
@@ -364,7 +364,7 @@ template <typename T>
     }
     char const* const base = reinterpret_cast<char const*>(d.value_details.data());
     size_t n = 0;
-    while (n < DescriptorControl::MAX_VALUE_DETAILS && base[n] != '\0') {
+    while ((n < DescriptorControl::MAX_VALUE_DETAILS) && (base[n] != '\0')) {
         ++n;
     }
     return std::string_view{base, n};
@@ -375,8 +375,8 @@ template <typename T>
 /// text.size() + 1 > MAX_VALUE_DETAILS.
 [[nodiscard]] inline auto init_utf8(
     DescriptorControl& d, std::string_view text, bool read_only = false, bool unknown = false) noexcept -> bool
-{
-    if (text.size() + 1 > DescriptorControl::MAX_VALUE_DETAILS) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((text.size() + 1) > DescriptorControl::MAX_VALUE_DETAILS) {
         return false;
     }
     d.control_value_type = pack_control_value_type(read_only, unknown, CONTROL_UTF8);
@@ -517,7 +517,7 @@ inline auto init_vendor(DescriptorControl& d, std::span<uint8_t const> blob, boo
 
 /// Read a single current {frequency, magnitude, phase} triple by index.
 [[nodiscard]] inline auto control_bode_plot_point(DescriptorControl const& d, size_t index) noexcept -> std::optional<BodePlotPoint>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const bits = unpack_control_value_type(d.control_value_type.get());
     if (bits.value_type != CONTROL_BODE_PLOT) {
         return std::nullopt;
@@ -526,7 +526,7 @@ inline auto init_vendor(DescriptorControl& d, std::span<uint8_t const> blob, boo
         return std::nullopt;
     }
     size_t const offset = sizeof(BodePlotHeader) + (index * sizeof(BodePlotPoint));
-    if (offset + sizeof(BodePlotPoint) > DescriptorControl::MAX_VALUE_DETAILS) {
+    if ((offset + sizeof(BodePlotPoint)) > DescriptorControl::MAX_VALUE_DETAILS) {
         return std::nullopt;
     }
     BodePlotPoint p{};

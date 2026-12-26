@@ -25,7 +25,7 @@ void EntityUdptunBridge::start()
             egress_.build_state();
         }
         (void)transport_.start_punch_worker();
-    } else if (config_.udptun_enable && config_.udptun_egress && !config_.udptun_peer_host.empty()) {
+    } else if (config_.udptun_enable && config_.udptun_egress && (!config_.udptun_peer_host.empty())) {
         // Bidirectional direct peer: one shared socket so both ends transmitting
         // hole-punches both NAT pinholes without STUN.
         if (transport_.open_shared_socket()) {
@@ -33,7 +33,7 @@ void EntityUdptunBridge::start()
             egress_.build_state();
         }
     } else {
-        if (config_.udptun_enable && !config_.udptun_peer_host.empty() && transport_.open_tx_socket()) {
+        if (config_.udptun_enable && (!config_.udptun_peer_host.empty()) && transport_.open_tx_socket()) {
             ingest_.build_state();
         }
         if (config_.udptun_egress && transport_.open_rx_socket()) {
@@ -54,7 +54,7 @@ void EntityUdptunBridge::tell_tunnel_time(TunnelInstant const raw, TunnelTai con
     ingest_.tell_tunnel_time(raw, tai);
     transport_.tell_tunnel_time(raw, tai.time);
     // The wake before is as old as a source that stopped streaming: the thread was held up.
-    bool const held_up = before.has_value() && !udptun_source_streaming(before, raw);
+    bool const held_up = before.has_value() && (!udptun_source_streaming(before, raw));
     if (held_up && udptun_source_streaming(telemetry_.last_real_ingest_instant(), *before)) {
         held_up_until_ = raw;
     }
@@ -68,10 +68,10 @@ auto EntityUdptunBridge::just_held_up(TunnelInstant const now) const noexcept ->
 
 auto EntityUdptunBridge::should_emit_silence(TunnelInstant const now) const -> bool
 {
-    if (!ingest_.enabled() || !config_.udptun_silence_source) {
+    if ((!ingest_.enabled()) || (!config_.udptun_silence_source)) {
         return false;
     }
-    return !udptun_source_streaming(telemetry_.last_real_ingest_instant(), now) && !just_held_up(now);
+    return (!udptun_source_streaming(telemetry_.last_real_ingest_instant(), now)) && (!just_held_up(now));
 }
 
 void EntityUdptunBridge::source_tick(

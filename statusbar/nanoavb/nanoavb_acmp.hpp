@@ -344,7 +344,7 @@ class NanoAvbAcmpListener
     [[nodiscard]] auto is_connected(uint16_t const stream_index) const noexcept -> bool
     {
         auto const* stream = ctx_.get_stream(stream_index);
-        return stream != nullptr && stream->connected;
+        return (stream != nullptr) && stream->connected;
     }
 
     /// Check if there is a pending command (waiting for talker response)

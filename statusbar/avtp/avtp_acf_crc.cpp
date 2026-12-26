@@ -90,7 +90,7 @@ auto acf_crc_verify(AcfCrcMessageView const& view, std::span<uint8_t const> cons
 {
     auto const expected = acf_crc_compute(view.fixed.crc_type(), preceding_message);
     auto const actual = view.crc32();
-    if (!expected.has_value() || !actual.has_value()) {
+    if ((!expected.has_value()) || (!actual.has_value())) {
         return std::nullopt;
     }
     return *actual == *expected;

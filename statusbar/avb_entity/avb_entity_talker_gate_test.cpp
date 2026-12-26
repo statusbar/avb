@@ -138,11 +138,11 @@ TEST(talker_gate, the_grace_runs_out_at_grace_ends)
     gate.note_listener_ready(sid(1), true, T0);
     EXPECT_FALSE(gate.grace_ends(1).has_value());  // registered
     gate.note_listener_ready(sid(1), false, T0 + 1s);
-    EXPECT_TRUE(gate.grace_ends(1) == T0 + 1s + GRACE);
+    EXPECT_TRUE(gate.grace_ends(1) == (T0 + 1s + GRACE));
     EXPECT_TRUE(gate.admitted(1, T0 + 1s + GRACE - 1ns));
     EXPECT_FALSE(gate.admitted(1, T0 + 1s + GRACE));
     gate.note_listener_ready(sid(1), false, T0 + 2s);  // withdrawn again: the grace is not extended
-    EXPECT_TRUE(gate.grace_ends(1) == T0 + 1s + GRACE);
+    EXPECT_TRUE(gate.grace_ends(1) == (T0 + 1s + GRACE));
 }
 
 // The media side reads the predicate the reactor stamps: a Ready registered and withdrawn between
@@ -188,7 +188,7 @@ TEST(talker_gate, a_withdrawal_then_a_ready_reopens_from_the_new_stamp)
     EXPECT_TRUE(gate.should_transmit(2, T0 + 1s + GRACE + 375us));
     EXPECT_FALSE(gate.grace_ends(2).has_value());
     gate.note_listener_ready(sid(2), false, T0 + 1s + GRACE + 400us);
-    EXPECT_TRUE(gate.grace_ends(2) == T0 + 1s + 2 * GRACE + 400us);
+    EXPECT_TRUE(gate.grace_ends(2) == (T0 + 1s + 2 * GRACE + 400us));
     EXPECT_TRUE(gate.should_transmit(2, T0 + 1s + 2 * GRACE + 399us));
     EXPECT_TRUE(gate.admitted(2, T0 + 1s + 2 * GRACE + 399us));
     EXPECT_FALSE(gate.should_transmit(2, T0 + 1s + 2 * GRACE + 400us));
@@ -206,7 +206,7 @@ TEST(talker_gate, a_gate_with_no_grace_closes_at_the_withdrawal)
     gate.note_listener_ready(sid(1), false, T0 + 1s);
     EXPECT_FALSE(gate.should_transmit(1, T0 + 1s));
     EXPECT_FALSE(gate.admitted(1, T0 + 1s - 1ns));
-    EXPECT_TRUE(gate.grace_ends(1) == T0 + 1s);
+    EXPECT_TRUE(gate.grace_ends(1) == (T0 + 1s));
 }
 
 // A Stopped stream is not admitted however its Listener stands; Started again within the grace,
@@ -234,13 +234,13 @@ TEST(talker_gate, a_listener_ready_without_an_instant_is_stamped_with_the_time_t
     gate.tell_time(T0);
     gate.note_listener_ready(sid(3), true);
     gate.tell_time(T0 + 3s);  // a later cycle
-    EXPECT_TRUE(gate.told_time() == T0 + 3s);
+    EXPECT_TRUE(gate.told_time() == (T0 + 3s));
     gate.note_listener_ready(sid(3), false);
-    EXPECT_TRUE(gate.grace_ends(3) == T0 + 3s + GRACE);
+    EXPECT_TRUE(gate.grace_ends(3) == (T0 + 3s + GRACE));
     EXPECT_TRUE(gate.should_transmit(3, T0 + 3s + GRACE - 1ns));
     EXPECT_FALSE(gate.should_transmit(3, T0 + 3s + GRACE));
     gate.tell_time(T0 + 60s);  // telling a time stamps nothing by itself
-    EXPECT_TRUE(gate.grace_ends(3) == T0 + 3s + GRACE);
+    EXPECT_TRUE(gate.grace_ends(3) == (T0 + 3s + GRACE));
 }
 
 // Told no time, the gate has no instant to stamp: the registration alone admits, and its
@@ -258,7 +258,7 @@ TEST(talker_gate, told_no_time_a_withdrawal_opens_no_grace)
 
     gate.note_listener_ready(sid(2), true, T0);
     gate.note_listener_ready(sid(2), false, T0 + 1s);
-    EXPECT_TRUE(gate.grace_ends(2) == T0 + 1s + GRACE);
+    EXPECT_TRUE(gate.grace_ends(2) == (T0 + 1s + GRACE));
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_talker_gate_test)

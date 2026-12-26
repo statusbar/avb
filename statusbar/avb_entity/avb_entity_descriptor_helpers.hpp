@@ -120,8 +120,9 @@ template <typename T>
         if (!cs) {
             return std::nullopt;
         }
-        if (cs->clock_source_type == CLOCK_SOURCE_TYPE_INPUT_STREAM && cs->clock_source_location_type == DESCRIPTOR_STREAM_INPUT &&
-            cs->clock_source_location_index == stream_input_index) {
+        if ((cs->clock_source_type == CLOCK_SOURCE_TYPE_INPUT_STREAM) &&
+            (cs->clock_source_location_type == DESCRIPTOR_STREAM_INPUT) &&
+            (cs->clock_source_location_index == stream_input_index)) {
             return index;
         }
     }
@@ -134,7 +135,7 @@ template <typename T>
 {
     auto const cs =
         load_descriptor<atdecc::aem::DescriptorClockSource>(storage, 0, atdecc::aem::DESCRIPTOR_CLOCK_SOURCE, clock_source_index);
-    if (!cs || cs->clock_source_location_type != atdecc::aem::DESCRIPTOR_STREAM_INPUT) {
+    if ((!cs) || (cs->clock_source_location_type != atdecc::aem::DESCRIPTOR_STREAM_INPUT)) {
         return std::nullopt;
     }
     return cs->clock_source_location_index.get();
@@ -211,7 +212,7 @@ class EntityIdentityDescriptorHandler : public nanoavb::DescriptorStorageHandler
         // 1722.1-2021 7.2.8). What is laid on here stands only for what nothing has told.
         auto const* const told = find_avb_interface_runtime(id.ref.descriptor_index);
         lay_on_identity(desc, told);
-        if (told == nullptr || !told->gptp_valid) {
+        if ((told == nullptr) || (!told->gptp_valid)) {
             lay_on_clock_defaults(desc);
             lay_on_port_defaults(desc);
         }
@@ -226,7 +227,7 @@ class EntityIdentityDescriptorHandler : public nanoavb::DescriptorStorageHandler
         // IEEE 1722.1-2021 7.2.35, Milan v1.3 7.5.4: the instance's
         // clockIdentity. A model cannot know it and leaves it zero; it is the
         // one the AVB_INTERFACE reports. A model that names one keeps it.
-        if (patch_avb_ && desc.clock_identity == ieee::Eui64{}) {
+        if (patch_avb_ && (desc.clock_identity == ieee::Eui64{})) {
             desc.clock_identity = instance_clock_identity().value_or(desc.clock_identity);
         }
         return true;
@@ -237,11 +238,11 @@ class EntityIdentityDescriptorHandler : public nanoavb::DescriptorStorageHandler
     /// derives from that address, where the host told no identity at all.
     void lay_on_identity(DescriptorAvbInterface& desc, nanoavb::AvbInterfaceRuntime const* const told) const
     {
-        bool const identity_told = told != nullptr && told->identity_valid;
-        if (iface_mac_ && (!identity_told || told->mac_address == ieee::Eui48{})) {
+        bool const identity_told = (told != nullptr) && told->identity_valid;
+        if (iface_mac_ && ((!identity_told) || (told->mac_address == ieee::Eui48{}))) {
             desc.mac_address = *iface_mac_;
         }
-        if (iface_mac_ && !identity_told) {
+        if (iface_mac_ && (!identity_told)) {
             desc.clock_identity = iface_mac_->to_modified_eui64();
         }
     }
@@ -269,7 +270,7 @@ class EntityIdentityDescriptorHandler : public nanoavb::DescriptorStorageHandler
     [[nodiscard]] auto instance_clock_identity() const noexcept -> std::optional<ieee::Eui64>
     {
         auto const* const told = find_avb_interface_runtime(0);
-        if (told != nullptr && told->identity_valid) {
+        if ((told != nullptr) && told->identity_valid) {
             return told->clock_identity;
         }
         return iface_mac_ ? std::optional{iface_mac_->to_modified_eui64()} : std::nullopt;

@@ -233,7 +233,7 @@ void write_wake_histograms(OwlmSession& session, Config const& cli)
         if (!cli.wan_timer_duration_stats_csv_path.empty()) {
             (void)write_histogram_csv(cli.wan_timer_duration_stats_csv_path, ws->duration_histogram);
         }
-    } else if (!cli.wan_timer_wake_stats_csv_path.empty() || !cli.wan_timer_duration_stats_csv_path.empty()) {
+    } else if ((!cli.wan_timer_wake_stats_csv_path.empty()) || (!cli.wan_timer_duration_stats_csv_path.empty())) {
         std::println(
             stderr,
             "warning: no wake-stats snapshot available — the realtime timer didn't run (the time source "
@@ -349,7 +349,7 @@ void run_session_on(udptun::TimeReference& reference, udptun::SessionConfig scfg
         }
     }
 
-    if (cli.tx_interval_us > 0 && cli.peer_host.empty()) {
+    if ((cli.tx_interval_us > 0) && cli.peer_host.empty()) {
         std::println(stderr, "error: --peer or --rendezvous-server is required when --tx-interval-us > 0");
         return false;
     }

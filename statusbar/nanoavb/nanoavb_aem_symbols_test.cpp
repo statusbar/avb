@@ -102,7 +102,7 @@ std::map<std::uint16_t, std::string> control_symbols(std::vector<AemSymbol> cons
 AemSymbol const* find_symbol(std::vector<AemSymbol> const& symbols, std::uint16_t type, std::uint16_t index)
 {
     for (auto const& s : symbols) {
-        if (s.descriptor_type == type && s.descriptor_index == index) {
+        if ((s.descriptor_type == type) && (s.descriptor_index == index)) {
             return &s;
         }
     }
@@ -169,7 +169,7 @@ TEST(aem_symbols, orphans_flagged_config_types_enumerated)
     auto symbols = derive_aem_symbols(m.descriptors);
     bool saw_orphan = false, saw_iface = false;
     for (auto const& s : symbols) {
-        if (s.descriptor_type == DESCRIPTOR_CONTROL && s.descriptor_index == 9) {
+        if ((s.descriptor_type == DESCRIPTOR_CONTROL) && (s.descriptor_index == 9)) {
             saw_orphan = true;
             EXPECT_TRUE(s.orphan);
             EXPECT_TRUE(s.symbol == "orphan/001a/9");
@@ -222,9 +222,9 @@ TEST(aem_symbols, configuration_controls_are_the_unreached_ones_up_to_the_count)
     EXPECT_TRUE(ctl[4] == "cfg0/ctl:gain/0");
     EXPECT_TRUE(ctl[9] == "orphan/001a/9");
     auto const* stray = find_symbol(symbols, DESCRIPTOR_CONTROL, 9);
-    EXPECT_TRUE(stray != nullptr && stray->orphan);
+    EXPECT_TRUE((stray != nullptr) && stray->orphan);
     auto const* top = find_symbol(symbols, DESCRIPTOR_CONTROL, 3);
-    EXPECT_TRUE(top != nullptr && !top->orphan);
+    EXPECT_TRUE((top != nullptr) && (!top->orphan));
 }
 
 TEST(aem_symbols, jack_interface_and_ptp_controls_scope_under_their_owner)
@@ -267,7 +267,7 @@ TEST(aem_symbols, jack_interface_and_ptp_controls_scope_under_their_owner)
     EXPECT_TRUE(ctl[7] == "orphan/001a/7");
     EXPECT_TRUE(ctl[8] == "cfg0/ptpinst0/ctl:enable/0");
     auto const* ptp_symbol = find_symbol(symbols, DESCRIPTOR_PTP_INSTANCE, 0);
-    EXPECT_TRUE(ptp_symbol != nullptr && ptp_symbol->symbol == "cfg0/ptpinst0");
+    EXPECT_TRUE((ptp_symbol != nullptr) && (ptp_symbol->symbol == "cfg0/ptpinst0"));
 }
 
 TEST(aem_symbols, ports_clusters_maps_and_mixers_walk_under_the_unit)
@@ -419,7 +419,7 @@ TEST(aem_symbols, a_configurations_control_blocks_scope_their_controls)
     EXPECT_TRUE(ctl[5] == "cfg0/cb1/ctl:mute/0");
     for (std::uint16_t b = 0; b < 2; ++b) {
         auto const* block = find_symbol(symbols, DESCRIPTOR_CONTROL_BLOCK, b);
-        EXPECT_TRUE(block != nullptr && !block->orphan && block->symbol == "cfg0/cb" + std::to_string(b));
+        EXPECT_TRUE((block != nullptr) && (!block->orphan) && (block->symbol == ("cfg0/cb" + std::to_string(b))));
     }
     EXPECT_TRUE(std::ranges::none_of(symbols, [](AemSymbol const& s) { return s.orphan; }));
 }
@@ -446,10 +446,10 @@ TEST(aem_symbols, a_control_block_no_owner_counts_is_an_orphan_with_its_controls
     EXPECT_TRUE(ctl[2] == "cfg0/cb0/ctl:gain/0");
     EXPECT_TRUE(ctl[3] == "cfg0/cb0/ctl:mute/0");
     auto const* second = find_symbol(symbols, DESCRIPTOR_CONTROL_BLOCK, 1);
-    EXPECT_TRUE(second != nullptr && second->orphan);
+    EXPECT_TRUE((second != nullptr) && second->orphan);
     for (std::uint16_t index : {std::uint16_t{4}, std::uint16_t{5}}) {
         auto const* control = find_symbol(symbols, DESCRIPTOR_CONTROL, index);
-        EXPECT_TRUE(control != nullptr && control->orphan);
+        EXPECT_TRUE((control != nullptr) && control->orphan);
     }
 }
 

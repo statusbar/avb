@@ -47,7 +47,7 @@ auto MDPdelayReq::pdelay_interval_timer_expired() noexcept -> std::optional<uint
     }
     // A stale in-flight exchange means we missed something; treat
     // that as a lost response before starting the next one.
-    if (state_ == State::WaitingForPdelayResp || state_ == State::WaitingForPdelayRespFollowUp) {
+    if ((state_ == State::WaitingForPdelayResp) || (state_ == State::WaitingForPdelayRespFollowUp)) {
         complete_exchange_failure();
     }
     reset_in_flight();

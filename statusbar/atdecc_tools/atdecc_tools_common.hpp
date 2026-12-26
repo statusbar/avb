@@ -59,7 +59,7 @@ struct CommonConfig
 /// Parse an EUI-64 string (xx:xx:xx:xx:xx:xx:xx:xx) into an Eui64
 /// Returns true on success
 inline auto parse_eui64(std::string_view str, Eui64& out) -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Strip separators and validate
     std::array<uint8_t, 8> bytes{};
     size_t byte_idx = 0;
@@ -67,15 +67,15 @@ inline auto parse_eui64(std::string_view str, Eui64& out) -> bool
     uint8_t current = 0;
 
     for (char c : str) {
-        if (c == ':' || c == '-') {
+        if ((c == ':') || (c == '-')) {
             continue;
         }
         uint8_t val = 0;
-        if (c >= '0' && c <= '9') {
+        if ((c >= '0') && (c <= '9')) {
             val = static_cast<uint8_t>(c - '0');
-        } else if (c >= 'a' && c <= 'f') {
+        } else if ((c >= 'a') && (c <= 'f')) {
             val = static_cast<uint8_t>(c - 'a' + 10);
-        } else if (c >= 'A' && c <= 'F') {
+        } else if ((c >= 'A') && (c <= 'F')) {
             val = static_cast<uint8_t>(c - 'A' + 10);
         } else {
             return false;
@@ -93,7 +93,7 @@ inline auto parse_eui64(std::string_view str, Eui64& out) -> bool
         }
     }
 
-    if (byte_idx != 8 || nibble != 0) {
+    if ((byte_idx != 8) || (nibble != 0)) {
         return false;
     }
 

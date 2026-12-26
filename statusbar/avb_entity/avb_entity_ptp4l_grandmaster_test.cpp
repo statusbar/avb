@@ -177,10 +177,10 @@ TEST(ptp4l_instance, the_instance_is_ptp4ls_own_data_set_with_the_followed_ports
     state.port = gptp::SourcePortIdentity{gptp::ClockIdentity{kOwnClock}, 2};
     state.port_intervals = PortIntervals{.log_sync_interval = -2, .log_announce_interval = 1, .log_min_pdelay_req_interval = 3};
     auto const with_port = followed_instance(state);
-    EXPECT_TRUE(with_port.has_value() && with_port->port_number == 2);
+    EXPECT_TRUE(with_port.has_value() && (with_port->port_number == 2));
     auto const told_intervals =
         avb_entity::GptpPortIntervals{.log_sync_interval = -2, .log_announce_interval = 1, .log_min_pdelay_req_interval = 3};
-    EXPECT_TRUE(with_port.has_value() && with_port->intervals == told_intervals);
+    EXPECT_TRUE(with_port.has_value() && (with_port->intervals == told_intervals));
 
     // Its own grandmaster, it is still what it says it is; unreachable, nothing is known of it.
     state.status = PtpManagementStatus::no_grandmaster;
@@ -201,7 +201,7 @@ TEST(ptp4l_instance, the_interface_reads_with_the_instance_in_place_of_what_its_
 
     // No instance told: the NIC as it is.
     auto const untold = interface_runtime_with(nic, std::nullopt);
-    EXPECT_TRUE(untold.identity_valid && !untold.gptp_valid);
+    EXPECT_TRUE(untold.identity_valid && (!untold.gptp_valid));
     EXPECT_TRUE(untold.clock_identity == mac.to_modified_eui64());
 
     // One ptp4l over two NICs: its identity is from the other one's address.
@@ -240,7 +240,7 @@ TEST(ptp4l_instance, the_interface_reads_with_the_instance_in_place_of_what_its_
 
     // A NIC whose address could not be read: the instance is told all the same, with no address.
     auto const no_nic = interface_runtime_with(nanoavb::AvbInterfaceRuntime{}, instance);
-    EXPECT_TRUE(no_nic.identity_valid && no_nic.clock_identity == kOwnClock);
+    EXPECT_TRUE(no_nic.identity_valid && (no_nic.clock_identity == kOwnClock));
     EXPECT_TRUE(no_nic.mac_address == ieee::Eui48{});
 }
 

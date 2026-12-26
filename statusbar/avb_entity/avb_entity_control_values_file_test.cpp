@@ -40,8 +40,8 @@ TEST(control_values_file, the_text_is_the_magic_and_one_line_per_control_with_it
     auto const text = serialize_control_values(values);
     EXPECT_EQ(text, std::string{"statusbar-control-values v1\ncontrol 1 447a0000\ncontrol 2 c1a00000\ncontrol 3 ff\n"});
     auto const back = parse_control_values(text);
-    EXPECT_TRUE(back.has_value() && back->size() == 3);
-    EXPECT_TRUE(back.has_value() && (*back)[0] == values[0] && (*back)[1] == values[1] && (*back)[2] == values[2]);
+    EXPECT_TRUE(back.has_value() && (back->size() == 3));
+    EXPECT_TRUE(back.has_value() && ((*back)[0] == values[0]) && ((*back)[1] == values[1]) && ((*back)[2] == values[2]));
 }
 
 TEST(control_values_file, a_file_with_no_control_holds_none_and_a_control_with_no_octets_has_no_line)
@@ -55,8 +55,8 @@ TEST(control_values_file, a_file_with_no_control_holds_none_and_a_control_with_n
 TEST(control_values_file, hex_digits_of_either_case_are_read)
 {
     auto const read = parse_control_values("statusbar-control-values v1\ncontrol 7 aBcDeF09\n");
-    EXPECT_TRUE(read.has_value() && read->size() == 1);
-    EXPECT_TRUE(read.has_value() && (*read)[0] == value_of(7, {0xAB, 0xCD, 0xEF, 0x09}));
+    EXPECT_TRUE(read.has_value() && (read->size() == 1));
+    EXPECT_TRUE(read.has_value() && ((*read)[0] == value_of(7, {0xAB, 0xCD, 0xEF, 0x09})));
 }
 
 TEST(control_values_file, a_file_that_is_not_one_is_refused_whole)

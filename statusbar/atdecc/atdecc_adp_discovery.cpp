@@ -15,14 +15,14 @@ void handle_available(DiscoveryContext& ctx, sm::TimePoint event_time)
         case AdpProcessResult::Added:
         case AdpProcessResult::Full: {
             auto const* entity = ctx.entities.find(ctx.rcvd_adpdu.entity_id);
-            if (entity != nullptr && ctx.on_entity_available) {
+            if ((entity != nullptr) && ctx.on_entity_available) {
                 ctx.on_entity_available(*entity);
             }
             break;
         }
         case AdpProcessResult::Updated: {
             auto const* entity = ctx.entities.find(ctx.rcvd_adpdu.entity_id);
-            if (entity != nullptr && ctx.on_entity_updated) {
+            if ((entity != nullptr) && ctx.on_entity_updated) {
                 ctx.on_entity_updated(*entity);
             }
             break;

@@ -103,7 +103,7 @@ TEST(ptpclient_interface, it_opens_the_clock_behind_the_interface_and_reads_it)
     EXPECT_EQ(client.current_device(), "/dev/ptp0");
     EXPECT_EQ(client.device_path(), "auto (eth0)");
     auto const t = client.get_time_ns();
-    EXPECT_TRUE(t.has_value() && *t == 1'000);
+    EXPECT_TRUE(t.has_value() && (*t == 1'000));
     EXPECT_EQ(client.switches(), 0U);
 }
 
@@ -120,13 +120,13 @@ TEST(ptpclient_interface, a_device_that_is_gone_is_replaced_by_the_one_now_behin
     system.time_of["/dev/ptp1"] = 2'000;
     system.located = "/dev/ptp1";
     auto const t = client.get_time_ns();  // the failed read looks the clock up and reads the new one
-    EXPECT_TRUE(t.has_value() && *t == 2'000);
+    EXPECT_TRUE(t.has_value() && (*t == 2'000));
     EXPECT_EQ(switched, 1);
     EXPECT_EQ(client.switches(), 1U);
     EXPECT_EQ(client.current_device(), "/dev/ptp1");
     EXPECT_EQ(client.device_path(), "auto (eth0)");
     auto const again = client.get_time_ns();
-    EXPECT_TRUE(again.has_value() && *again == 2'000);
+    EXPECT_TRUE(again.has_value() && (*again == 2'000));
     EXPECT_EQ(switched, 1);
 }
 
@@ -142,10 +142,10 @@ TEST(ptpclient_interface, while_the_clock_cannot_be_found_reads_fail_and_it_is_l
     system.gone["/dev/ptp0"] = enodev();
     system.locate_error = std::make_error_code(std::errc::no_such_device);  // the link is down
     int failed = 0;
-    for (uint32_t i = 0; i < (2 * InterfacePtpClient::RELOCATE_EVERY_FAILURES) + 1; ++i) {
+    for (uint32_t i = 0; i < ((2 * InterfacePtpClient::RELOCATE_EVERY_FAILURES) + 1); ++i) {
         auto const t = client.get_time_ns();
         failed += t.has_value() ? 0 : 1;
-        EXPECT_TRUE(!t.has_value() && t.error() == enodev());
+        EXPECT_TRUE((!t.has_value()) && (t.error() == enodev()));
     }
     EXPECT_EQ(failed, static_cast<int>((2 * InterfacePtpClient::RELOCATE_EVERY_FAILURES) + 1));
     EXPECT_EQ(system.lookups - lookups_at_open, 3);  // at the 1st, the 51st and the 101st failure
@@ -156,7 +156,7 @@ TEST(ptpclient_interface, while_the_clock_cannot_be_found_reads_fail_and_it_is_l
     system.time_of["/dev/ptp1"] = 3'000;
     system.located = "/dev/ptp1";
     int reads = 0;
-    while (!client.get_time_ns().has_value() && reads < static_cast<int>(InterfacePtpClient::RELOCATE_EVERY_FAILURES)) {
+    while ((!client.get_time_ns().has_value()) && (reads < static_cast<int>(InterfacePtpClient::RELOCATE_EVERY_FAILURES))) {
         ++reads;
     }
     EXPECT_EQ(switched, 1);
@@ -172,7 +172,7 @@ TEST(ptpclient_interface, another_read_error_is_returned_without_a_lookup)
     int const lookups = system.lookups;
     system.gone["/dev/ptp0"] = std::error_code{EIO, std::system_category()};
     auto const t = client.get_time_ns();
-    EXPECT_TRUE(!t.has_value() && t.error().value() == EIO);
+    EXPECT_TRUE((!t.has_value()) && (t.error().value() == EIO));
     EXPECT_EQ(system.lookups, lookups);
     EXPECT_EQ(client.switches(), 0U);
 }
@@ -189,7 +189,7 @@ TEST(ptpclient_interface, an_interface_without_a_clock_is_not_opened)
     system.locate_error = {};
     system.time_of["/dev/ptp0"] = 5'000;
     auto const t = client.get_time_ns();
-    EXPECT_TRUE(t.has_value() && *t == 5'000);
+    EXPECT_TRUE(t.has_value() && (*t == 5'000));
     EXPECT_TRUE(client.is_open());
 }
 

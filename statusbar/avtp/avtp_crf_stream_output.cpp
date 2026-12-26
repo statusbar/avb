@@ -41,9 +41,9 @@ auto CrfStreamOutputContext::timestamp_spacing_ns() const noexcept -> double
 }
 
 auto CrfStreamOutputContext::build_packet(CrfPdu& pdu, std::span<uint8_t> timestamp_data, uint64_t gptp_now_ns) noexcept -> size_t
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     size_t const required = static_cast<size_t>(timestamps_per_packet) * CrfPdu::TIMESTAMP_SIZE;
-    if (timestamp_data.size() < required || timestamps_per_packet == 0) {
+    if ((timestamp_data.size() < required) || (timestamps_per_packet == 0)) {
         return 0;
     }
 

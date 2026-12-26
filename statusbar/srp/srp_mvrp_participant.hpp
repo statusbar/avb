@@ -254,7 +254,7 @@ class MvrpParticipantT
 
     auto declare_vlan(uint16_t vid, TimePoint now) -> Status
     {
-        if (vid == 0 || vid > 4094) {
+        if ((vid == 0) || (vid > 4094)) {
             return failure(make_error_code(tsn::TsnError::invalid_vlan_id));
         }
         auto* rec_ptr = find_or_create_vlan(vid, config_.max_vlans);
@@ -271,8 +271,8 @@ class MvrpParticipantT
     static void declare_on(AttributeRecord<VlanIdentifierFirstValue>& rec, TimePoint now)
     {
         bool const is_new = (rec.operation == Operation::Register) &&
-            (rec.applicant_sm.current_state() == applicant_sm::Def::State::Start ||
-             rec.applicant_sm.current_state() == applicant_sm::Def::State::Vo);
+            ((rec.applicant_sm.current_state() == applicant_sm::Def::State::Start) ||
+             (rec.applicant_sm.current_state() == applicant_sm::Def::State::Vo));
         rec.operation = Operation::Declare;
         auto const event = is_new ? applicant_sm::Def::Event::New : applicant_sm::Def::Event::Join;
         mrp::dispatch_applicant(rec, event, now);
@@ -413,7 +413,7 @@ class MvrpParticipantT
     void request_transmit_if_owed(TimePoint now)
     {
         bool const owed = std::ranges::any_of(vlans_, [](auto const& rec) {
-            return rec.operation == Operation::Declare && applicant_sm::Def::wants_transmit(rec.applicant_sm.current_state());
+            return (rec.operation == Operation::Declare) && applicant_sm::Def::wants_transmit(rec.applicant_sm.current_state());
         });
         if (owed) {
             port_.timers().start_join(now);
@@ -425,7 +425,7 @@ class MvrpParticipantT
     {
         using S = applicant_sm::Def::State;
         auto const s = rec.applicant_sm.current_state();
-        return rec.operation == Operation::Declare && s != S::Start && s != S::Lo && !applicant_sm::Def::is_observer(s);
+        return (rec.operation == Operation::Declare) && (s != S::Start) && (s != S::Lo) && (!applicant_sm::Def::is_observer(s));
     }
 
     /// The records the network's VLANs may fill: all but those kept for
@@ -447,7 +447,7 @@ class MvrpParticipantT
         if (others <= vlan_records_for_peer()) {
             return;
         }
-        auto const withdrawn = [](auto const& rec) { return rec.operation == Operation::Declare && !is_own(rec); };
+        auto const withdrawn = [](auto const& rec) { return (rec.operation == Operation::Declare) && (!is_own(rec)); };
         if (auto* const rec = std::ranges::find_if(vlans_, withdrawn); rec != vlans_.end()) {
             vlans_.erase(rec);
         }
@@ -563,7 +563,7 @@ class MvrpParticipantT
         if (vid != 0) {
             return vid;
         }
-        bool const has_pvid = config_.pvid.has_value() && *config_.pvid >= 1 && *config_.pvid <= MAX_VID;
+        bool const has_pvid = config_.pvid.has_value() && (*config_.pvid >= 1) && (*config_.pvid <= MAX_VID);
         return has_pvid ? config_.pvid : std::nullopt;
     }
 
@@ -571,7 +571,7 @@ class MvrpParticipantT
     {
         auto const rx = detail_mvrp::rx_events_for(event);
         auto const vid = vid_named_by(received_vid);
-        if (rx.applicant == applicant_sm::Def::Event::Count || !vid) {
+        if ((rx.applicant == applicant_sm::Def::Event::Count) || (!vid)) {
             return;
         }
         // A peer's VLAN with no record to be had is dropped in silence.
@@ -590,7 +590,7 @@ class MvrpParticipantT
         if (rx.registrar != registrar_sm::Def::Event::Count) {
             mrp::dispatch_registrar(rec, rx.registrar, now, port_.timers());
             auto const n = rec.registrar_ctx.notify;
-            if (n == registrar_sm::Notify::New || n == registrar_sm::Notify::Join) {
+            if ((n == registrar_sm::Notify::New) || (n == registrar_sm::Notify::Join)) {
                 notify_vlan_registered(rec.first_value.get_vid(), Operation::Register);
             }
         }
@@ -602,7 +602,7 @@ class MvrpParticipantT
     /// (IEEE 802.1Q 10.8.2.6: the FirstValue field is present, NumberOfValues 0).
     void build_and_send_pdu(TimePoint now, bool leave_all = false)
     {
-        if (!leave_all && !transmit_owed()) {
+        if ((!leave_all) && (!transmit_owed())) {
             return;
         }
         for (auto& rec : vlans_) {
@@ -610,7 +610,7 @@ class MvrpParticipantT
         }
         auto const pdu =
             mrp::write_pdu(pdu_buffer_, PDU_FORMAT, [&](mrp::PduWriter& messages) { write_vlan_message(messages, leave_all); });
-        if (!pdu.empty() && send_pdu_) {
+        if ((!pdu.empty()) && send_pdu_) {
             (void)send_pdu_(pdu);
         }
     }
@@ -654,12 +654,12 @@ class MvrpParticipantT
     [[nodiscard]] auto write_vectors(mrp::PduMessageWriter& message, bool const leave_all) -> Status
     {
         for (auto& rec : vlans_) {
-            bool const carries_leave_all = leave_all && message.vector_count() == 0;
-            if (rec.applicant_ctx.tx_pending && !write_vlan_vector(message, rec, carries_leave_all)) {
+            bool const carries_leave_all = leave_all && (message.vector_count() == 0);
+            if (rec.applicant_ctx.tx_pending && (!write_vlan_vector(message, rec, carries_leave_all))) {
                 break;
             }
         }
-        return leave_all && message.vector_count() == 0 ? message.leave_all() : success();
+        return leave_all && (message.vector_count() == 0) ? message.leave_all() : success();
     }
 
     /// One VectorAttribute of one value for @p rec; the record's transmit is
@@ -705,7 +705,7 @@ class MvrpParticipantT
     void notify_vlan_registered(uint16_t vid, Operation op)
     {
         for (auto const& slot : observers_) {
-            if (slot.id != 0 && slot.obs.on_vlan_registered) {
+            if ((slot.id != 0) && slot.obs.on_vlan_registered) {
                 slot.obs.on_vlan_registered(vid, op);
             }
         }
@@ -714,7 +714,7 @@ class MvrpParticipantT
     void notify_vlan_leave(uint16_t vid)
     {
         for (auto const& slot : observers_) {
-            if (slot.id != 0 && slot.obs.on_vlan_leave) {
+            if ((slot.id != 0) && slot.obs.on_vlan_leave) {
                 slot.obs.on_vlan_leave(vid);
             }
         }

@@ -59,7 +59,7 @@ auto GptpConfig::avnu_automotive_slave_defaults() noexcept -> GptpConfig
 
 static auto are_log_intervals_valid(GptpConfig const& cfg) noexcept -> bool
 {
-    auto const in_range = [](int8_t v) noexcept -> bool { return v >= -7 && v <= 7; };
+    auto const in_range = [](int8_t v) noexcept -> bool { return (v >= -7) && (v <= 7); };
     return in_range(cfg.initial_log_sync_interval) && in_range(cfg.oper_log_sync_interval) &&
         in_range(cfg.initial_log_pdelay_interval) && in_range(cfg.oper_log_pdelay_interval) &&
         in_range(cfg.initial_log_announce_interval);
@@ -67,12 +67,12 @@ static auto are_log_intervals_valid(GptpConfig const& cfg) noexcept -> bool
 
 static auto are_servo_gains_valid(GptpConfig const& cfg) noexcept -> bool
 {
-    return cfg.servo_integral_gain >= 0.0 && cfg.servo_proportional_gain >= 0.0 && cfg.servo_ppm_limit > 0.0;
+    return (cfg.servo_integral_gain >= 0.0) && (cfg.servo_proportional_gain >= 0.0) && (cfg.servo_ppm_limit > 0.0);
 }
 
 static auto are_capacity_limits_valid(GptpConfig const& cfg) noexcept -> bool
 {
-    return cfg.max_pending_sync > 0 && cfg.max_pending_pdelay > 0 && cfg.max_observers > 0;
+    return (cfg.max_pending_sync > 0) && (cfg.max_pending_pdelay > 0) && (cfg.max_observers > 0);
 }
 
 static auto are_link_figures_valid(GptpConfig const& cfg) noexcept -> bool
@@ -91,7 +91,7 @@ auto GptpConfig::validate() const noexcept -> Status
     }
 
     // Timeout multipliers must be non-zero (IEEE 802.1AS requires >= 2).
-    if (sync_receipt_timeout_multiplier < 2 || announce_receipt_timeout_multiplier < 2) {
+    if ((sync_receipt_timeout_multiplier < 2) || (announce_receipt_timeout_multiplier < 2)) {
         return failure(make_error_code(GptpError::InvalidConfiguration));
     }
 

@@ -92,7 +92,7 @@ inline constexpr std::array<ToneSymbols, MAX_TONE_CONTROLS> TONE_SYMBOLS{{
 /// Not a number is neither.
 [[nodiscard]] constexpr auto tone_frequency_plays(float const hz, uint32_t const sample_rate_hz) noexcept -> bool
 {
-    return hz > 0.0F && hz < static_cast<float>(sample_rate_hz) / 2.0F;
+    return (hz > 0.0F) && (hz < (static_cast<float>(sample_rate_hz) / 2.0F));
 }
 
 /// Whether @p dbfs is a level a tone can have: a number at or below full scale.
@@ -126,7 +126,7 @@ inline constexpr std::array<ToneSymbols, MAX_TONE_CONTROLS> TONE_SYMBOLS{{
     span_load_padded(control, descriptor);
     auto const entry = atdecc::aem::linear_entry<float>(control, 0);
     bool const one_value_in_the_unit =
-        entry.has_value() && control.number_of_values.get() == 1 && entry->unit == atdecc::aem::ControlUnits{0, unit_code};
+        entry.has_value() && (control.number_of_values.get() == 1) && (entry->unit == atdecc::aem::ControlUnits{0, unit_code});
     return one_value_in_the_unit ? std::optional<float>{entry->current()} : std::nullopt;
 }
 
@@ -134,7 +134,7 @@ inline constexpr std::array<ToneSymbols, MAX_TONE_CONTROLS> TONE_SYMBOLS{{
 /// 1722.1-2021 7.3.5.3). None when @p value is of another size or is another number.
 [[nodiscard]] constexpr auto tone_mute_payload(std::span<uint8_t const> const value) noexcept -> std::optional<bool>
 {
-    bool const one_of_the_two = value.size() == 1 && (value[0] == 0 || value[0] == 255);
+    bool const one_of_the_two = (value.size() == 1) && ((value[0] == 0) || (value[0] == 255));
     return one_of_the_two ? std::optional<bool>{value[0] == 255} : std::nullopt;
 }
 
@@ -149,8 +149,8 @@ inline constexpr std::array<ToneSymbols, MAX_TONE_CONTROLS> TONE_SYMBOLS{{
     atdecc::aem::DescriptorControl control{};
     span_load_padded(control, descriptor);
     auto const entry = atdecc::aem::linear_entry<uint8_t>(control, 0);
-    bool const one_value_with_no_unit = entry.has_value() && control.number_of_values.get() == 1 &&
-        entry->unit == atdecc::aem::ControlUnits{0, atdecc::aem::UNIT_CODE_UNITLESS};
+    bool const one_value_with_no_unit = entry.has_value() && (control.number_of_values.get() == 1) &&
+        (entry->unit == atdecc::aem::ControlUnits{0, atdecc::aem::UNIT_CODE_UNITLESS});
     return one_value_with_no_unit ? tone_mute_payload(std::array<uint8_t, 1>{entry->current()}) : std::nullopt;
 }
 

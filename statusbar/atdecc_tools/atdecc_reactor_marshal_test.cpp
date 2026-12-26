@@ -24,7 +24,7 @@ namespace {
 auto wait_readable(int const fd, int const timeout_ms) -> bool
 {
     pollfd p{.fd = fd, .events = POLLIN, .revents = 0};
-    return ::poll(&p, 1, timeout_ms) == 1 && (p.revents & POLLIN) != 0;
+    return (::poll(&p, 1, timeout_ms) == 1) && ((p.revents & POLLIN) != 0);
 }
 
 }  // namespace

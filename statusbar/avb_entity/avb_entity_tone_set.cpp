@@ -88,7 +88,7 @@ auto ToneSet::bind_tone_mute(size_t const tone) -> bool
     auto const descriptor = model_control(TONE_SYMBOLS[tone].mute);
     auto const muted = descriptor.has_value() ? tone_mute_current(*descriptor) : std::optional<bool>{};
     // A control of the tone's symbol that cannot be read as a mute is left out, and counted.
-    control_counts_.unusable += descriptor.has_value() && !muted.has_value() ? 1U : 0U;
+    control_counts_.unusable += descriptor.has_value() && (!muted.has_value()) ? 1U : 0U;
     if (muted.has_value()) {
         bind_tone_control(TONE_SYMBOLS[tone].mute, [this, tone](std::span<uint8_t const> const value) -> uint8_t {
             return set_tone_mute(tone, value);
@@ -108,7 +108,7 @@ void ToneSet::bind_tone_control(std::string_view const symbol, AvbEntityKit::Con
 auto ToneSet::model_control(std::string_view const symbol) -> std::optional<std::span<uint8_t const>>
 {
     auto const entry = kit_->host().descriptor_for_symbol(symbol_code(symbol));
-    if (!entry.has_value() || entry->descriptor_type.get() != atdecc::aem::DESCRIPTOR_CONTROL) {
+    if ((!entry.has_value()) || (entry->descriptor_type.get() != atdecc::aem::DESCRIPTOR_CONTROL)) {
         return std::nullopt;
     }
     auto const descriptor = kit_->host().get_descriptor(
@@ -129,7 +129,7 @@ auto ToneSet::model_tone_control(std::string_view const symbol, uint8_t const un
 
 auto ToneSet::tone_value_that_plays(std::optional<float> const value, bool const plays) -> std::optional<float>
 {
-    if (value.has_value() && !plays) {
+    if (value.has_value() && (!plays)) {
         ++control_counts_.unusable;
         return std::nullopt;
     }
@@ -139,7 +139,7 @@ auto ToneSet::tone_value_that_plays(std::optional<float> const value, bool const
 auto ToneSet::set_tone_frequency(size_t const tone, std::span<uint8_t const> const value) -> uint8_t
 {
     auto const hz = tone_control_payload(value);
-    if (!hz.has_value() || !tone_frequency_plays(*hz, sample_rate_hz_)) {
+    if ((!hz.has_value()) || (!tone_frequency_plays(*hz, sample_rate_hz_))) {
         return atdecc::AEM_STATUS_BAD_ARGUMENTS;
     }
     targets_.set_frequency(tone, *hz);
@@ -149,7 +149,7 @@ auto ToneSet::set_tone_frequency(size_t const tone, std::span<uint8_t const> con
 auto ToneSet::set_tone_gain(size_t const tone, std::span<uint8_t const> const value) -> uint8_t
 {
     auto const dbfs = tone_control_payload(value);
-    if (!dbfs.has_value() || !tone_level_plays(*dbfs)) {
+    if ((!dbfs.has_value()) || (!tone_level_plays(*dbfs))) {
         return atdecc::AEM_STATUS_BAD_ARGUMENTS;
     }
     targets_.set_amplitude(tone, levels_.set_amplitude(tone, amplitude_of_dbfs(*dbfs)));

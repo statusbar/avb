@@ -99,8 +99,8 @@ struct ToneStreams
 [[nodiscard]] auto audio_channels_match(StreamSpecs const& specs, size_t channels) -> bool
 {
     return std::ranges::all_of(specs, [channels](StreamSpec const& spec) {
-        bool const is_audio = spec.format.kind == StreamKind::am824 || spec.format.kind == StreamKind::aaf;
-        return !is_audio || spec.format.channels == channels;
+        bool const is_audio = (spec.format.kind == StreamKind::am824) || (spec.format.kind == StreamKind::aaf);
+        return (!is_audio) || (spec.format.channels == channels);
     });
 }
 
@@ -238,7 +238,7 @@ AvbEntityToneGenerator::AvbEntityToneGenerator(
     // Per-stream render buffers, parallel to the talker specs: audio slots get
     // an interleaved tick buffer; CRF/non-audio slots an empty one.
     for (auto const& spec : kit_.talker_specs()) {
-        bool const is_audio = spec.format.kind == StreamKind::am824 || spec.format.kind == StreamKind::aaf;
+        bool const is_audio = (spec.format.kind == StreamKind::am824) || (spec.format.kind == StreamKind::aaf);
         render_buffers_.emplace_back(
             is_audio ? (static_cast<size_t>(samples_per_packet_) + 1) * channels_ : 0, 0.0F, mem_resource_);
     }
@@ -271,8 +271,8 @@ void AvbEntityToneGenerator::set_render(uint16_t const stream_index, StreamRende
     auto const& specs = kit_.talker_specs();
     for (size_t pos = 0; pos < specs.size(); ++pos) {
         auto const& spec = specs[pos];
-        bool const is_audio = spec.format.kind == StreamKind::am824 || spec.format.kind == StreamKind::aaf;
-        if (is_audio && spec.index == stream_index) {
+        bool const is_audio = (spec.format.kind == StreamKind::am824) || (spec.format.kind == StreamKind::aaf);
+        if (is_audio && (spec.index == stream_index)) {
             renders_[pos] = std::move(fn);
             return;
         }
@@ -287,9 +287,9 @@ void AvbEntityToneGenerator::set_render_symbol(uint32_t const symbol_code, Strea
     auto const& specs = kit_.talker_specs();
     for (size_t pos = 0; pos < specs.size(); ++pos) {
         auto const& spec = specs[pos];
-        bool const is_audio = spec.format.kind == StreamKind::am824 || spec.format.kind == StreamKind::aaf;
+        bool const is_audio = (spec.format.kind == StreamKind::am824) || (spec.format.kind == StreamKind::aaf);
         auto const sym = kit_.host().symbol_of(DESCRIPTOR_STREAM_OUTPUT, spec.index);
-        if (is_audio && sym.has_value() && *sym == symbol_code) {
+        if (is_audio && sym.has_value() && (*sym == symbol_code)) {
             renders_[pos] = std::move(fn);
             return;
         }

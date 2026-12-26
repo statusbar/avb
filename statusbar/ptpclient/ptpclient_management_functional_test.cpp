@@ -116,7 +116,7 @@ struct Ptp4l
 
 auto count(std::vector<Received> const& seen, uint16_t const id, ManagementAction const action) -> int64_t
 {
-    return std::ranges::count_if(seen, [&](Received const& r) { return r.id == id && r.action == action; });
+    return std::ranges::count_if(seen, [&](Received const& r) { return (r.id == id) && (r.action == action); });
 }
 
 /// The subscription a client holds once ptp4l answers its SET or GET.
@@ -145,14 +145,14 @@ TEST(ptp_management, two_clients_in_a_process_have_their_own_addresses)
     auto a = PtpManagementClient::create(config, [](PtpManagementState const&) {});
     auto b = PtpManagementClient::create(config, [](PtpManagementState const&) {});
     EXPECT_TRUE(a.has_value() && b.has_value());
-    if (!a || !b) {
+    if ((!a) || (!b)) {
         return;
     }
     auto const [address_a, length_a] = bound_address((*a)->fd());
     auto const [address_b, length_b] = bound_address((*b)->fd());
-    EXPECT_TRUE(length_a > offsetof(sockaddr_un, sun_path) && address_a.sun_path[0] == '\0');  // abstract
-    EXPECT_TRUE(length_b > offsetof(sockaddr_un, sun_path) && address_b.sun_path[0] == '\0');
-    EXPECT_FALSE(length_a == length_b && std::memcmp(&address_a, &address_b, length_a) == 0);
+    EXPECT_TRUE((length_a > offsetof(sockaddr_un, sun_path)) && (address_a.sun_path[0] == '\0'));  // abstract
+    EXPECT_TRUE((length_b > offsetof(sockaddr_un, sun_path)) && (address_b.sun_path[0] == '\0'));
+    EXPECT_FALSE((length_a == length_b) && (std::memcmp(&address_a, &address_b, length_a) == 0));
     EXPECT_TRUE(std::filesystem::is_empty(dir));
     std::filesystem::remove_all(dir);
 }
@@ -193,7 +193,7 @@ TEST(ptp_management, client_probes_then_fetches_once_and_polls_only_the_unnotifi
     c.tick(0);
     auto probes = ptp4l.drain();
     EXPECT_EQ(probes.size(), size_t{2});
-    EXPECT_TRUE(probes.size() == 2 && probes[0].transport_specific == 0 && probes[1].transport_specific == 1);
+    EXPECT_TRUE((probes.size() == 2) && (probes[0].transport_specific == 0) && (probes[1].transport_specific == 1));
     c.tick(SECOND / 2);
     EXPECT_TRUE(ptp4l.drain().empty());  // the next probe waits for retry_period_ns
 
@@ -202,7 +202,7 @@ TEST(ptp_management, client_probes_then_fetches_once_and_polls_only_the_unnotifi
     parent[1] = 0x12;
     ptp4l.answer(parent);
     c.on_ready(SECOND / 2 + 1);
-    EXPECT_TRUE(seen.status == PtpManagementStatus::locked && seen.grandmaster == GM);
+    EXPECT_TRUE((seen.status == PtpManagementStatus::locked) && (seen.grandmaster == GM));
     auto const fetch = ptp4l.drain();
     EXPECT_EQ(count(fetch, management_id::parent_data_set, ManagementAction::get), 1);
     EXPECT_EQ(count(fetch, management_id::current_data_set, ManagementAction::get), 1);
@@ -334,7 +334,7 @@ TEST(ptp_management, client_keeps_every_port_s_state)
     slave[10] = static_cast<uint8_t>(PortState::slave);
     c.handle(response(management_id::port_data_set, slave), 20);
     c.handle(response(management_id::port_data_set, port_data(2, 0)), 21);
-    EXPECT_TRUE(last.port_states[0] == PortState::slave && last.port_states[1] == PortState::master);
+    EXPECT_TRUE((last.port_states[0] == PortState::slave) && (last.port_states[1] == PortState::master));
     EXPECT_FALSE(last.port_state.has_value());  // no port followed
     EXPECT_TRUE(clock_synchronized(last));
     int const before = calls;
@@ -454,7 +454,7 @@ TEST(ptp_management, silence_or_a_vanished_socket_is_unreachable)
     std::filesystem::remove(dir / "ptp4l");
     c.tick(9 * SECOND);  // a poll
     EXPECT_TRUE(last.status == PtpManagementStatus::unreachable);
-    EXPECT_TRUE(last.error == std::errc::no_such_file_or_directory || last.error == std::errc::connection_refused);
+    EXPECT_TRUE((last.error == std::errc::no_such_file_or_directory) || (last.error == std::errc::connection_refused));
     EXPECT_FALSE(c.finished());
     client->reset();
     std::filesystem::remove_all(dir);
@@ -468,8 +468,8 @@ auto send_until_refused(sockaddr_un const& address) -> int
     int const fd = ::socket(AF_UNIX, SOCK_DGRAM, 0);
     int sent = 0;
     char const octet = 0;
-    while (sent < 4096 &&
-           ::sendto(fd, &octet, 1, MSG_DONTWAIT, reinterpret_cast<sockaddr const*>(&address), sizeof(address)) == 1) {
+    while ((sent < 4096) &&
+           (::sendto(fd, &octet, 1, MSG_DONTWAIT, reinterpret_cast<sockaddr const*>(&address), sizeof(address)) == 1)) {
         ++sent;
     }
     ::close(fd);
@@ -486,7 +486,7 @@ void fill_queue(std::string const& path)
     address.sun_family = AF_UNIX;
     std::memcpy(address.sun_path, path.data(), path.size());
     int sockets = 0;
-    while (sockets < 64 && send_until_refused(address) != 0) {
+    while ((sockets < 64) && (send_until_refused(address) != 0)) {
         ++sockets;
     }
 }
@@ -517,7 +517,7 @@ TEST(ptp_management, a_vanished_socket_is_reported_over_an_earlier_full_queue)
     std::filesystem::remove(dir / "ptp4l");
     c.tick(3 * SECOND);  // a renewal
     EXPECT_TRUE(last.status == PtpManagementStatus::unreachable);
-    EXPECT_TRUE(last.error == std::errc::no_such_file_or_directory || last.error == std::errc::connection_refused);
+    EXPECT_TRUE((last.error == std::errc::no_such_file_or_directory) || (last.error == std::errc::connection_refused));
     client->reset();
     std::filesystem::remove_all(dir);
 }
@@ -612,7 +612,7 @@ TEST(ptp_management, a_change_of_time_properties_is_reported)
     std::vector<uint8_t> const traceable{0x00, 0x25, 0x1C, 0x20};  // ptpTimescale | utcOffsetValid | timeTraceable
     c.handle(response(management_id::time_properties_data_set, traceable), 10);
     EXPECT_EQ(calls, before + 1);
-    EXPECT_TRUE(last.time_properties && (last.time_properties->flags & time_flag::time_traceable) != 0);
+    EXPECT_TRUE(last.time_properties && ((last.time_properties->flags & time_flag::time_traceable) != 0));
     c.handle(response(management_id::time_properties_data_set, traceable), 20);
     EXPECT_EQ(calls, before + 1);  // the same again: no report
     client->reset();
@@ -642,14 +642,14 @@ TEST(ptp_management, ptp4l_s_own_data_set_is_kept_and_a_change_of_it_reported)
     c.handle(response(management_id::default_data_set, default_data(248, 254)), 10);
     EXPECT_EQ(calls, before + 1);
     EXPECT_TRUE(last.default_data_set.has_value());
-    EXPECT_TRUE(last.default_data_set && last.default_data_set->clock_identity == BRIDGE);
-    EXPECT_TRUE(last.default_data_set && last.default_data_set->priority1 == 248 && last.default_data_set->priority2 == 254);
-    EXPECT_TRUE(last.default_data_set && last.default_data_set->offset_scaled_log_variance == 0xFFFF);
+    EXPECT_TRUE(last.default_data_set && (last.default_data_set->clock_identity == BRIDGE));
+    EXPECT_TRUE(last.default_data_set && (last.default_data_set->priority1 == 248) && (last.default_data_set->priority2 == 254));
+    EXPECT_TRUE(last.default_data_set && (last.default_data_set->offset_scaled_log_variance == 0xFFFF));
     c.handle(response(management_id::default_data_set, default_data(248, 254)), 20);
     EXPECT_EQ(calls, before + 1);  // the same again: no report
     c.handle(response(management_id::default_data_set, default_data(200, 254)), 30);
     EXPECT_EQ(calls, before + 2);
-    EXPECT_TRUE(last.default_data_set && last.default_data_set->priority1 == 200);
+    EXPECT_TRUE(last.default_data_set && (last.default_data_set->priority1 == 200));
     client->reset();
     std::filesystem::remove_all(dir);
 }
@@ -1055,7 +1055,7 @@ TEST(ptp_management, a_restarted_ptp4l_keeps_nothing_of_the_old_instance)
     c.handle(response(management_id::port_properties_np, port_properties(2, "enp8s0")), 2);
     c.handle(port_in(PortState::master), 3);
     c.handle(held_subscription(6, true), 4);
-    EXPECT_TRUE(seen.port_state == PortState::master && seen.default_data_set.has_value());
+    EXPECT_TRUE((seen.port_state == PortState::master) && seen.default_data_set.has_value());
     (void)ptp4l.drain();
 
     auto const nothing = encode(SubscribeEventsNp{.duration_s = 0});

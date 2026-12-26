@@ -226,7 +226,7 @@ TEST(ptp_bridge_sleep, a_real_sleep_leaves_no_more_headroom_than_the_spin_its_ca
 
     EXPECT_TRUE(result.has_value());
     // A host that took 5 ms to get here did not sleep, and told no headroom.
-    EXPECT_TRUE(headroom == untouched || headroom <= longest_spin);
+    EXPECT_TRUE((headroom == untouched) || (headroom <= longest_spin));
 }
 
 //
@@ -280,7 +280,7 @@ TEST(ptp_timer, each_wake_carries_the_raw_instant_its_ptp_time_was_made_from)
          .realtime_priority = /*enable_realtime=*/false,
          .cpu = /*cpu_affinity=*/-1},
         [&](statusbar::StatusValue<TimerWakeInfo> const& info) {
-            if (!info || wakes.fetch_add(1) != 0) {
+            if ((!info) || (wakes.fetch_add(1) != 0)) {
                 return;
             }
             int64_t const raw_ns = statusbar::realtime::MonotonicRawClock::to_ns(info->actual_raw);
@@ -345,7 +345,7 @@ TEST(ptp_timer, a_stack_prefault_leaves_the_timer_thread_nothing_to_fault_on)
         bridge,
         1'000'000,
         [&](statusbar::StatusValue<TimerWakeInfo> const& info) {
-            if (!info || wakes.fetch_add(1) != 0) {
+            if ((!info) || (wakes.fetch_add(1) != 0)) {
                 return;
             }
 #if defined(__linux__)
@@ -385,7 +385,7 @@ auto mapping_range(std::string_view const line) -> std::optional<std::pair<std::
     std::uintptr_t last = 0;
     char const* const line_end = line.data() + line.size();
     auto const dash = std::from_chars(line.data(), line_end, first, 16);
-    if (dash.ec != std::errc{} || dash.ptr == line_end || *dash.ptr != '-') {
+    if ((dash.ec != std::errc{}) || (dash.ptr == line_end) || (*dash.ptr != '-')) {
         return std::nullopt;
     }
     return std::from_chars(dash.ptr + 1, line_end, last, 16).ec == std::errc{} ? std::optional{std::pair{first, last}}
@@ -401,7 +401,7 @@ auto mapping_is_locked(void const* const address) -> bool
     bool inside = false;
     for (std::string line; std::getline(smaps, line);) {
         if (auto const range = mapping_range(line)) {
-            inside = range->first <= target && target < range->second;
+            inside = (range->first <= target) && (target < range->second);
         } else if (inside && line.starts_with("VmFlags:")) {
             return line.find(" lo") != std::string::npos;
         }
@@ -423,7 +423,7 @@ TEST(ptp_timer, a_timer_told_to_lock_memory_locks_what_its_own_thread_brought)
     // unlocked, and so would the allocator arena glibc gives the thread at
     // its first allocation. The timer's own lock takes both in.
     int on_main_stack = 0;
-    if (!statusbar::realtime::lock_memory() || !mapping_is_locked(&on_main_stack)) {
+    if ((!statusbar::realtime::lock_memory()) || (!mapping_is_locked(&on_main_stack))) {
         SKIP("this process may not lock its memory");
     }
     PtpTimeBridge bridge;
@@ -441,7 +441,7 @@ TEST(ptp_timer, a_timer_told_to_lock_memory_locks_what_its_own_thread_brought)
          .realtime_priority = /*enable_realtime=*/false,
          .cpu = /*cpu_affinity=*/-1},
         [&](statusbar::StatusValue<TimerWakeInfo> const& info) {
-            if (!info || told.load()) {
+            if ((!info) || told.load()) {
                 return;
             }
             int on_thread_stack = 0;
@@ -490,13 +490,13 @@ TEST(ptp_timer, a_timer_s_wakes_leave_no_more_headroom_than_half_its_period)
          .realtime_priority = /*enable_realtime=*/false,
          .cpu = /*cpu_affinity=*/-1},
         [&](statusbar::StatusValue<TimerWakeInfo> const& info) {
-            if (!info || done.load()) {
+            if ((!info) || done.load()) {
                 return;
             }
             if (info->spin_headroom) {
                 most_headroom_ns.store(std::max(most_headroom_ns.load(), info->spin_headroom->count()));
             }
-            if (wakes.fetch_add(1) + 1 >= WAKES) {
+            if ((wakes.fetch_add(1) + 1) >= WAKES) {
                 done.store(true);
                 done.notify_all();
             }

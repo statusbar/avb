@@ -50,7 +50,7 @@ auto count_sev(std::vector<ModelFinding> const& f, Severity s) -> int
 auto has_msg(std::vector<ModelFinding> const& f, std::string_view where_substr, Severity s) -> bool
 {
     for (auto const& x : f) {
-        if (x.severity == s && x.where.find(where_substr) != std::string::npos) {
+        if ((x.severity == s) && (x.where.find(where_substr) != std::string::npos)) {
             return true;
         }
     }
@@ -155,7 +155,7 @@ TEST(aem_validate, a_2013_stream_descriptor_with_forty_seven_formats_is_told_it_
     };
     auto const told = [](std::vector<ModelFinding> const& findings) {
         return std::ranges::count_if(findings, [](ModelFinding const& f) {
-            return f.severity == Severity::Info && f.message.find("carries 47 formats, 1 more") != std::string::npos;
+            return (f.severity == Severity::Info) && (f.message.find("carries 47 formats, 1 more") != std::string::npos);
         });
     };
 

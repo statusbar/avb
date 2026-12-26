@@ -352,7 +352,7 @@ void AvbEntityStereoIO::consume_rx(uint8_t const ch, std::span<float const> cons
     for (size_t i = 0; i < n; ++i) {
         rx_block_.samples[(i * CHANNELS) + ch] = samples[i];
     }
-    if (ch == CHANNELS - 1) {
+    if (ch == (CHANNELS - 1)) {
         // Hand the block to the media thread at its gPTP presentation
         // time; a full pipe drops rather than blocking the RX thread.
         (void)loopback_pipe_.try_publish(pts, rx_block_);
@@ -414,7 +414,7 @@ void AvbEntityStereoIO::wire_data_plane_callbacks()
     host_.components().aem_handler.set_get_counters(
         [this](uint16_t descriptor_type, uint16_t descriptor_index, uint32_t& valid, std::array<uint32_t, 32>& counters) -> bool {
             if (descriptor_type == DESCRIPTOR_STREAM_INPUT) {
-                return listener_ != nullptr && listener_->fill_stream_input_counters(descriptor_index, valid, counters);
+                return (listener_ != nullptr) && listener_->fill_stream_input_counters(descriptor_index, valid, counters);
             }
             return false;
         });
@@ -516,8 +516,8 @@ void AvbEntityStereoIO::print_state() const
         "  acmp_connections={} stream_tx={} rx_packets={} rx_bad={}",
         host_.components().acmp_talker.connection_count(0),
         talker_.slot_for(0) != nullptr ? talker_.slot_for(0)->tx_packets : 0,
-        listener_ != nullptr && listener_->slot_for(0) != nullptr ? listener_->slot_for(0)->rx_packets.load() : 0,
-        listener_ != nullptr && listener_->slot_for(0) != nullptr ? listener_->slot_for(0)->rx_bad.load() : 0);
+        (listener_ != nullptr) && (listener_->slot_for(0) != nullptr) ? listener_->slot_for(0)->rx_packets.load() : 0,
+        (listener_ != nullptr) && (listener_->slot_for(0) != nullptr) ? listener_->slot_for(0)->rx_bad.load() : 0);
     log_port_refusals(logging::console(), PORT_REFUSALS_IN_STATE, port_refusals());
     if (listener_ != nullptr) {
         listener_->print_timing();
@@ -612,7 +612,7 @@ void AvbEntityStereoIO::process_audio(TimePoint time, realtime::MonotonicRawCloc
     while (auto const block = loopback_pipe_.try_consume_due(gptp_now)) {
         // Copy the interleaved stereo block into the TX scratch (TalkerStreams reads it
         // in transmit_am824). Layout is [s0L,s0R,s1L,s1R,...].
-        for (size_t i = 0; i < SAMPLES_PER_PACKET * CHANNELS; ++i) {
+        for (size_t i = 0; i < (SAMPLES_PER_PACKET * CHANNELS); ++i) {
             audio_buffer_[i] = block->samples[i];
         }
         // Process through biquad filters (even indices = left, odd = right).

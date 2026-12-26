@@ -144,8 +144,8 @@ struct ActiveConnection
     }
     auto operator==(ActiveConnection const& o) const noexcept -> bool
     {
-        return talker_entity_id == o.talker_entity_id && talker_unique_id == o.talker_unique_id &&
-            listener_entity_id == o.listener_entity_id && listener_unique_id == o.listener_unique_id;
+        return (talker_entity_id == o.talker_entity_id) && (talker_unique_id == o.talker_unique_id) &&
+            (listener_entity_id == o.listener_entity_id) && (listener_unique_id == o.listener_unique_id);
     }
 };
 
@@ -204,7 +204,7 @@ struct CommandCompletedEvent
     /// True when the command was answered with AEM_STATUS_SUCCESS.
     [[nodiscard]] auto ok() const noexcept -> bool
     {
-        return delivery == atdecc::AemCommandDelivery::Responded && aem_status == atdecc::AEM_STATUS_SUCCESS;
+        return (delivery == atdecc::AemCommandDelivery::Responded) && (aem_status == atdecc::AEM_STATUS_SUCCESS);
     }
 };
 
@@ -269,7 +269,7 @@ struct AcmpCommandCompletedEvent
     uint16_t listener_unique_id{0};
 
     /// True when the command was answered with SUCCESS.
-    [[nodiscard]] auto ok() const noexcept -> bool { return !timed_out && status == atdecc::ACMP_STATUS_SUCCESS; }
+    [[nodiscard]] auto ok() const noexcept -> bool { return (!timed_out) && (status == atdecc::ACMP_STATUS_SUCCESS); }
 };
 
 /// An unsolicited AEM response (U bit set): a change made by another

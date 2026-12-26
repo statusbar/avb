@@ -55,7 +55,7 @@ void give(void* const block) noexcept
         return;
     }
     BlockHeader const header = *(static_cast<BlockHeader*>(block) - 1);
-    g_held -= g_counting && g_held >= header.bytes ? header.bytes : 0;
+    g_held -= g_counting && (g_held >= header.bytes) ? header.bytes : 0;
     std::free(header.given);  // NOLINT(cppcoreguidelines-no-malloc)
 }
 

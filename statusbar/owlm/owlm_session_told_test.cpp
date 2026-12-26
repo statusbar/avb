@@ -372,7 +372,7 @@ TEST(owlm_session_told, a_packet_sent_at_a_wire_time_is_recorded_on_both_clocks)
     auto const kept = sender.redundant.entry_at_or_before(now);
     EXPECT_TRUE(kept.has_value());
     EXPECT_TRUE(kept->record_time() == now);
-    EXPECT_TRUE(kept->stamp() == scheduled + Nanoseconds{WORST_CASE_LATENCY});
+    EXPECT_TRUE(kept->stamp() == (scheduled + Nanoseconds{WORST_CASE_LATENCY}));
     EXPECT_EQ(kept->sequence, uint32_t{0});
 }
 

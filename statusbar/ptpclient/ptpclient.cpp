@@ -13,7 +13,7 @@ namespace statusbar::ptpclient {
 auto create_ptp_client(std::string_view driver_name, std::string_view device_path) -> StatusValue<std::unique_ptr<PtpClientBase>>
 {
     // System clock fallback - works on all platforms
-    if (driver_name == DRIVER_SYSTEM_CLOCK || driver_name == "system") {
+    if ((driver_name == DRIVER_SYSTEM_CLOCK) || (driver_name == "system")) {
         auto client = std::make_unique<SystemClockPtpClient>();
         if (auto status = client->open(device_path); !status) {
             return failure(status.error());

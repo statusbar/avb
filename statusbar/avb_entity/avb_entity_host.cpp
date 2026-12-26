@@ -251,11 +251,11 @@ void AvbEntityHost::tell_gptp(
 
 auto AvbEntityHost::told_handlers(uint16_t const avb_interface) -> nanoavb::NanoAvbNetHandlers*
 {
-    if (avb_interface >= run_count_ || avb_interface >= gptp_.size()) {
+    if ((avb_interface >= run_count_) || (avb_interface >= gptp_.size())) {
         return nullptr;
     }
     auto* const handlers = run(avb_interface).net_handlers.get();
-    if (handlers != nullptr && !gptp_.at(avb_interface).told_by_stack) {
+    if ((handlers != nullptr) && (!gptp_.at(avb_interface).told_by_stack)) {
         handlers->gptp_handler().use_followed_grandmaster();  // the stack's grandmaster, not the Announces'
         gptp_.at(avb_interface).told_by_stack = true;
     }
@@ -305,7 +305,7 @@ void AvbEntityHost::wire_avb_info()
         // authors is answered with the same state (one port, one clock).
         if (index != 0) {
             auto const* storage = descriptor_storage();
-            if (storage == nullptr || !storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AVB_INTERFACE, index)) {
+            if ((storage == nullptr) || (!storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AVB_INTERFACE, index))) {
                 return false;
             }
         }
@@ -320,7 +320,7 @@ auto AvbEntityHost::as_path(uint16_t const index, nanoavb::AsPath& path) const -
 {
     // Every AVB_INTERFACE is this host's one NIC, as for GET_AVB_INFO.
     auto const* storage = descriptor_storage();
-    if (index != 0 && (storage == nullptr || !storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AVB_INTERFACE, index))) {
+    if ((index != 0) && ((storage == nullptr) || (!storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AVB_INTERFACE, index)))) {
         return false;
     }
     // An interface the control plane runs on answers its own path; one the model has beyond them, interface 0's.
@@ -335,7 +335,7 @@ auto AvbEntityHost::interface_clock_identity(uint16_t const index) const -> std:
     nanoavb::DescriptorId const id{
         .ref = {.configuration_index = 0, .descriptor_type = atdecc::aem::DESCRIPTOR_AVB_INTERFACE, .descriptor_index = index}};
     atdecc::aem::DescriptorAvbInterface desc{};
-    if (handler_ == nullptr || !handler_->on_get_avb_interface(id, desc) || desc.clock_identity == ieee::Eui64{}) {
+    if ((handler_ == nullptr) || (!handler_->on_get_avb_interface(id, desc)) || (desc.clock_identity == ieee::Eui64{})) {
         return std::nullopt;
     }
     return desc.clock_identity;
@@ -344,8 +344,8 @@ auto AvbEntityHost::interface_clock_identity(uint16_t const index) const -> std:
 auto compose_as_path(nanoavb::AsPath const& path_trace, std::optional<ieee::Eui64> const& own_clock_identity) -> nanoavb::AsPath
 {
     nanoavb::AsPath path = path_trace;
-    if (!path.empty() && own_clock_identity.has_value() && path.back() != *own_clock_identity &&
-        path.size() < nanoavb::AsPath::capacity()) {
+    if ((!path.empty()) && own_clock_identity.has_value() && (path.back() != *own_clock_identity) &&
+        (path.size() < nanoavb::AsPath::capacity())) {
         path.push_back(*own_clock_identity);
     }
     return path;
@@ -359,7 +359,7 @@ void AvbEntityHost::mirror_avb_info_from(
     cfg.controller_entity_id = controller_entity_id;
     cfg.poll_interval_ns = poll_interval_ns;
     mirror_config_ = cfg;
-    if (reactor_ != nullptr && mirror_ == nullptr) {
+    if ((reactor_ != nullptr) && (mirror_ == nullptr)) {
         attach_mirror(*reactor_);
     }
 }
@@ -388,7 +388,7 @@ auto AvbEntityHost::open_mirror_port() -> std::unique_ptr<AvbInfoMirrorPort>
 
 void AvbEntityHost::attach_mirror(net::MessageReactor& reactor)
 {
-    if (!mirror_config_.has_value() || mirror_ != nullptr) {
+    if ((!mirror_config_.has_value()) || (mirror_ != nullptr)) {
         return;
     }
     auto port = open_mirror_port();
@@ -460,13 +460,13 @@ void AvbEntityHost::apply_interface_runtime()
     // the PTP instance's); otherwise only the NIC identity is known
     // (nic_runtime).
     for (uint16_t index = 0;; ++index) {
-        if (index > 0 && (storage == nullptr || !storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AVB_INTERFACE, index))) {
+        if ((index > 0) && ((storage == nullptr) || (!storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_AVB_INTERFACE, index)))) {
             break;
         }
         auto const mac = net::interface_hardware_address(run(index < run_count_ ? index : 0).interface_name);
         auto rt = interface_runtime_with(nic_runtime(mac), gptp_.at(index < run_count_ ? index : 0).instance);
         auto const m = std::find_if(mirrored_.begin(), mirrored_.end(), [index](MirroredInterface const& x) {
-            return x.index == index && x.descriptor.has_value();
+            return (x.index == index) && x.descriptor.has_value();
         });
         if (m != mirrored_.end()) {
             auto const& d = *m->descriptor;
@@ -495,8 +495,9 @@ void AvbEntityHost::apply_interface_runtime()
 auto AvbEntityHost::avb_info(uint16_t const index) const -> nanoavb::AvbInfo
 {
     // A mirrored device's answer is reported as-is: it IS the state.
-    auto const m = std::find_if(
-        mirrored_.begin(), mirrored_.end(), [index](MirroredInterface const& x) { return x.index == index && x.info.has_value(); });
+    auto const m = std::find_if(mirrored_.begin(), mirrored_.end(), [index](MirroredInterface const& x) {
+        return (x.index == index) && x.info.has_value();
+    });
     if (m != mirrored_.end()) {
         return *m->info;
     }
@@ -526,7 +527,7 @@ void AvbEntityHost::add_srp_mapping(uint16_t const i, nanoavb::AvbInfo& info) co
 {
     using namespace atdecc::aem::avb_info_flags;
     auto const* const handlers = run(i).net_handlers.get();
-    if (handlers == nullptr || !handlers->msrp_handler().valid()) {
+    if ((handlers == nullptr) || (!handlers->msrp_handler().valid())) {
         return;
     }
     info.flags |= SRP_ENABLED;
@@ -660,7 +661,7 @@ void AvbEntityHost::advertise_streams(uint16_t const i, TimePoint const time)
 {
     if (advertise_streams_on_) {
         advertise_streams_on_(i, time);
-    } else if (i == 0 && advertise_streams_) {
+    } else if ((i == 0) && advertise_streams_) {
         advertise_streams_(time);
     }
 }
@@ -669,7 +670,7 @@ void AvbEntityHost::withdraw_streams(uint16_t const i, TimePoint const time)
 {
     if (withdraw_streams_on_) {
         withdraw_streams_on_(i, time);
-    } else if (i == 0 && withdraw_streams_) {
+    } else if ((i == 0) && withdraw_streams_) {
         withdraw_streams_(time);
     }
 }
@@ -677,11 +678,11 @@ void AvbEntityHost::withdraw_streams(uint16_t const i, TimePoint const time)
 void AvbEntityHost::on_gptp_announce(uint16_t const avb_interface, TimePoint const time, bool const has_grandmaster)
 {
     auto& r = run(avb_interface);
-    if (has_grandmaster && !r.gptp_ctx.time_locked) {
+    if (has_grandmaster && (!r.gptp_ctx.time_locked)) {
         r.gptp.handle_event(r.gptp_ctx, nanoavb::gptp_sm::Def::Event::LockedStable, time);
         return;
     }
-    if (!has_grandmaster && r.gptp.current_state() == nanoavb::gptp_sm::Def::State::Locked) {
+    if ((!has_grandmaster) && (r.gptp.current_state() == nanoavb::gptp_sm::Def::State::Locked)) {
         r.gptp.handle_event(r.gptp_ctx, nanoavb::gptp_sm::Def::Event::LockLost, time);
     }
 }
@@ -709,7 +710,7 @@ auto AvbEntityHost::streams_up(uint16_t const avb_interface) const noexcept -> b
     // Degraded holds the streams over (Milan v1.3 Annex B.1), so SRP and
     // streaming are as up there as in Ready.
     auto const state = run(avb_interface).supervisor.current_state();
-    return state == nanoavb::supervisor_sm::Def::State::Ready || state == nanoavb::supervisor_sm::Def::State::Degraded;
+    return (state == nanoavb::supervisor_sm::Def::State::Ready) || (state == nanoavb::supervisor_sm::Def::State::Degraded);
 }
 
 namespace {

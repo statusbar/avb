@@ -166,7 +166,7 @@ TEST(gptp_servo, phase_jump_applied_after_consecutive_samples)
         // master_delta stays positive (not a negative jump).
         int64_t const master = (100 * SEC) + (static_cast<int64_t>(i) * 125'000'000);
         out = servo.process(make_ind(master, master - 1'000'000), 0, 1.0);
-        if (i + 1 < need) {
+        if ((i + 1) < need) {
             // Still maturing: suppressed, no step, no frequency pump.
             EXPECT_TRUE(out.servo_suppressed);
             EXPECT_FALSE(out.phase_jump_ns.has_value());

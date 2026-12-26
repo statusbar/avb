@@ -79,7 +79,7 @@ TEST(mrp_pdu_reader, an_msrpdu_is_handed_on_message_by_message_and_value_by_valu
     EXPECT_TRUE(r.seen.messages == (std::vector<uint8_t>{MSRP_DOMAIN, LISTENER}));
     EXPECT_EQ(r.seen.vectors.size(), 2U);
     EXPECT_EQ(r.seen.values.size(), 3U);
-    if (r.seen.vectors.size() == 2 && r.seen.values.size() == 3) {
+    if ((r.seen.vectors.size() == 2) && (r.seen.values.size() == 3)) {
         EXPECT_EQ(r.seen.vectors[0].header.number_of_values, 2U);
         EXPECT_EQ(r.seen.vectors[0].first_value.size(), 4U);
         EXPECT_TRUE(r.seen.vectors[0].four_packed.empty());
@@ -99,7 +99,8 @@ TEST(mrp_pdu_reader, an_empty_leaveall_vector_has_its_first_value)
     std::vector<uint8_t> const message{MSRP_DOMAIN, 4, 0x00, 0x08, 0x20, 0x00, 0x06, 0x03, 0x00, 0x02, 0x00, 0x00};
     EXPECT_EQ(read(pdu_of({message}), msrp::PDU_FORMAT, r), PduRead::Ended);
     EXPECT_EQ(r.seen.vectors.size(), 1U);
-    EXPECT_TRUE(!r.seen.vectors.empty() && r.seen.vectors[0].header.leave_all && r.seen.vectors[0].header.number_of_values == 0);
+    EXPECT_TRUE(
+        (!r.seen.vectors.empty()) && r.seen.vectors[0].header.leave_all && (r.seen.vectors[0].header.number_of_values == 0));
     EXPECT_TRUE(r.seen.values.empty());
 }
 
@@ -111,7 +112,7 @@ TEST(mrp_pdu_reader, an_empty_leaveall_vector_without_its_first_value_is_malform
     std::vector<uint8_t> const message{MSRP_DOMAIN, 4, 0x00, 0x04, 0x20, 0x00, 0x00, 0x00};
     EXPECT_EQ(read(pdu_of({message}), msrp::PDU_FORMAT, r), PduRead::Malformed);
     EXPECT_EQ(r.seen.headers.size(), 1U);
-    EXPECT_TRUE(!r.seen.headers.empty() && r.seen.headers[0].leave_all);
+    EXPECT_TRUE((!r.seen.headers.empty()) && r.seen.headers[0].leave_all);
     EXPECT_TRUE(r.seen.vectors.empty());
 }
 
@@ -258,7 +259,7 @@ TEST(mrp_pdu_reader, an_mvrpdu_list_runs_to_its_end_mark)
     EXPECT_TRUE(r.seen.messages == (std::vector<uint8_t>{VLAN, VLAN}));
     EXPECT_EQ(r.seen.vectors.size(), 4U);
     EXPECT_EQ(r.seen.values.size(), 6U);
-    EXPECT_TRUE(r.seen.vectors.size() == 4 && r.seen.vectors[0].header.leave_all && !r.seen.vectors[1].header.leave_all);
+    EXPECT_TRUE((r.seen.vectors.size() == 4) && r.seen.vectors[0].header.leave_all && (!r.seen.vectors[1].header.leave_all));
 }
 
 TEST(mrp_pdu_reader, an_mvrp_type_not_defined_passes_only_with_an_empty_list)
@@ -324,7 +325,7 @@ TEST(mrp_pdu_reader, an_mvrp_first_value_past_the_last_vid_is_malformed_unless_t
     EXPECT_TRUE(r.seen.values.empty());
     std::vector<uint8_t> const leave_all{VLAN, 2, 0x20, 0x00, 0xff, 0xff, 0x00, 0x00};
     EXPECT_EQ(read(pdu_of({leave_all}), mvrp::PDU_FORMAT, r), PduRead::Ended);
-    EXPECT_TRUE(r.seen.vectors.size() == 1 && r.seen.vectors[0].header.leave_all);
+    EXPECT_TRUE((r.seen.vectors.size() == 1) && r.seen.vectors[0].header.leave_all);
 }
 
 // The vectors before the one turned down are taken (Milan v1.3 4.2.7.1.2).

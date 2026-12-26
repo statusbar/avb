@@ -23,7 +23,7 @@ auto parses(std::string_view const text) -> bool
 auto parses_to(std::string_view const text, AtdeccString const& name) -> bool
 {
     auto const parsed = parse_entity_name(text);
-    return parsed.has_value() && parsed->value == name.value;
+    return parsed.has_value() && (parsed->value == name.value);
 }
 
 }  // namespace
@@ -75,7 +75,7 @@ TEST(entity_name_file, a_file_that_is_not_one_is_refused_whole)
 TEST(entity_name_file, a_missing_file_is_no_saved_name)
 {
     auto const loaded = load_entity_name("/no-such-directory-of-statusbar/entity-name");
-    EXPECT_TRUE(loaded.has_value() && !loaded->has_value());
+    EXPECT_TRUE(loaded.has_value() && (!loaded->has_value()));
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_entity_name_file_test)

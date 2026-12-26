@@ -113,7 +113,7 @@ struct TalkerGate
     /// wire. Returns whether that changed; out-of-range indices change nothing.
     auto note_advertise_held(uint16_t const idx, bool const held) noexcept -> bool
     {
-        return idx < advertise_held_.size() && advertise_held_[idx].exchange(held, std::memory_order_relaxed) != held;
+        return (idx < advertise_held_.size()) && (advertise_held_[idx].exchange(held, std::memory_order_relaxed) != held);
     }
 
     /// Reactor thread: talker stream @p idx has no destination address of its

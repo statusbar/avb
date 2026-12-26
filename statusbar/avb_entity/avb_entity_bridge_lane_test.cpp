@@ -82,8 +82,8 @@ TEST(bridge_lane, a_packet_comes_out_at_its_presentation_time_interleaved)
     send_packet(lane, 0, CH, T0);
     send_packet(lane, 1, CH, T0 + PACKET_NS);  // begins packet 1, queues packet 0
     auto early = pull(lane, FRAMES, T0 - 1);
-    EXPECT_TRUE(early[0] == 0.0F && early[(FRAMES * CH) - 1] == 0.0F);  // not due: silence
-    EXPECT_EQ(lane.underruns(), 0U);                                    // and not a slip: nothing was due
+    EXPECT_TRUE((early[0] == 0.0F) && (early[(FRAMES * CH) - 1] == 0.0F));  // not due: silence
+    EXPECT_EQ(lane.underruns(), 0U);                                        // and not a slip: nothing was due
     auto due = pull(lane, FRAMES, T0);
     for (size_t i = 0; i < FRAMES; ++i) {
         for (size_t ch = 0; ch < CH; ++ch) {
@@ -138,7 +138,7 @@ TEST(bridge_lane, a_tick_left_short_while_a_stream_arrives_is_an_underrun_and_no
 {
     BridgeLane idle{};
     auto silent = pull(idle, FRAMES, T0);
-    EXPECT_TRUE(silent[0] == 0.0F && silent[(FRAMES * CH) - 1] == 0.0F);
+    EXPECT_TRUE((silent[0] == 0.0F) && (silent[(FRAMES * CH) - 1] == 0.0F));
     EXPECT_EQ(idle.underruns(), 0U);
 
     BridgeLane lane{};
@@ -146,7 +146,7 @@ TEST(bridge_lane, a_tick_left_short_while_a_stream_arrives_is_an_underrun_and_no
     send_packet(lane, 1, CH, T0 + PACKET_NS);
     auto out = pull(lane, FRAMES, T0);
     EXPECT_TRUE(out[9 * CH] == sample(0, 9, 0));
-    EXPECT_TRUE(out[10 * CH] == 0.0F && out[(FRAMES * CH) - 1] == 0.0F);
+    EXPECT_TRUE((out[10 * CH] == 0.0F) && (out[(FRAMES * CH) - 1] == 0.0F));
     EXPECT_EQ(lane.underruns(), 1U);
     EXPECT_EQ(lane.underrun_frames(), 2U);
 }
@@ -191,7 +191,7 @@ TEST(bridge_lane, a_block_with_no_room_in_the_pipe_is_dropped_and_counted)
 {
     BridgeLane lane{};
     int64_t p = 0;
-    for (; p < static_cast<int64_t>(BridgeLane::PIPE_CAPACITY) + 6; ++p) {
+    for (; p < (static_cast<int64_t>(BridgeLane::PIPE_CAPACITY) + 6); ++p) {
         send_packet(lane, p, CH, T0 + (p * PACKET_NS));
     }
     uint64_t const dropped = lane.blocks_dropped();

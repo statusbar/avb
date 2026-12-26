@@ -28,7 +28,7 @@ ServerCore::ServerCore(ServerConfig config, std::span<SessionTableEntry> session
 auto ServerCore::find_session(SessionId const& sid) -> SessionTableEntry*
 {
     for (auto& entry : sessions_) {
-        if (entry.occupied && entry.session_id == sid) {
+        if (entry.occupied && (entry.session_id == sid)) {
             return &entry;
         }
     }
@@ -62,7 +62,7 @@ struct PairSlotPick
 
 [[nodiscard]] auto same_address(statusbar::net::SocketAddress const& a, statusbar::net::SocketAddress const& b) -> bool
 {
-    if (a.family() != b.family() || !a.valid() || !b.valid()) {
+    if ((a.family() != b.family()) || (!a.valid()) || (!b.valid())) {
         return false;
     }
     if (a.length() != b.length()) {
@@ -115,7 +115,7 @@ void populate_pair_slot(
     if (!is_new_arrival) {
         return ServerDef::Event::DuplicateEui64;
     }
-    if (!entry.ctx.first.present || !entry.ctx.second.present) {
+    if ((!entry.ctx.first.present) || (!entry.ctx.second.present)) {
         return ServerDef::Event::FirstRegister;
     }
     return ServerDef::Event::SecondRegister;
@@ -126,7 +126,7 @@ void populate_pair_slot(
 auto ServerCore::build_success(
     SessionTableEntry const& entry, ServerSessionEntry const& self, ServerSessionEntry const* peer, TransactionId const& txid) const
     -> ReplyPlan
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     ReplyPlan plan{};
     plan.success.transaction_id = txid;
     plan.success.session_id = entry.session_id;
@@ -134,7 +134,7 @@ auto ServerCore::build_success(
     plan.success.refresh_interval_ms = config_.refresh_interval_ms;
 
     bool const both_present = entry.ctx.first.present && entry.ctx.second.present;
-    if (both_present && peer != nullptr) {
+    if (both_present && (peer != nullptr)) {
         // Two clients on different address families share no usable
         // reflexive address — they cannot rendezvous P2P. Reject the
         // pair instead of handing each an address it cannot reach.
@@ -287,10 +287,10 @@ void ServerCore::expire_old(int64_t now_ns)
             continue;
         }
         bool any_live = false;
-        if (entry.ctx.first.present && (now_ns - entry.ctx.first.last_refresh_ns) < expiry_ns) {
+        if (entry.ctx.first.present && ((now_ns - entry.ctx.first.last_refresh_ns) < expiry_ns)) {
             any_live = true;
         }
-        if (entry.ctx.second.present && (now_ns - entry.ctx.second.last_refresh_ns) < expiry_ns) {
+        if (entry.ctx.second.present && ((now_ns - entry.ctx.second.last_refresh_ns) < expiry_ns)) {
             any_live = true;
         }
         if (!any_live) {
@@ -405,7 +405,7 @@ auto StunServer<MaxSessions>::create(ServerConfig config, std::error_code& ec_ou
     // OS-assigned port becomes the shared port the IPv6 socket binds.
     int v4_fd = open_wildcard_socket(AF_INET, requested_port);
     uint16_t resolved_port = requested_port;
-    if (v4_fd >= 0 && requested_port == 0) {
+    if ((v4_fd >= 0) && (requested_port == 0)) {
         resolved_port = socket_port(v4_fd);
     }
     return create_with_ipv4(std::move(config), ec_out, requested_port, v4_fd, resolved_port);
@@ -417,11 +417,11 @@ auto StunServer<MaxSessions>::create_with_ipv4(
     -> std::unique_ptr<StunServer>
 {
     int v6_fd = open_wildcard_socket(AF_INET6, (v4_fd >= 0) ? resolved_port : requested_port);
-    if (v6_fd >= 0 && v4_fd < 0 && requested_port == 0) {
+    if ((v6_fd >= 0) && (v4_fd < 0) && (requested_port == 0)) {
         resolved_port = socket_port(v6_fd);
     }
 
-    if (v4_fd < 0 && v6_fd < 0) {
+    if ((v4_fd < 0) && (v6_fd < 0)) {
         ec_out = make_error_code(StunError::SocketBindFailed);
         return nullptr;
     }

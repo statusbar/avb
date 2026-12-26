@@ -93,7 +93,7 @@ void print_mapping(std::ostream& out, ClockReport const& report)
 
 void print_clock_report(std::ostream& out, ClockReport const& report)
 {
-    if (!report.has_link && !report.tracks_utc) {
+    if ((!report.has_link) && (!report.tracks_utc)) {
         return;
     }
     std::format_to(Out{out}, "  clock:");

@@ -148,7 +148,8 @@ template <typename OutputIt>
 auto format_clock_warning_to(OutputIt out, PtpClientBase& client) -> OutputIt
 {
     auto ptp_now = client.get_time_ns();
-    if (ptp_now && *ptp_now < 1'000'000'000LL) {  // Less than 1 second
+    // Less than 1 second
+    if (ptp_now && (*ptp_now < 1'000'000'000LL)) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         out = std::format_to(out, "\n  WARNING: PTP hardware clock appears uninitialized (time near 0)!\n");
         out = std::format_to(out, "  The PTP hardware clock needs to be synchronized before the bridge can work.\n");
         out = std::format_to(out, "  Common solutions:\n");
@@ -222,7 +223,7 @@ template <typename ShutdownCheck>
         ++wait_count;
 
         // Call progress callback every second
-        if (progress_callback && wait_count % 10 == 0) {
+        if (progress_callback && ((wait_count % 10) == 0)) {
             progress_callback(bridge.get_mapping());
         }
     }
@@ -629,7 +630,7 @@ template <typename ShutdownCheck>
 /// later, lock again for their own (PtpTimer::set_lock_memory).
 inline void lock_app_memory(PtpAppConfig const& config)
 {
-    if (!config.enable_realtime || !config.lock_memory) {
+    if ((!config.enable_realtime) || (!config.lock_memory)) {
         return;
     }
     bool const locked = realtime::lock_memory();

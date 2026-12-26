@@ -533,15 +533,15 @@ TEST(gptp_link_delay, rate_ratio_from_consecutive_exchanges)
 
     // Both clocks tick at the same rate → ratio = 1.0.
     auto const ratio = compute_neighbor_rate_ratio(prev, curr);
-    EXPECT_TRUE(ratio > 0.999999 && ratio < 1.000001);
+    EXPECT_TRUE((ratio > 0.999999) && (ratio < 1.000001));
 }
 
 TEST(gptp_link_delay, clamp_rate_ratio)
 {
     // 500 ppm offset → clamp to 250 ppm.
     auto const clamped = clamp_rate_ratio_ppm(1.0005, 250.0);
-    EXPECT_TRUE(clamped <= 1.00025 + 1e-9);
-    EXPECT_TRUE(clamped >= 1.00025 - 1e-9);
+    EXPECT_TRUE(clamped <= (1.00025 + 1e-9));
+    EXPECT_TRUE(clamped >= (1.00025 - 1e-9));
 }
 
 // ===========================================================================
@@ -1129,9 +1129,9 @@ TEST(gptp_slave_port, rogue_sync_interval_arms_bounded_timeout)
     port.receive_frame(std::span<uint8_t const>(sync_buf), 1'000'000'000LL, t0);
 
     auto const nd = port.next_deadline();
-    EXPECT_TRUE(nd != TimePoint::max());           // a timer is armed
-    EXPECT_TRUE(nd >= t0);                         // not in the past (a 0-ns / negative-clamp bug)
-    EXPECT_TRUE(nd - t0 < std::chrono::hours(1));  // bounded (a raw 2^127 s would be astronomically larger)
+    EXPECT_TRUE(nd != TimePoint::max());             // a timer is armed
+    EXPECT_TRUE(nd >= t0);                           // not in the past (a 0-ns / negative-clamp bug)
+    EXPECT_TRUE((nd - t0) < std::chrono::hours(1));  // bounded (a raw 2^127 s would be astronomically larger)
 }
 
 // ===========================================================================

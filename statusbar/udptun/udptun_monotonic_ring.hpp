@@ -72,7 +72,7 @@ class MonotonicRing
         // clang-format off
         // Long STATUSBAR_ASSERT — clang-19 leaves it on one line, clang-22+
         // wants to wrap it. Wrap-off keeps both versions consistent.
-        STATUSBAR_ASSERT((size_ == 0 || timestamp_ns >= last_recorded_ts_ns_) && "MonotonicRing: timestamps must be non-decreasing");
+        STATUSBAR_ASSERT(((size_ == 0) || (timestamp_ns >= last_recorded_ts_ns_)) && "MonotonicRing: timestamps must be non-decreasing");
         // clang-format on
         entries_[next_write_] = Entry{.timestamp_ns = timestamp_ns, .payload = payload};
         last_recorded_ts_ns_ = timestamp_ns;

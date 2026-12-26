@@ -177,8 +177,8 @@ struct FollowUpInformationTLV
     /// IEEE 802.1 FollowUp Information.
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
     {
-        return header.tlv_type.get() == TLV_TYPE_ORGANIZATION_EXTENSION && header.length_field.get() == EXPECTED_LENGTH_FIELD &&
-            organization_id == IEEE_802_1_OUI && organization_sub_type == ORG_SUBTYPE_FOLLOW_UP_INFORMATION;
+        return (header.tlv_type.get() == TLV_TYPE_ORGANIZATION_EXTENSION) && (header.length_field.get() == EXPECTED_LENGTH_FIELD) &&
+            (organization_id == IEEE_802_1_OUI) && (organization_sub_type == ORG_SUBTYPE_FOLLOW_UP_INFORMATION);
     }
 
     /// Get the signed cumulative scaled rate offset as int32_t.
@@ -253,8 +253,8 @@ struct MessageIntervalRequestTLV
 
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
     {
-        return header.tlv_type.get() == TLV_TYPE_ORGANIZATION_EXTENSION && header.length_field.get() == EXPECTED_LENGTH_FIELD &&
-            organization_id == IEEE_802_1_OUI && organization_sub_type == ORG_SUBTYPE_MESSAGE_INTERVAL_REQUEST;
+        return (header.tlv_type.get() == TLV_TYPE_ORGANIZATION_EXTENSION) && (header.length_field.get() == EXPECTED_LENGTH_FIELD) &&
+            (organization_id == IEEE_802_1_OUI) && (organization_sub_type == ORG_SUBTYPE_MESSAGE_INTERVAL_REQUEST);
     }
 
     [[nodiscard]] static constexpr auto size() noexcept -> size_t { return LENGTH; }

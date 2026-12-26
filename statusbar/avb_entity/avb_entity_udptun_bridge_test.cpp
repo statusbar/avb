@@ -197,7 +197,7 @@ TEST(udptun_told_time, audio_is_stamped_and_anchored_at_the_wake_last_told)
     EXPECT_TRUE(node.bridge.last_tunnel_instant() == UP);
     EXPECT_TRUE(node.bridge.telemetry().last_real_ingest() == SESSION);
     EXPECT_TRUE(node.bridge.telemetry().last_real_ingest_instant() == UP);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + FRAMES_LAST));
 }
 
 // Before the first wake there is no time: audio is not stamped and not anchored.
@@ -213,7 +213,7 @@ TEST(udptun_told_time, audio_before_the_first_wake_is_neither_stamped_nor_anchor
     // The first packet after a wake is.
     node.tell(SESSION);
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + FRAMES_LAST));
 }
 
 // A time the reference vouches for steers the stamps: a 64th of how far it is ahead of them
@@ -226,7 +226,7 @@ TEST(udptun_told_time, a_vouched_time_steers_the_stamps_toward_it)
     EXPECT_FALSE(node.bridge.ingest().stamps_uncertain());
     node.tell(SESSION + FRAMES_LAST + Nanoseconds{64'000});
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (2 * FRAMES_LAST) + Nanoseconds{1'000});
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (2 * FRAMES_LAST) + Nanoseconds{1'000}));
     EXPECT_EQ(node.bridge.telemetry().ingest_away_ns().load(), int64_t{64'000});
     EXPECT_EQ(node.bridge.telemetry().ingest_far_steers().load(), uint64_t{0});
 }
@@ -244,7 +244,7 @@ TEST(udptun_told_time, a_time_that_moved_far_is_steered_toward_at_the_clamp_and_
     auto const before = *node.bridge.ingest().running();
     node.tell(before + (5 * MS));
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == before + Nanoseconds{50'000} + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (before + Nanoseconds{50'000} + FRAMES_LAST));
     EXPECT_EQ(node.bridge.telemetry().ingest_far_steers().load(), uint64_t{1});
     // Behind is far as well as ahead.
     node.tell(before - (5 * MS));
@@ -260,20 +260,20 @@ TEST(udptun_told_time, a_time_that_is_not_vouched_for_anchors_and_steers_and_say
     SourceNode node{};
     node.tell_doubted(SESSION);
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + FRAMES_LAST));
     EXPECT_TRUE(node.bridge.ingest().stamps_uncertain());
     node.tell_held(SESSION + FRAMES_LAST + Nanoseconds{64'000});
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (2 * FRAMES_LAST) + Nanoseconds{1'000});
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (2 * FRAMES_LAST) + Nanoseconds{1'000}));
     EXPECT_TRUE(node.bridge.ingest().stamps_uncertain());
     EXPECT_EQ(node.bridge.telemetry().ingest_away_ns().load(), int64_t{64'000});
     node.tell_doubted(SESSION + (2 * FRAMES_LAST) + Nanoseconds{1'000} + Nanoseconds{6'400});
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (3 * FRAMES_LAST) + Nanoseconds{1'100});
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (3 * FRAMES_LAST) + Nanoseconds{1'100}));
     // Vouched for again, the packets no longer say uncertain.
     node.tell(SESSION + (3 * FRAMES_LAST) + Nanoseconds{1'100});
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (4 * FRAMES_LAST) + Nanoseconds{1'100});
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (4 * FRAMES_LAST) + Nanoseconds{1'100}));
     EXPECT_FALSE(node.bridge.ingest().stamps_uncertain());
 }
 
@@ -286,10 +286,10 @@ TEST(udptun_told_time, a_wake_with_no_time_leaves_running_audio_to_its_count)
     node.hear_audio();
     node.tell_no_time(SESSION + (7 * MS));
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (2 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (2 * FRAMES_LAST)));
     EXPECT_TRUE(node.bridge.ingest().stamps_uncertain());
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (3 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (3 * FRAMES_LAST)));
 }
 
 // Audio that goes on through wakes with no time is still the source streaming: it is noted at
@@ -308,7 +308,7 @@ TEST(udptun_told_time, audio_through_wakes_with_no_time_keeps_the_silence_filler
     }
     EXPECT_TRUE(node.bridge.telemetry().last_real_ingest_instant() == SourceNode::instant(SESSION + (300 * MS)));
     EXPECT_TRUE(node.bridge.telemetry().last_real_ingest() == SESSION);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (301 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (301 * FRAMES_LAST)));
 }
 
 // Audio that has no timeline yet, in wakes with no time, is not sent and is not noted as the
@@ -468,12 +468,12 @@ TEST(udptun_told_time, the_sweep_is_paced_by_the_slots_times)
     node.sweep_at(SESSION);
     EXPECT_FALSE(node.bridge.ingest().running().has_value());  // no time has passed at the anchor
     node.sweep_at(SESSION + FRAMES_LAST);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + FRAMES_LAST));
     node.bridge.source_tick(Tai::from_ns(std::numeric_limits<int64_t>::min()), FRAMES, false);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + FRAMES_LAST));
     // Nor did that slot count frames as sent: the next one brings its own.
     node.sweep_at(SESSION + (2 * FRAMES_LAST));
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (2 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (2 * FRAMES_LAST)));
 }
 
 // A slot with no time brings no sweep: there is nothing to pace by. The slot goes to the silence
@@ -487,19 +487,19 @@ TEST(udptun_told_time, a_slot_with_no_time_brings_no_sweep_and_the_next_with_one
     node.sweep_at(SESSION);
     node.sweep_at(SESSION + FRAMES_LAST);
     node.bridge.source_tick(std::nullopt, FRAMES, /*emit_silence=*/false);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + FRAMES_LAST));
     node.sweep_at(SESSION + (3 * FRAMES_LAST));
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (3 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (3 * FRAMES_LAST)));
     // A slot of the sweep's is the sweep's alone, also with the gate open.
     node.bridge.tell_tunnel_time(
         SourceNode::instant(SESSION + (3 * FRAMES_LAST)), avb_entity::TunnelTai::vouched(SESSION + (3 * FRAMES_LAST)));
     node.bridge.source_tick(SESSION + (3 * FRAMES_LAST), FRAMES, /*emit_silence=*/true);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (3 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (3 * FRAMES_LAST)));
     // With the gate open a slot with no time is the silence filler's.
     node.bridge.tell_tunnel_time(
         SourceNode::instant(SESSION + (4 * FRAMES_LAST)), avb_entity::TunnelTai::vouched(SESSION + (3 * FRAMES_LAST)));
     node.bridge.source_tick(std::nullopt, FRAMES, /*emit_silence=*/true);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (4 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (4 * FRAMES_LAST)));
 }
 
 // A fresh tunnel socket starts the sweep over: its next slot anchors it and brings no frames,
@@ -517,7 +517,7 @@ TEST(udptun_told_time, a_fresh_socket_starts_the_sweep_over)
     node.sweep_at(fresh);
     EXPECT_FALSE(node.bridge.ingest().running().has_value());
     node.sweep_at(fresh + FRAMES_LAST);
-    EXPECT_TRUE(node.bridge.ingest().running() == fresh + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (fresh + FRAMES_LAST));
 }
 
 // A sweep that never had a time cannot start: the slot falls to the silence filler, which has
@@ -543,9 +543,9 @@ TEST(udptun_told_time, a_sweep_that_fell_behind_catches_up_with_every_frame)
     node.sweep_at(SESSION);
     auto const behind = SESSION + (10 * FRAMES_LAST);
     node.sweep_at(behind);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (4 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (4 * FRAMES_LAST)));
     node.sweep_at(behind);
-    EXPECT_TRUE(node.bridge.ingest().running() == SESSION + (8 * FRAMES_LAST));
+    EXPECT_TRUE(node.bridge.ingest().running() == (SESSION + (8 * FRAMES_LAST)));
     node.sweep_at(behind);
     EXPECT_TRUE(node.bridge.ingest().running() == behind);
     node.sweep_at(behind);
@@ -575,14 +575,14 @@ TEST(udptun_told_time, the_punch_worker_goes_by_the_last_time_told_vouched_for_o
     SourceNode node{};
     EXPECT_FALSE(node.bridge.punch_worker_time_at(UP).has_value());
     node.tell(SESSION);
-    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (2 * MS)) == SESSION + (2 * MS));
+    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (2 * MS)) == (SESSION + (2 * MS)));
     node.tell_doubted(SESSION + (5 * MS));
-    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (5 * MS)) == SESSION + (5 * MS));
+    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (5 * MS)) == (SESSION + (5 * MS)));
     node.system_step = 3 * MS;
     node.tell_doubted(SESSION + (6 * MS));
-    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (6 * MS)) == SESSION + (9 * MS));
+    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (6 * MS)) == (SESSION + (9 * MS)));
     node.tell_no_time(SESSION + (7 * MS));
-    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (8 * MS)) == SESSION + (11 * MS));
+    EXPECT_TRUE(node.bridge.punch_worker_time_at(UP + (8 * MS)) == (SESSION + (11 * MS)));
 }
 
 // A wake whose time reference has no time to give tells its instant and no TAI. The TAI told
@@ -602,7 +602,7 @@ TEST(udptun_told_time, a_wake_with_no_time_forgets_the_time_told_before)
     // The next wake with a time anchors the next packet.
     node.tell(later);
     node.hear_audio();
-    EXPECT_TRUE(node.bridge.ingest().running() == later + FRAMES_LAST);
+    EXPECT_TRUE(node.bridge.ingest().running() == (later + FRAMES_LAST));
 }
 
 //

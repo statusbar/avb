@@ -127,7 +127,7 @@ auto format_arp(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
 /// Format an IPv4 packet to an output iterator
 template <typename OutputIt>
 auto format_ipv4(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     using namespace ip;
 
     if (payload.size() < IPv4Header::LENGTH) {
@@ -140,7 +140,7 @@ auto format_ipv4(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
     out = detail::format_item(out, ip_hdr);
 
     auto const hdr_len = ip_hdr.header_length();
-    if (hdr_len < IPv4Header::LENGTH || hdr_len > payload.size()) {
+    if ((hdr_len < IPv4Header::LENGTH) || (hdr_len > payload.size())) {
         out = std::format_to(out, "  IPv4 invalid header length {} (payload {} bytes)\n", hdr_len, payload.size());
         return detail::format_hex_dump(out, payload);
     }

@@ -23,7 +23,7 @@ bool write_file(std::string const& path, std::span<std::uint8_t const> bytes)
         return false;
     }
     auto n = fwrite(bytes.data(), 1, bytes.size(), f);
-    return fclose(f) == 0 && n == bytes.size();
+    return (fclose(f) == 0) && (n == bytes.size());
 }
 
 std::optional<std::vector<std::uint8_t>> read_file(std::string const& path)
@@ -104,7 +104,7 @@ std::optional<std::vector<std::uint8_t>> AemModelStore::load_blob(std::string_vi
 }
 
 std::optional<std::vector<AemSymbol>> AemModelStore::load_symbols(std::string_view fingerprint) const
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto bytes = read_file(symbols_path(fingerprint));
     if (!bytes) {
         return std::nullopt;
@@ -112,14 +112,14 @@ std::optional<std::vector<AemSymbol>> AemModelStore::load_symbols(std::string_vi
     std::string_view text(reinterpret_cast<char const*>(bytes->data()), bytes->size());
     std::vector<AemSymbol> out;
     std::size_t at = 0;
-    while (at < text.size()) {
+    while (at < text.size()) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         auto end = text.find('\n', at);
         if (end == std::string_view::npos) {
             end = text.size();
         }
         auto line = text.substr(at, end - at);
         at = end + 1;
-        if (line.empty() || line.front() == '#') {
+        if (line.empty() || (line.front() == '#')) {
             continue;
         }
         AemSymbol s;

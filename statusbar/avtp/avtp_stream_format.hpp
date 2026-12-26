@@ -92,8 +92,8 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
     }
     uint64_t const apart = AAF_STREAM_FORMAT_UT_BIT | AAF_STREAM_FORMAT_CHANNELS_MASK;
     uint16_t const channels = AafStreamFormat::from_u64(wanted).channels_per_frame();
-    return (listed & ~apart) == (wanted & ~apart) && channels >= 1 &&
-        channels <= AafStreamFormat::from_u64(listed).channels_per_frame();
+    return ((listed & ~apart) == (wanted & ~apart)) && (channels >= 1) &&
+        (channels <= AafStreamFormat::from_u64(listed).channels_per_frame());
 }
 
 /// Whether the formats-list entry @p listed of a STREAM_INPUT or
@@ -106,10 +106,10 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
 /// an entry of any other subtype describes itself.
 [[nodiscard]] constexpr auto stream_format_covers(uint64_t const listed, uint64_t const wanted) noexcept -> bool
 {
-    if (stream_format_bytes(listed)[0] != AvtpSubtype::aaf || stream_format_bytes(wanted)[0] != AvtpSubtype::aaf) {
+    if ((stream_format_bytes(listed)[0] != AvtpSubtype::aaf) || (stream_format_bytes(wanted)[0] != AvtpSubtype::aaf)) {
         return listed == wanted;
     }
-    return (wanted & AAF_STREAM_FORMAT_UT_BIT) == 0 && aaf_stream_format_covers(listed, wanted);
+    return ((wanted & AAF_STREAM_FORMAT_UT_BIT) == 0) && aaf_stream_format_covers(listed, wanted);
 }
 
 /// AAF nsr (nominal sample rate) codes → Hz (IEEE 1722-2016 Table 11)
@@ -173,7 +173,7 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
 ///   Byte 3: bit_depth
 ///   Bytes 4-7 (32-bit BE): channels_per_frame[31:22] | samples_per_frame[21:12] | rsv[11:0]
 [[nodiscard]] inline auto decode_aaf_stream_format(uint64_t fmt) -> std::string
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const f = AafStreamFormat::from_u64(fmt);
     uint8_t const nsr = f.nsr();
     uint16_t const channels = f.channels_per_frame();
@@ -182,7 +182,7 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
     if (rate == 0) {
         return std::format("AAF rate?({}) {}ch {}-bit", nsr, channels, depth);
     }
-    if (rate % 1000 == 0) {
+    if ((rate % 1000) == 0) {
         return std::format("AAF {}ch {}kHz {}-bit", channels, rate / 1000, depth);
     }
     return std::format("AAF {}ch {}.{}kHz {}-bit", channels, rate / 1000, (rate / 100) % 10, depth);
@@ -202,7 +202,7 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
 ///   byte 2 = 0x02 → SFC 48 kHz
 ///   byte 3 = 0x08 → 8-channel AM824
 [[nodiscard]] inline auto decode_am824_stream_format(uint64_t fmt) -> std::string
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const b = stream_format_bytes(fmt);
     // Byte 1 must actually indicate IEC 61883-6 AM824 (sf=1, fmt=0x10 ->
     // 0xA0 in bits 7:1); other 61883 formats (e.g. 61883-4 MPEG-TS) fall
@@ -216,7 +216,7 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
     if (rate == 0) {
         return std::format("AM824 {}ch SFC=0x{:02x}", channels, sfc);
     }
-    if (rate % 1000 == 0) {
+    if ((rate % 1000) == 0) {
         return std::format("AM824 {}ch {}kHz", channels, rate / 1000);
     }
     return std::format("AM824 {}ch {}.{}kHz", channels, rate / 1000, (rate / 100) % 10);
@@ -236,7 +236,7 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
 /// capture): 0x041060010000bb80 = CRF AUDIO_SAMPLE 48 kHz,
 /// timestamp_interval 96, 1 timestamp per PDU, pull x1.0.
 [[nodiscard]] inline auto decode_crf_stream_format(uint64_t fmt) -> std::string
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     uint8_t const type = static_cast<uint8_t>((fmt >> 52) & 0x0FU);
     uint16_t const timestamp_interval = static_cast<uint16_t>((fmt >> 40) & 0xFFFU);
     uint8_t const timestamps_per_pdu = static_cast<uint8_t>((fmt >> 32) & 0xFFU);
@@ -244,7 +244,7 @@ inline constexpr uint64_t AAF_STREAM_FORMAT_CHANNELS_MASK = uint64_t{AafStreamFo
     uint32_t const base_frequency = static_cast<uint32_t>(fmt & 0x1FFFFFFFU);
 
     std::string rate;
-    if (base_frequency % 1000 == 0) {
+    if ((base_frequency % 1000) == 0) {
         rate = std::format("{}kHz", base_frequency / 1000);
     } else {
         rate = std::format("{}Hz", base_frequency);

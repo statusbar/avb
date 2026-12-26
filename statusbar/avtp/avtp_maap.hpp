@@ -264,7 +264,7 @@ struct MaapDu
         // stricter than the standard and could drop a parseable PDU from a
         // slightly-nonconformant sender. Parse it instead (Postel's law).
         uint8_t const msg_type = message_type();
-        return msg_type >= 1 && msg_type <= 3;
+        return (msg_type >= 1) && (msg_type <= 3);
     }
 
     auto operator<=>(MaapDu const& rhs) const noexcept -> std::strong_ordering = default;

@@ -102,7 +102,7 @@ inline auto port_properties(uint16_t const port, std::string_view const name) ->
     std::vector<uint8_t> data{0x8C, 0x1F, 0x64, 0xFF, 0xFE, 0xE8, 0x90, 0x00, 0x00, static_cast<uint8_t>(port), 0x06, 0x02};
     data.push_back(static_cast<uint8_t>(name.size()));
     data.insert(data.end(), name.begin(), name.end());
-    if (data.size() % 2 != 0) {
+    if ((data.size() % 2) != 0) {
         data.push_back(0);  // ptp4l pads the TLV to an even length
     }
     return data;

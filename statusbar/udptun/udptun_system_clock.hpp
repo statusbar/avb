@@ -91,7 +91,7 @@ class SystemClockWatch
     /// @param now The CLOCK_MONOTONIC_RAW instant of the pass
     void service(realtime::MonotonicRawClock::time_point const now) noexcept
     {
-        if (asked_ && !report_due(now)) {
+        if (asked_ && (!report_due(now))) {
             return;
         }
         asked_ = true;

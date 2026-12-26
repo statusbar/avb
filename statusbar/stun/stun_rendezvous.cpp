@@ -88,7 +88,7 @@ auto perform_rendezvous(RendezvousConfig const& cfg) -> std::expected<Rendezvous
     // StunClientPollable::create only opened a fresh unbound socket.
     int const fd = client->fd();
     int const family = cfg.server_address.family();
-    if (!cfg.local_interface.empty() && !statusbar::net::bind_to_interface(fd, family, cfg.local_interface)) {
+    if ((!cfg.local_interface.empty()) && (!statusbar::net::bind_to_interface(fd, family, cfg.local_interface))) {
         return std::unexpected(make_error_code(StunError::SocketBindFailed));
     }
     if (cfg.local_port != 0) {
@@ -111,17 +111,17 @@ auto perform_rendezvous(RendezvousConfig const& cfg) -> std::expected<Rendezvous
     // Two readings of one clock that only runs forward: their difference is
     // never below zero and always fits.
     auto const start = std::chrono::steady_clock::now();
-    while (!paired && !failed && !rendezvous_timed_out(std::chrono::steady_clock::now() - start, cfg.timeout_ms)) {
+    while ((!paired) && (!failed) && (!rendezvous_timed_out(std::chrono::steady_clock::now() - start, cfg.timeout_ms))) {
         reactor.poll_once(50);
     }
 
     if (failed) {
         return std::unexpected(failure_ec);
     }
-    if (!paired || !paired_response.has_value()) {
+    if ((!paired) || (!paired_response.has_value())) {
         return std::unexpected(make_error_code(StunError::SessionExpired));
     }
-    if (!paired_response->peer_xor_mapped_address.has_value() || !paired_response->peer_eui64.has_value()) {
+    if ((!paired_response->peer_xor_mapped_address.has_value()) || (!paired_response->peer_eui64.has_value())) {
         return std::unexpected(make_error_code(StunError::MissingRequiredAttribute));
     }
 

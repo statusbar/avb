@@ -291,13 +291,13 @@ class NanoAvbMilanAcmpListener
     [[nodiscard]] auto is_bound(uint16_t const stream_index) const noexcept -> bool
     {
         auto const* found = sink(stream_index);
-        return found != nullptr && found->is_bound();
+        return (found != nullptr) && found->is_bound();
     }
 
     [[nodiscard]] auto is_settled(uint16_t const stream_index) const noexcept -> bool
     {
         auto const* found = sink(stream_index);
-        return found != nullptr && found->is_settled();
+        return (found != nullptr) && found->is_settled();
     }
 
     // Events

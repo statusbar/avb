@@ -284,7 +284,7 @@ class AvbEntityKit
     /// descriptor. Each interval lasts COUNTERS_INTERVAL_NS at least, so this
     /// many of them are never under the second Table 5.20 asks for.
     static constexpr unsigned COUNTERS_NOTIFY_FOLDS = 2;
-    static_assert(COUNTERS_INTERVAL_NS * COUNTERS_NOTIFY_FOLDS >= 1'000'000'000);
+    static_assert((COUNTERS_INTERVAL_NS * COUNTERS_NOTIFY_FOLDS) >= 1'000'000'000);
     /// The one call the loop owes the kit each reactor cycle, after the reactor
     /// served it, at reactor-clock @p now_ns: ends the stream counters'
     /// observation interval when due (the first call starts the first; under the
@@ -364,7 +364,7 @@ class AvbEntityKit
     /// Reactor thread.
     [[nodiscard]] auto talker_gate_open(uint16_t const idx) const noexcept -> bool
     {
-        return idx < talker_gates_.size() && talker_gates_[idx];
+        return (idx < talker_gates_.size()) && talker_gates_[idx];
     }
     /// Reactor thread: an MSRP Listener Ready for @p stream_id was registered (@p ready) or withdrawn,
     /// known at the RAW instant @p now (the host's hook passes the cycle's, tell_cycle_time). Stamps
@@ -430,7 +430,7 @@ class AvbEntityKit
     /// when RX is on the reactor.
     auto drain_stream_rx(realtime::GptpClock0::time_point const wake_gptp, net::RxTimePoint const wake_raw) -> size_t
     {
-        return (rt_rx_handlers_[0] != nullptr && listener_ != nullptr) ? listener_->drain_rx(wake_gptp, wake_raw) : 0;
+        return ((rt_rx_handlers_[0] != nullptr) && (listener_ != nullptr)) ? listener_->drain_rx(wake_gptp, wake_raw) : 0;
     }
 
     // --- Per-control value handlers (kit phase 4) -----------------------------
@@ -546,8 +546,8 @@ class AvbEntityKit
     /// the pair, whichever of its streams is active (8.3.2.1.3).
     [[nodiscard]] auto is_crf_clock_source(uint16_t const index) const noexcept -> bool
     {
-        return (crf_clock_source_index_ && index == *crf_clock_source_index_) ||
-            (crf_pair_clock_source_ && index == *crf_pair_clock_source_);
+        return (crf_clock_source_index_ && (index == *crf_clock_source_index_)) ||
+            (crf_pair_clock_source_ && (index == *crf_pair_clock_source_));
     }
 
     // --- What each clock source is, and which the entity runs -------------
@@ -573,7 +573,7 @@ class AvbEntityKit
     /// The model lists such a source and nothing here can follow it.
     [[nodiscard]] auto clock_source_runs(uint16_t const index) const noexcept -> bool
     {
-        return clock_source_kind(index) != ClockSourceKind::External || external_clock_sources_run_.test(index);
+        return (clock_source_kind(index) != ClockSourceKind::External) || external_clock_sources_run_.test(index);
     }
     /// The recovery start() binds to one CRF input, the one the CRF clock source locates, or the
     /// first with no CRF clock source; not where the host bound its own consumer with
@@ -1496,7 +1496,7 @@ class AvbEntityKit
     /// The one of them that CLOCK_SOURCE @p source is, nullptr for none. Media and reactor threads.
     [[nodiscard]] auto am824_clock_of(uint16_t const source) noexcept -> Am824Clock*
     {
-        auto const is_it = [source](Am824Clock const& clock) { return clock.located && clock.located->source == source; };
+        auto const is_it = [source](Am824Clock const& clock) { return clock.located && (clock.located->source == source); };
         if (is_it(first_am824_clock_)) {
             return &first_am824_clock_;
         }

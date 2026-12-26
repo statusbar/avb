@@ -293,7 +293,7 @@ class ControllerService
     {
         auto const body = audio_mappings_command_body(port_type, port_index, mappings);
         uint16_t const command = add ? atdecc::AEM_COMMAND_ADD_AUDIO_MAPPINGS : atdecc::AEM_COMMAND_REMOVE_AUDIO_MAPPINGS;
-        return !body.empty() && send_aem_command(target, command, body, std::move(completion));
+        return (!body.empty()) && send_aem_command(target, command, body, std::move(completion));
     }
 
     // ---- ACMP operations ---------------------------------------------------

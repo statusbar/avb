@@ -93,12 +93,12 @@ namespace detail {
 [[nodiscard]] inline auto maap_range_start_of(std::string_view const text) noexcept -> std::optional<uint64_t>
 {
     constexpr size_t HEX_DIGITS = 12;
-    if (text.size() < HEX_DIGITS + 2 || text[HEX_DIGITS] != ' ') {
+    if ((text.size() < (HEX_DIGITS + 2)) || (text[HEX_DIGITS] != ' ')) {
         return std::nullopt;
     }
     uint64_t start = 0;
     auto const hex = std::from_chars(text.data(), text.data() + HEX_DIGITS, start, 16);
-    return hex.ec == std::errc{} && hex.ptr == text.data() + HEX_DIGITS ? std::optional{start} : std::nullopt;
+    return (hex.ec == std::errc{}) && (hex.ptr == (text.data() + HEX_DIGITS)) ? std::optional{start} : std::nullopt;
 }
 
 /// The count after the space, 1 to 65535.
@@ -106,7 +106,7 @@ namespace detail {
 {
     uint32_t count = 0;
     auto const dec = std::from_chars(rest.data(), rest.data() + rest.size(), count, 10);
-    if (dec.ec != std::errc{} || dec.ptr == rest.data() || count == 0 || count > UINT16_MAX) {
+    if ((dec.ec != std::errc{}) || (dec.ptr == rest.data()) || (count == 0) || (count > UINT16_MAX)) {
         return std::nullopt;
     }
     return static_cast<uint16_t>(count);
@@ -118,7 +118,7 @@ inline auto decode_maap_range(std::string_view const text) noexcept -> std::opti
 {
     auto const start = detail::maap_range_start_of(text);
     auto const count = start ? detail::maap_range_count_of(text.substr(13)) : std::nullopt;
-    if (!start || !count) {
+    if ((!start) || (!count)) {
         return std::nullopt;
     }
     SavedMaapRange range{.count = *count};
@@ -414,7 +414,7 @@ class MaapAddressAcquirer
     /// ready() from now on, told to on_ready_changed_ when that changed it. Reactor thread.
     void set_ready(bool const ready) noexcept
     {
-        if (ready_.exchange(ready, std::memory_order_acq_rel) != ready && on_ready_changed_) {
+        if ((ready_.exchange(ready, std::memory_order_acq_rel) != ready) && on_ready_changed_) {
             on_ready_changed_(ready);
         }
     }

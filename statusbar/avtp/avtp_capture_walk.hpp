@@ -28,7 +28,7 @@ namespace statusbar::avtp {
 {
     std::unique_ptr<FILE, int (*)(FILE*)> const file{std::fopen(path.c_str(), "rb"), &std::fclose};
     std::array<uint8_t, 4> magic{};
-    if (!file || std::fread(magic.data(), 1, magic.size(), file.get()) != magic.size()) {
+    if ((!file) || (std::fread(magic.data(), 1, magic.size(), file.get()) != magic.size())) {
         return std::nullopt;
     }
     return magic;

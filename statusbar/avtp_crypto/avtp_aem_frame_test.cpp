@@ -125,12 +125,12 @@ TEST(avtp_aem_frame, auth_add_key_nonce_frame_roundtrip)
         buf, test_controller_mac, test_talker_mac, test_talker_eid, test_controller_eid, 7, ciphertext);
 
     EXPECT_TRUE(result.has_value());
-    EXPECT_TRUE(result->size() == 38 + 64);
+    EXPECT_TRUE(result->size() == (38 + 64));
 
     auto parsed = parse_aem_frame(*result);
     EXPECT_TRUE(parsed.has_value());
     EXPECT_TRUE(parsed->message_type == aecp_message_type_aem_command);
-    EXPECT_TRUE(parsed->control_data_length == 12 + 64);
+    EXPECT_TRUE(parsed->control_data_length == (12 + 64));
     EXPECT_TRUE(parsed->command_code == aem_cmd_auth_add_key_nonce);
     EXPECT_TRUE(parsed->sequence_id == 7);
 
@@ -189,7 +189,7 @@ TEST(avtp_aem_frame, control_data_length_values)
             buf, test_controller_mac, test_talker_mac, test_talker_eid, test_controller_eid, 0, test_controller_nonce);
         EXPECT_TRUE(r.has_value());
         auto p = parse_aem_frame(*r);
-        EXPECT_TRUE(p.has_value() && p->control_data_length == 20);
+        EXPECT_TRUE(p.has_value() && (p->control_data_length == 20));
     }
 
     // AUTH_GET_NONCE response: cdl = 12 + 16 = 28
@@ -206,7 +206,7 @@ TEST(avtp_aem_frame, control_data_length_values)
             test_target_nonce);
         EXPECT_TRUE(r.has_value());
         auto p = parse_aem_frame(*r);
-        EXPECT_TRUE(p.has_value() && p->control_data_length == 28);
+        EXPECT_TRUE(p.has_value() && (p->control_data_length == 28));
     }
 
     // AUTH_ADD_KEY_NONCE command: cdl = 12 + N (test with 32 bytes)
@@ -216,7 +216,7 @@ TEST(avtp_aem_frame, control_data_length_values)
             build_auth_add_key_nonce_frame(buf, test_controller_mac, test_talker_mac, test_talker_eid, test_controller_eid, 0, ct);
         EXPECT_TRUE(r.has_value());
         auto p = parse_aem_frame(*r);
-        EXPECT_TRUE(p.has_value() && p->control_data_length == 44);
+        EXPECT_TRUE(p.has_value() && (p->control_data_length == 44));
     }
 
     // AUTH_ADD_KEY_NONCE response: cdl = 12 + 24 = 36
@@ -234,7 +234,7 @@ TEST(avtp_aem_frame, control_data_length_values)
             test_key_id);
         EXPECT_TRUE(r.has_value());
         auto p = parse_aem_frame(*r);
-        EXPECT_TRUE(p.has_value() && p->control_data_length == 36);
+        EXPECT_TRUE(p.has_value() && (p->control_data_length == 36));
     }
 }
 
@@ -619,7 +619,7 @@ TEST(avtp_aem_frame, eecf_ecc1_full_frame_roundtrip)
     std::array<uint8_t, 512> frame{};
     auto const built = build_eecf_frame(frame, test_controller_mac, test_talker_mac, eecf_enc_ecc1, test_talker_eid, *encrypted);
     EXPECT_TRUE(built.has_value());
-    EXPECT_TRUE(built->size() == eecf_payload_offset + 97);
+    EXPECT_TRUE(built->size() == (eecf_payload_offset + 97));
 
     auto const parsed = parse_eecf_frame(*built);
     EXPECT_TRUE(parsed.has_value());
@@ -777,7 +777,7 @@ TEST(avtp_aem_frame, eecf_ecc2_full_frame_roundtrip)
     std::array<uint8_t, 512> frame{};
     auto const built = build_eecf_frame(frame, test_controller_mac, test_talker_mac, eecf_enc_ecc2, kat_key_id, *encrypted);
     EXPECT_TRUE(built.has_value());
-    EXPECT_TRUE(built->size() == eecf_payload_offset + 105);
+    EXPECT_TRUE(built->size() == (eecf_payload_offset + 105));
 
     auto const parsed = parse_eecf_frame(*built);
     EXPECT_TRUE(parsed.has_value());
@@ -960,7 +960,7 @@ TEST(avtp_aem_frame, eecf_ecc3_full_frame_roundtrip)
     std::array<uint8_t, 512> frame{};
     auto const built = build_eecf_frame(frame, test_controller_mac, test_talker_mac, eecf_enc_ecc3, kat_key_id, *encrypted);
     EXPECT_TRUE(built.has_value());
-    EXPECT_TRUE(built->size() == eecf_payload_offset + 72);
+    EXPECT_TRUE(built->size() == (eecf_payload_offset + 72));
 
     auto const parsed = parse_eecf_frame(*built);
     EXPECT_TRUE(parsed.has_value());

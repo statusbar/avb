@@ -245,7 +245,7 @@ struct AafV1Pdu
     {
         size_t const bytes_per_sample = aaf_bytes_per_sample(get_format());
         uint16_t const channels = channels_per_frame();
-        if (bytes_per_sample == 0 || channels == 0) {
+        if ((bytes_per_sample == 0) || (channels == 0)) {
             return 0;
         }
         return static_cast<uint16_t>(get_stream_data_length() / (bytes_per_sample * channels));
@@ -287,7 +287,7 @@ struct AafV1Pdu
 
     /// Check if this is a valid AAF version 1 packet
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (subtype != AvtpSubtype::aaf) {
             return false;
         }
@@ -304,7 +304,7 @@ struct AafV1Pdu
         if (channels_per_frame() == 0) {
             return false;
         }
-        if (fmt == AafFormat::float_32bit && get_bit_depth() != 32) {
+        if ((fmt == AafFormat::float_32bit) && (get_bit_depth() != 32)) {
             return false;
         }
         return true;

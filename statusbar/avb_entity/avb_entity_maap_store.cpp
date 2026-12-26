@@ -31,7 +31,7 @@ auto load_maap_range(std::string_view const path) -> std::optional<SavedMaapRang
     FileDescriptor const fd{::open(std::string{path}.c_str(), O_RDONLY | O_CLOEXEC)};
     std::array<char, 64> text{};  // the one line is 20 octets; anything near the buffer's size is not ours
     ssize_t const got = fd.valid() ? ::read(fd.get(), text.data(), text.size()) : -1;
-    if (got <= 0 || static_cast<size_t>(got) >= text.size()) {
+    if ((got <= 0) || (static_cast<size_t>(got) >= text.size())) {
         return std::nullopt;
     }
     return decode_maap_range(std::string_view{text.data(), static_cast<size_t>(got)});

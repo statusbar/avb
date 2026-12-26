@@ -20,7 +20,7 @@ namespace statusbar::avtp {
 /// @param maap The MAAP PDU to format
 template <typename OutputIt>
 auto format_to(OutputIt out, MaapDu const& maap) -> OutputIt
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     out = std::format_to(out, "MAAP: {} stream_id=", maap_message_type_name(maap.message_type()));
     out = tsn::format_to(out, maap.stream_id());
 
@@ -30,7 +30,7 @@ auto format_to(OutputIt out, MaapDu const& maap) -> OutputIt
 
     // Only show conflict fields for Defend messages or if they are non-zero
     uint16_t const conf_count = maap.conflict_count.get();
-    if (maap.is_defend() || conf_count != 0) {
+    if (maap.is_defend() || (conf_count != 0)) {
         out = std::format_to(out, "\n        conflict: start=");
         out = ieee::format_to(out, maap.conflict_start_address);
         out = std::format_to(out, " count={}", conf_count);

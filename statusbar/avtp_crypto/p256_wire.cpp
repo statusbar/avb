@@ -32,9 +32,9 @@ static void fill_p256_curve_params(T& wire)
 template <typename T>
 static auto validate_p256_curve_params(T const& wire) -> bool
 {
-    return wire.field_size == std::to_array(p256_field_prime_bytes) && wire.semimajor == std::to_array(p256_curve_a_bytes) &&
-        wire.semiminor == std::to_array(p256_curve_b_bytes) && wire.prime_divisor == std::to_array(p256_group_order_bytes) &&
-        wire.generator_x == std::to_array(p256_generator_x_bytes) && wire.generator_y == std::to_array(p256_generator_y_bytes);
+    return (wire.field_size == std::to_array(p256_field_prime_bytes)) && (wire.semimajor == std::to_array(p256_curve_a_bytes)) &&
+        (wire.semiminor == std::to_array(p256_curve_b_bytes)) && (wire.prime_divisor == std::to_array(p256_group_order_bytes)) &&
+        (wire.generator_x == std::to_array(p256_generator_x_bytes)) && (wire.generator_y == std::to_array(p256_generator_y_bytes));
 }
 
 //

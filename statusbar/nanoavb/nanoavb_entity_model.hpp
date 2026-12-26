@@ -512,7 +512,7 @@ class EntityModelBuilder
     /// The first refusal is the one status() tells of.
     void keep(StatusValue<uint16_t> const& added)
     {
-        if (!added && status_) {
+        if ((!added) && status_) {
             status_ = failure(added.error());
         }
     }

@@ -47,15 +47,15 @@ class LogSweepGenerator
 
     /// Produce one sample and advance. Output = amplitude * sin(phase).
     [[nodiscard]] auto next() noexcept -> float
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         auto const out = static_cast<float>(amplitude_ * std::sin(phase_));
         double const f = current_frequency_hz();
         phase_ += (2.0 * std::numbers::pi * f) / sample_rate_;
-        if (phase_ >= 2.0 * std::numbers::pi) {
+        if (phase_ >= (2.0 * std::numbers::pi)) {
             phase_ -= 2.0 * std::numbers::pi;
         }
         ++idx_;
-        if (period_samples_ >= 1.0 && static_cast<double>(idx_) >= period_samples_) {
+        if ((period_samples_ >= 1.0) && (static_cast<double>(idx_) >= period_samples_)) {
             // Restart the sweep cleanly at the low frequency.
             idx_ = 0;
             phase_ = 0.0;

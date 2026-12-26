@@ -136,7 +136,7 @@ struct AecpMvuDu
     /// response carrying the MVU protocol_id.
     [[nodiscard]] constexpr auto is_mvu() const noexcept -> bool
     {
-        return common.is_vendor_unique() && protocol_id == MVU_PROTOCOL_ID;
+        return common.is_vendor_unique() && (protocol_id == MVU_PROTOCOL_ID);
     }
 
     [[nodiscard]] constexpr auto is_command() const noexcept -> bool
@@ -153,7 +153,7 @@ struct AecpMvuDu
     /// protocol, and a control_data_length that covers the command_type.
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
     {
-        return common.is_valid() && is_mvu() && common.control_data_length() >= MVU_DATA_LENGTH;
+        return common.is_valid() && is_mvu() && (common.control_data_length() >= MVU_DATA_LENGTH);
     }
 
     /// Set up a command of @p command whose command-specific data is @p payload_length octets.

@@ -64,7 +64,7 @@ static_assert(std::is_same_v<realtime::RateOffset, realtime::ScaledRate<RATE_OFF
     double const held = std::clamp(
         scaled, static_cast<double>(realtime::RateOffset::MIN_SCALED), static_cast<double>(realtime::RateOffset::MAX_SCALED));
     std::optional<realtime::RateOffset> const rate = realtime::RateOffset::from_scaled(static_cast<int32_t>(std::llround(held)));
-    return {.rate = rate.value_or(realtime::RateOffset{}), .held_at_edge = (held != scaled) || !rate.has_value()};
+    return {.rate = rate.value_or(realtime::RateOffset{}), .held_at_edge = (held != scaled) || (!rate.has_value())};
 }
 
 /// The fitted line's PHC time at @p raw_ns: through the middle of
@@ -76,7 +76,7 @@ static_assert(std::is_same_v<realtime::RateOffset, realtime::ScaledRate<RATE_OFF
     // The distance from the window's middle is short, so it may be a double.
     double const along = static_cast<double>(raw_ns - centre.first_m) - centre.mean_dm;
     double const from_first = centre.mean_dp + (slope * along);
-    if (!std::isfinite(from_first) || (std::fabs(from_first) > 1e18)) {
+    if ((!std::isfinite(from_first)) || (std::fabs(from_first) > 1e18)) {
         return std::nullopt;
     }
     return realtime::checked_add(realtime::Nanoseconds{centre.first_p}, realtime::Nanoseconds{std::llround(from_first)});
@@ -111,7 +111,7 @@ struct FittedLine
             {.raw_anchor = realtime::MonotonicRawClock::from_ns(newest.monotonic_ns),
              .other_anchor = realtime::GptpClock0::from_ns(at ? at->count() : newest.ptp_ns),
              .rate = rate.rate},
-        .exact = at.has_value() && !rate.held_at_edge};
+        .exact = at.has_value() && (!rate.held_at_edge)};
 }
 
 /// The furthest any sample of @p window lies from @p line, in whole
@@ -124,7 +124,7 @@ struct FittedLine
         std::optional<realtime::Nanoseconds> const at = line.other_ns(realtime::MonotonicRawClock::from_ns(window[i].monotonic_ns));
         std::optional<realtime::Nanoseconds> const miss =
             at ? realtime::checked_subtract(*at, realtime::Nanoseconds{window[i].ptp_ns}) : std::nullopt;
-        if (!miss || (*miss == realtime::Nanoseconds::min())) {
+        if ((!miss) || (*miss == realtime::Nanoseconds::min())) {
             return std::nullopt;
         }
         worst = std::max(worst, (miss->count() < 0) ? -miss->count() : miss->count());
@@ -661,7 +661,7 @@ auto PtpTimeBridge::plan_sleep(
 
 auto PtpTimeBridge::told_to_stop(std::atomic<bool> const* keep_going) noexcept -> bool
 {
-    return keep_going != nullptr && !keep_going->load(std::memory_order_relaxed);
+    return (keep_going != nullptr) && (!keep_going->load(std::memory_order_relaxed));
 }
 
 auto PtpTimeBridge::spin_headroom(
@@ -706,7 +706,7 @@ auto PtpTimeBridge::spin_to(
     realtime::Nanoseconds const yield_interval{params_.spin_yield_interval_ns};
     auto last_yield = realtime::read_monotonic_raw();
     for (auto now = last_yield; now < raw_deadline; now = realtime::read_monotonic_raw()) {
-        if (!is_running_atomic() || told_to_stop(keep_going)) {
+        if ((!is_running_atomic()) || told_to_stop(keep_going)) {
             return false;
         }
         if (spin_yields_now(now - last_yield, raw_deadline - now, yield_interval)) {
@@ -729,7 +729,7 @@ auto PtpTimeBridge::finish_sleep(
         return failure(PtpError::bridge_not_running);
     }
     auto wake = wake_times(plan.before);
-    if (wake && headroom && spin_headroom != nullptr) {
+    if (wake && headroom && (spin_headroom != nullptr)) {
         *spin_headroom = *headroom;
     }
     return wake;
@@ -871,14 +871,14 @@ void PtpTimeBridge::follow_phc_sample(SamplerState& state, Reading const& readin
 void PtpTimeBridge::watch_step(
     SamplerState::StepWatch& watch, int64_t const raw_ns, int64_t const phc_ns, int64_t const bracket_ns) noexcept
 {
-    if (params_.step_report_ns <= 0 || bracket_ns > params_.step_report_ns / 4) {
+    if ((params_.step_report_ns <= 0) || (bracket_ns > (params_.step_report_ns / 4))) {
         return;  // off, or a read too loose to place a step by
     }
     // Against the last sample on the PHC's timescale: a jump seen once may be one bad read, so the next confirms it.
     bool const compared = step_comparable(watch, raw_ns);
     int64_t const moved = compared ? phc_ns - raw_ns - watch.base_offset_ns - watch.drift_over(raw_ns) : 0;
     if (auto const candidate = std::exchange(watch.candidate, std::nullopt);
-        candidate && std::abs(moved - candidate->step_ns) < params_.step_report_ns / 2) {
+        candidate && (std::abs(moved - candidate->step_ns) < (params_.step_report_ns / 2))) {
         report_step(*candidate);
     } else if (std::abs(moved) >= params_.step_report_ns) {
         watch.candidate = PhcStep{.step_ns = moved, .at_ns = phc_ns};
@@ -890,7 +890,7 @@ void PtpTimeBridge::watch_step(
 auto PtpTimeBridge::step_comparable(SamplerState::StepWatch const& watch, int64_t const raw_ns) const noexcept -> bool
 {
     int64_t const interval_ns = params_.sample_hz > 0 ? 1'000'000'000 / params_.sample_hz : 0;
-    return watch.primed && raw_ns - watch.base_raw_ns < MAX_STEP_GAP_SAMPLES * interval_ns;
+    return watch.primed && ((raw_ns - watch.base_raw_ns) < (MAX_STEP_GAP_SAMPLES * interval_ns));
 }
 
 void PtpTimeBridge::report_step(PhcStep const& step) noexcept
@@ -921,7 +921,7 @@ void PtpTimeBridge::update_mapping(SamplerState const& state)
     // Detect step/discontinuity - but only after we've established a healthy mapping
     // During initial convergence, large residuals are expected as the fit stabilizes.
     // Step detection is meant to catch sudden clock jumps after we have a good mapping.
-    if (was_ever_healthy() && fit.max_residual > static_cast<double>(params_.step_threshold_ns)) {
+    if (was_ever_healthy() && (fit.max_residual > static_cast<double>(params_.step_threshold_ns))) {
         // Step detected: a new epoch, no bound and no health until both are
         // re-established on a cleared window.
         reset_epoch();

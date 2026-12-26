@@ -80,7 +80,7 @@ class HostTalkerAddresses
     [[nodiscard]] auto start(std::string_view const mode, HostTalkerAddressesStart const& setup, AdvertiseFn advertise) -> Status
     {
         auto const effective = effective_address_mode(mode);
-        if (effective != "maap" && effective != "static") {
+        if ((effective != "maap") && (effective != "static")) {
             host_.ctl_log().error("stream.address_mode: {} is neither maap nor static", logging::embed<16>(effective));
             return failure(std::make_error_code(std::errc::invalid_argument));
         }

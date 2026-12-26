@@ -66,7 +66,7 @@ struct Rig
     /// the ticks a second apart from @p from_ns on.
     void run_until_acquired(int64_t const from_ns = SEC)
     {
-        for (int k = 1; k <= 12 && !handler.is_acquired(); ++k) {
+        for (int k = 1; (k <= 12) && (!handler.is_acquired()); ++k) {
             handler.tick(from_ns + static_cast<int64_t>(k) * SEC);
         }
     }
@@ -105,7 +105,7 @@ auto make_frame(uint8_t message_type, Eui48 const& start, uint16_t count) -> std
 [[nodiscard]] auto in_dynamic_pool(Eui48 const& a, uint16_t count) -> bool
 {
     uint64_t const v = a.to_uint64();
-    return v >= MAAP_DYNAMIC_POOL_START.to_uint64() && (v + count - 1) <= MAAP_DYNAMIC_POOL_END.to_uint64();
+    return (v >= MAAP_DYNAMIC_POOL_START.to_uint64()) && ((v + count - 1) <= MAAP_DYNAMIC_POOL_END.to_uint64());
 }
 
 }  // namespace
@@ -451,7 +451,7 @@ TEST(maap_handler, probe_intervals_are_drawn_strictly_inside_their_window)
         rig.handler.release(now);
         rig.handler.acquire(1, now);
         auto const deadline = rig.handler.next_deadline_ns();
-        if (deadline && *deadline - now > PROBE_BASE && *deadline - now + LATE_TICK < PROBE_TOP) {
+        if (deadline && ((*deadline - now) > PROBE_BASE) && ((*deadline - now + LATE_TICK) < PROBE_TOP)) {
             ++inside;
         }
     }
@@ -471,7 +471,7 @@ TEST(maap_handler, announce_intervals_are_drawn_strictly_inside_their_window)
     int inside = 0;
     for (int k = 0; k < DRAWS; ++k) {
         auto const deadline = rig.handler.next_deadline_ns();
-        if (deadline && *deadline - now > ANNOUNCE_BASE && *deadline - now + LATE_TICK < ANNOUNCE_TOP) {
+        if (deadline && ((*deadline - now) > ANNOUNCE_BASE) && ((*deadline - now + LATE_TICK) < ANNOUNCE_TOP)) {
             ++inside;
         }
         now = deadline.value_or(now + ANNOUNCE_TOP);
@@ -499,8 +499,8 @@ TEST(maap_handler, a_tick_at_the_deadline_sends_inside_the_window)
     rig.handler.tick(late_tick);
     EXPECT_EQ(rig.sent.size(), sent_before + 1);
     EXPECT_TRUE(rig.sent.back().is_announce());
-    EXPECT_TRUE(late_tick - first > ANNOUNCE_BASE);
-    EXPECT_TRUE(late_tick - first < ANNOUNCE_TOP);
+    EXPECT_TRUE((late_tick - first) > ANNOUNCE_BASE);
+    EXPECT_TRUE((late_tick - first) < ANNOUNCE_TOP);
 }
 
 TEST(maap_handler, next_deadline_is_the_nearer_armed_timer_or_nothing)
@@ -656,7 +656,7 @@ TEST(maap_handler, port_operational_while_defending_reprobes_the_held_range)
     EXPECT_EQ(rig.handler.state(), S::Probe);
     EXPECT_EQ(rig.handler.address(), held);
     EXPECT_EQ(rig.lost_calls, 1);  // not usable while it is re-probed
-    EXPECT_TRUE(rig.lost_start.has_value() && *rig.lost_start == held);
+    EXPECT_TRUE(rig.lost_start.has_value() && (*rig.lost_start == held));
     EXPECT_EQ(rig.sent.size(), sent_before + 1);
     EXPECT_TRUE(rig.sent.back().is_probe());
     EXPECT_EQ(rig.sent.back().requested_start_address, held);

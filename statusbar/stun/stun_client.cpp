@@ -186,7 +186,7 @@ void StunClientPollable::handle_success(RegisterResponseSuccess const& success, 
         sm_.handle_event(ctx_, ClientDef::Event::ResponsePaired, told());
         last_paired_response_ns_ = now_ns;
         ctx_.refresh_interval_ms = success.refresh_interval_ms;
-        if (!paired_callback_fired_ && config_.on_paired) {
+        if ((!paired_callback_fired_) && config_.on_paired) {
             paired_callback_fired_ = true;
             config_.on_paired(success);
         }
@@ -306,7 +306,7 @@ void StunClientPollable::tick_refresh(int64_t const now_ns)
         interval_ms = std::min(config_.waiting_poll_interval_ms, ctx_.refresh_interval_ms);
     }
     int64_t const refresh_ns = static_cast<int64_t>(interval_ms) * 1'000'000LL;
-    if (now_ns - request_sent_ns_ >= refresh_ns) {
+    if ((now_ns - request_sent_ns_) >= refresh_ns) {
         sm_.handle_event(ctx_, ClientDef::Event::RefreshTick, told());
         apply_action_flags();
     }

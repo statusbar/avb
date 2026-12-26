@@ -113,7 +113,7 @@ TEST(avtp_nanoseconds, any_time_within_a_second_of_now_is_reconstructed_exactly)
     for (int64_t const now : NOWS) {
         // A stream time is never below zero, so near the start the second behind now is cut short.
         for (int64_t step = -SECOND; step <= SECOND; step += 12'345'679) {
-            if (now + step >= 0) {
+            if ((now + step) >= 0) {
                 EXPECT_EQ(signed_form(field_of(now + step), now), now + step);
             }
         }
@@ -157,9 +157,9 @@ TEST(avtp_nanoseconds, an_aaf_packet_built_and_read_on_the_signed_time_keeps_its
                 got_pts = pts;
                 got_period = period;
             });
-        EXPECT_TRUE(got_pts == now + OFFSET);
+        EXPECT_TRUE(got_pts == (now + OFFSET));
         EXPECT_TRUE(got_period == Nanoseconds{20833});
-        EXPECT_TRUE(listener.compute_pts() == now + OFFSET + (6 * listener.sample_period()));  // the next packet's first sample
+        EXPECT_TRUE(listener.compute_pts() == (now + OFFSET + (6 * listener.sample_period())));  // the next packet's first sample
         EXPECT_EQ(listener.last_gptp_time_ns, now.count());
     }
 }
@@ -203,8 +203,8 @@ TEST(avtp_nanoseconds, an_am824_packet_built_and_read_on_the_signed_time_keeps_i
                 got_samples = s.size();
             });
         EXPECT_EQ(got_samples, 6U);
-        EXPECT_TRUE(got_pts == now + OFFSET);
-        EXPECT_TRUE(listener.compute_base_pts() == now + OFFSET);
+        EXPECT_TRUE(got_pts == (now + OFFSET));
+        EXPECT_TRUE(listener.compute_base_pts() == (now + OFFSET));
         EXPECT_EQ(listener.last_anchor_pts_ns, (now + OFFSET).count());
     }
 }
@@ -253,7 +253,7 @@ TEST(avtp_nanoseconds, the_mixed_am824_decoder_hands_each_callback_signed_times)
         [](uint8_t, std::span<uint8_t const>, Nanoseconds, Nanoseconds) {},
         [](uint8_t, uint8_t, std::span<uint8_t const, 3>, Nanoseconds, Nanoseconds) {});
     EXPECT_EQ(audio_calls, 2);
-    EXPECT_TRUE(got_pts == now + OFFSET);
+    EXPECT_TRUE(got_pts == (now + OFFSET));
 }
 
 TEST(avtp_nanoseconds, the_mixed_am824_serializer_takes_the_signed_time_too)
@@ -308,7 +308,7 @@ TEST(avtp_nanoseconds, an_aaf_v1_packet_built_and_read_on_the_signed_time_keeps_
             EXPECT_TRUE(period == Nanoseconds{20833});
         });
     EXPECT_EQ(calls, 2);
-    EXPECT_TRUE(got_pts == now + OFFSET);
+    EXPECT_TRUE(got_pts == (now + OFFSET));
     EXPECT_EQ(listener.sequence_gaps, 0U);
     EXPECT_EQ(listener.packets_received, 1U);
 }

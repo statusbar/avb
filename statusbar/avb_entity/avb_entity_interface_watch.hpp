@@ -194,8 +194,8 @@ template <typename Entity>
 [[nodiscard]] auto entity_interface_name(Entity const& entity, uint16_t const i) -> std::string_view
 {
     auto const& config = entity.config();
-    return i == 0 || i > config.further_interfaces.size() ? std::string_view{config.interface_name}
-                                                          : std::string_view{config.further_interfaces[i - 1U].name};
+    return (i == 0) || (i > config.further_interfaces.size()) ? std::string_view{config.interface_name}
+                                                              : std::string_view{config.further_interfaces[i - 1U].name};
 }
 
 /// Whether AVB interface @p i of @p entity has a grandmaster, as its Announce handler last saw: the
@@ -207,7 +207,7 @@ template <typename Entity>
         return entity.has_grandmaster(i);
     } else {
         auto const* const handlers = entity_net_handlers(entity, i);
-        return handlers != nullptr && handlers->gptp_handler().has_grandmaster();
+        return (handlers != nullptr) && handlers->gptp_handler().has_grandmaster();
     }
 }
 
@@ -288,7 +288,7 @@ class InterfaceWatch
             since_.at(i) = now;
             return;
         }
-        if (state == "Init" && now - since_.at(i) > GPTP_LOCK_TIMEOUT) {
+        if ((state == "Init") && ((now - since_.at(i)) > GPTP_LOCK_TIMEOUT)) {
             entity_timeout(entity_, i, sm_time(now));
             since_.at(i) = now;
         }

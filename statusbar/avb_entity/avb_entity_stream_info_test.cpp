@@ -64,9 +64,9 @@ auto answer(MilanSinkStreamInfo const& sink) -> AemStreamInfoPayload
 /// The stream's id, address and VLAN of @p info are zero, and so are the MSRP fields.
 auto nothing_valid(AemStreamInfoPayload const& info) -> bool
 {
-    return info.stream_id == ieee::Eui64{} && info.stream_dest_mac == ieee::Eui48{} && info.stream_vlan_id.get() == 0 &&
-        info.msrp_accumulated_latency.get() == 0 && info.msrp_failure_code.get() == 0 &&
-        info.msrp_failure_bridge_id == ieee::Eui64{};
+    return (info.stream_id == ieee::Eui64{}) && (info.stream_dest_mac == ieee::Eui48{}) && (info.stream_vlan_id.get() == 0) &&
+        (info.msrp_accumulated_latency.get() == 0) && (info.msrp_failure_code.get() == 0) &&
+        (info.msrp_failure_bridge_id == ieee::Eui64{});
 }
 
 }  // namespace

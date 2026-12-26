@@ -112,7 +112,7 @@ class AvbEntityAudioIO
     /// (= 2) audio samples -- the on-wire timestamp values stay spaced at
     /// 1/CRF_BASE_FREQUENCY s. Must divide SAMPLE_RATE evenly.
     static constexpr uint32_t CRF_BASE_FREQUENCY = AUDIO_CRF_BASE_FREQUENCY;
-    static_assert(SAMPLE_RATE % CRF_BASE_FREQUENCY == 0, "CRF base must divide the audio sample rate");
+    static_assert((SAMPLE_RATE % CRF_BASE_FREQUENCY) == 0, "CRF base must divide the audio sample rate");
 
     /// Tunnel stream_id redundancy constants (canonical definition + full
     /// rationale: avb_entity_udptun_format.hpp; re-exported for the tests that

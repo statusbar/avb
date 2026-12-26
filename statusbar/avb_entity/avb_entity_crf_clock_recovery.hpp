@@ -183,7 +183,7 @@ class CrfPhaseFollower
         CrfClockEstimate const& est, ptpclient::MediaClockGenerator const& media_clock, int64_t const media_gptp_ns) noexcept
         -> std::optional<double>
     {
-        if (!media_clock.anchored() || media_gptp_ns - est.anchor_rx_gptp_ns > MAX_ANCHOR_AGE_NS) {
+        if ((!media_clock.anchored()) || ((media_gptp_ns - est.anchor_rx_gptp_ns) > MAX_ANCHOR_AGE_NS)) {
             return std::nullopt;
         }
         // The remote clock's period on the local timeline: the generator's nominal one at the recovered rate.
@@ -483,7 +483,7 @@ class CrfClockRecovery
         if (far_.has_value() && (far_->rx_gptp_ns == told.rx_gptp_ns)) {
             return false;
         }
-        if (far_.has_value() && !goes_on_from(far_->timestamp_ns, far_->event_index, told)) {
+        if (far_.has_value() && (!goes_on_from(far_->timestamp_ns, far_->event_index, told))) {
             move_.clear();
         }
         far_ = told;
@@ -508,7 +508,7 @@ class CrfClockRecovery
             return false;
         }
         bool const counted = from_index.has_value() && told.event_index.has_value();
-        return !counted || count_agrees(at - from, *told.event_index - *from_index);
+        return (!counted) || count_agrees(at - from, *told.event_index - *from_index);
     }
 
     /// Whether @p events, a difference of two counts, is about what @p step_ns holds at the nominal
@@ -525,7 +525,7 @@ class CrfClockRecovery
     /// span MIN_COUNTED_STEP_NS, and the timestamp kept as the last fed.
     void take_counted(uint64_t const timestamp_ns, uint32_t const event_index)
     {
-        if (!last_timestamp_ns_.has_value() || !last_event_index_.has_value() || rate_in_use_hz_ == 0) {
+        if ((!last_timestamp_ns_.has_value()) || (!last_event_index_.has_value()) || (rate_in_use_hz_ == 0)) {
             last_timestamp_ns_ = timestamp_ns;
             last_event_index_ = event_index;
             (void)kalman_.add(0, 0.0);  // a fresh filter's origin; nothing to one that carries on after a hold()
@@ -533,7 +533,7 @@ class CrfClockRecovery
         }
         auto const step_ns = static_cast<int64_t>(timestamp_ns - *last_timestamp_ns_);
         auto const events = static_cast<int32_t>(event_index - *last_event_index_);
-        if (events > 0 && step_ns >= MIN_COUNTED_STEP_NS) {
+        if ((events > 0) && (step_ns >= MIN_COUNTED_STEP_NS)) {
             feed_step(timestamp_ns, step_ns, static_cast<uint64_t>(events));
             last_event_index_ = event_index;
         }
@@ -543,7 +543,7 @@ class CrfClockRecovery
     /// recovered so far, and the filter fed what the step shows of the rate.
     void count_events(uint64_t const timestamp_ns)
     {
-        if (!last_timestamp_ns_.has_value() || rate_in_use_hz_ == 0) {  // the first; or no rate to count at
+        if ((!last_timestamp_ns_.has_value()) || (rate_in_use_hz_ == 0)) {  // the first; or no rate to count at
             last_timestamp_ns_ = timestamp_ns;
             (void)kalman_.add(0, 0.0);  // a fresh filter's origin; nothing to one that carries on after a hold()
             return;
@@ -583,7 +583,7 @@ class CrfClockRecovery
             .r = est.r,
             .filtered_offset_ns = span_.lead_ns.value_or(0),
             .freq_uncertainty_ppb = est.freq_uncertainty_ppb,
-            .locked = est.valid && samples_ >= config_.min_samples,
+            .locked = est.valid && (samples_ >= config_.min_samples),
             .samples = samples_,
             .anchor_timestamp_ns = crf_timestamp_ns,
             .anchor_rx_gptp_ns = rx_gptp_ns});

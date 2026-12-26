@@ -64,13 +64,13 @@ inline constexpr std::string_view CONTROL_WORD = "control ";
 /// @p hex as octets onto @p saved's value: pairs of hex digits, one pair at least. False when malformed or too long.
 [[nodiscard]] inline auto take_octets(std::string_view const hex, SavedControlValue& saved) -> bool
 {
-    if (hex.empty() || hex.size() % 2 != 0 || hex.size() > 2 * MAX_SAVED_CONTROL_VALUE_OCTETS) {
+    if (hex.empty() || ((hex.size() % 2) != 0) || (hex.size() > (2 * MAX_SAVED_CONTROL_VALUE_OCTETS))) {
         return false;
     }
     for (size_t i = 0; i < hex.size(); i += 2) {
         auto const high = entity_name_detail::hex_digit(hex[i]);
         auto const low = entity_name_detail::hex_digit(hex[i + 1]);
-        if (!high || !low) {
+        if ((!high) || (!low)) {
             return false;
         }
         saved.value.push_back(static_cast<uint8_t>((*high << 4U) | *low));
@@ -95,7 +95,7 @@ inline constexpr std::string_view CONTROL_WORD = "control ";
 {
     auto const saved = parse_line(line);
     bool const again = saved.has_value() && std::ranges::contains(values, saved->control, &SavedControlValue::control);
-    return saved.has_value() && !again && values.try_push_back(*saved) != nullptr;
+    return saved.has_value() && (!again) && (values.try_push_back(*saved) != nullptr);
 }
 
 /// The line of @p saved onto @p out.

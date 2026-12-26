@@ -37,7 +37,7 @@ TEST(user_names_file, what_was_written_is_read_back)
     names.objects.push_back({.descriptor_type = 0x1a, .descriptor_index = 1020, .name = AtdeccString{"Identify"}});
     auto const back = parse_user_names(serialize_user_names(names));
     EXPECT_TRUE(back.has_value());
-    EXPECT_TRUE(back->group.has_value() && back->group->value == names.group->value);
+    EXPECT_TRUE(back->group.has_value() && (back->group->value == names.group->value));
     EXPECT_EQ(back->objects.size(), size_t{1});
     EXPECT_EQ(back->objects[0].descriptor_type, 0x1a);
     EXPECT_EQ(back->objects[0].descriptor_index, 1020);
@@ -48,7 +48,7 @@ TEST(user_names_file, a_file_with_no_name_holds_none)
 {
     EXPECT_EQ(serialize_user_names(SavedUserNames{}), std::string{"statusbar-user-names v1\n"});
     auto const none = parse_user_names("# nothing renamed\nstatusbar-user-names v1\n\n");
-    EXPECT_TRUE(none.has_value() && !none->group.has_value() && none->objects.empty());
+    EXPECT_TRUE(none.has_value() && (!none->group.has_value()) && none->objects.empty());
 }
 
 TEST(user_names_file, a_file_that_is_not_one_is_refused_whole)
@@ -80,7 +80,7 @@ TEST(user_names_file, more_objects_than_an_entity_has_names_fail_the_file)
 TEST(user_names_file, a_missing_file_is_no_saved_name)
 {
     auto const loaded = load_user_names("/no-such-directory-of-statusbar/user-names");
-    EXPECT_TRUE(loaded.has_value() && !loaded->group.has_value() && loaded->objects.empty());
+    EXPECT_TRUE(loaded.has_value() && (!loaded->group.has_value()) && loaded->objects.empty());
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_user_names_file_test)

@@ -58,7 +58,7 @@ void AvbEntityHost::attach_gptp_source_on(uint16_t const avb_interface, net::Mes
 auto AvbEntityHost::wants_ptp4l_port(uint16_t const avb_interface) const -> bool
 {
     auto const& client = sources_.at(avb_interface);
-    return client.config.has_value() && client.port == nullptr && run(avb_interface).net_handlers != nullptr;
+    return client.config.has_value() && (client.port == nullptr) && (run(avb_interface).net_handlers != nullptr);
 }
 
 void AvbEntityHost::detach_gptp_source() noexcept
@@ -80,7 +80,7 @@ void AvbEntityHost::on_ptp4l_state(uint16_t const avb_interface, int64_t const n
     if (!client.config.has_value()) {
         return;
     }
-    if (state.status != client.status || state.error != client.error) {
+    if ((state.status != client.status) || (state.error != client.error)) {
         client.status = state.status;
         client.error = state.error;
         ctl_log().status(
@@ -100,7 +100,7 @@ void AvbEntityHost::on_ptp4l_state(uint16_t const avb_interface, int64_t const n
 auto AvbEntityHost::ptp4l_socket(uint16_t const avb_interface) const -> std::optional<std::string>
 {
     auto const* const client = avb_interface < sources_.size() ? &sources_.at(avb_interface) : nullptr;
-    return client != nullptr && client->config.has_value() ? std::optional{client->config->uds_address} : std::nullopt;
+    return (client != nullptr) && client->config.has_value() ? std::optional{client->config->uds_address} : std::nullopt;
 }
 
 auto AvbEntityHost::ptp4l_state(uint16_t const avb_interface) const noexcept -> ptpclient::PtpManagementState const*

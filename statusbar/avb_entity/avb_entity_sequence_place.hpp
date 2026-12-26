@@ -46,7 +46,7 @@ class SequencePlace
         if (!TimelineMove::is_time(told.at.count())) {
             return false;
         }
-        bool const taken = !follows(told) || is_after(*last_, told, span) || confirms(told, span);
+        bool const taken = (!follows(told)) || is_after(*last_, told, span) || confirms(told, span);
         if (taken) {
             last_ = told;
             stray_.reset();  // and the row begins again with the next
@@ -58,7 +58,7 @@ class SequencePlace
     /// before the first AVTPDU of its stream.
     [[nodiscard]] constexpr auto due(Told const& told, Nanoseconds const span) const noexcept -> std::optional<Nanoseconds>
     {
-        if (!follows(told) || (span <= Nanoseconds{0})) {
+        if ((!follows(told)) || (span <= Nanoseconds{0})) {
             return std::nullopt;
         }
         return last_->at + (span * packets_between(*last_, told, span));
@@ -76,7 +76,7 @@ class SequencePlace
     [[nodiscard]] static constexpr auto short_wait(Told const& from, Told const& to) noexcept -> std::optional<Nanoseconds>
     {
         bool const known = TimelineMove::is_time(from.received.count()) && TimelineMove::is_time(to.received.count());
-        if (!known || TimelineMove::is_far(from.received.count(), to.received.count())) {
+        if ((!known) || TimelineMove::is_far(from.received.count(), to.received.count())) {
             return std::nullopt;
         }
         return to.received - from.received;

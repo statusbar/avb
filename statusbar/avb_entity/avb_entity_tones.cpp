@@ -73,7 +73,7 @@ AvbEntityTones::AvbEntityTones(
 void AvbEntityTones::connect_input_mix()
 {
     auto* const listener = kit_.listener();
-    for (size_t i = 0; listener != nullptr && i < input_mix_.inputs(); ++i) {
+    for (size_t i = 0; (listener != nullptr) && (i < input_mix_.inputs()); ++i) {
         listener->set_consume_timed(
             input_mix_.stream_index(i),
             [this, i](uint8_t const ch, std::span<float const> const s, avtp::Nanoseconds const pts, avtp::Nanoseconds) {

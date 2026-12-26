@@ -258,7 +258,7 @@ auto MsrpParticipantT<Limits>::add_interesting_stream_id(tsn::StreamId const& id
 {
     auto const key = id.to_uint64();
     auto* const it = std::lower_bound(interesting_stream_ids_.begin(), interesting_stream_ids_.end(), key);
-    if (it != interesting_stream_ids_.end() && *it == key) {
+    if ((it != interesting_stream_ids_.end()) && (*it == key)) {
         return success();  // already present
     }
     if (interesting_stream_ids_.size() >= config_.max_interesting_stream_ids) {
@@ -273,7 +273,7 @@ void MsrpParticipantT<Limits>::remove_interesting_stream_id(tsn::StreamId const&
 {
     auto const key = id.to_uint64();
     auto* const it = std::lower_bound(interesting_stream_ids_.begin(), interesting_stream_ids_.end(), key);
-    if (it != interesting_stream_ids_.end() && *it == key) {
+    if ((it != interesting_stream_ids_.end()) && (*it == key)) {
         interesting_stream_ids_.erase(it);
     }
 }
@@ -325,7 +325,7 @@ auto MsrpParticipantT<Limits>::find_registered_talker_advertise(tsn::StreamId co
     -> TalkerAdvertiseFirstValue const*
 {
     for (auto const& rec : talker_adv_) {
-        if (rec.first_value.stream_id == id && rec.registrar_is_registered()) {
+        if ((rec.first_value.stream_id == id) && rec.registrar_is_registered()) {
             return &rec.first_value;
         }
     }
@@ -337,7 +337,7 @@ auto MsrpParticipantT<Limits>::find_registered_talker_failed(tsn::StreamId const
     -> TalkerFailedFirstValue const*
 {
     for (auto const& rec : talker_failed_) {
-        if (rec.first_value.advertise.stream_id == id && rec.registrar_is_registered()) {
+        if ((rec.first_value.advertise.stream_id == id) && rec.registrar_is_registered()) {
             return &rec.first_value;
         }
     }
@@ -376,7 +376,7 @@ auto MsrpParticipantT<Limits>::listener_permits_transmit(tsn::StreamId const& st
     if (!rec->registrar_is_registered()) {
         return false;
     }
-    return rec->substate == ListenerDeclaration::Ready || rec->substate == ListenerDeclaration::ReadyFailed;
+    return (rec->substate == ListenerDeclaration::Ready) || (rec->substate == ListenerDeclaration::ReadyFailed);
 }
 
 template <class Limits>
@@ -384,12 +384,12 @@ auto MsrpParticipantT<Limits>::listener_registered(tsn::StreamId const& stream_i
 {
     // A record this port declares (its own Listener) is no peer's request.
     auto const* rec = find_listener(stream_id);
-    return rec != nullptr && rec->operation == Operation::Register && rec->registrar_is_registered();
+    return (rec != nullptr) && (rec->operation == Operation::Register) && rec->registrar_is_registered();
 }
 
 template <class Limits>
 auto MsrpParticipantT<Limits>::listener_permit_debug(tsn::StreamId const& stream_id) const noexcept -> ListenerPermitDebug
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     ListenerPermitDebug d;
     auto const* rec = find_listener(stream_id);
     if (rec == nullptr) {
@@ -400,7 +400,7 @@ auto MsrpParticipantT<Limits>::listener_permit_debug(tsn::StreamId const& stream
     d.registrar_in = rec->registrar_is_registered();  // gate criterion: In or Lv
     d.substate = rec->substate;
     d.permits = (rec->operation == Operation::Register) && d.registrar_in &&
-        (rec->substate == ListenerDeclaration::Ready || rec->substate == ListenerDeclaration::ReadyFailed);
+        ((rec->substate == ListenerDeclaration::Ready) || (rec->substate == ListenerDeclaration::ReadyFailed));
     return d;
 }
 
@@ -463,7 +463,7 @@ auto MsrpParticipantT<Limits>::records_kept_from(tsn::StreamId const& id, Table 
     -> size_t
 {
     size_t const kept = std::max(followed_talker_records_, followed_talkers_.size());
-    if (kept == 0 || follows_talker(id)) {
+    if ((kept == 0) || follows_talker(id)) {
         return 0;
     }
     auto const followed = [this, stream_of](auto const& rec) { return follows_talker(stream_of(rec)); };
@@ -536,7 +536,7 @@ auto MsrpParticipantT<Limits>::declare_talker_advertise(TalkerAdvertiseFirstValu
         }
     } else if (is_actively_declared(rec) && changes_the_attribute(rec.first_value, fv)) {
         change_declared_value(rec, fv, now);
-    } else if (is_actively_declared(rec) && fv.accumulated_latency.get() > rec.first_value.accumulated_latency.get()) {
+    } else if (is_actively_declared(rec) && (fv.accumulated_latency.get() > rec.first_value.accumulated_latency.get())) {
         fail_talker_latency(rec, fv, now);
     } else {
         end_talker_wait(rec, now);  // the value that left is back, or its wait is over
@@ -559,7 +559,7 @@ template <class Limits>
 auto MsrpParticipantT<Limits>::latency_still_greater(
     AttributeRecord<TalkerAdvertiseFirstValue> const& rec, TalkerAdvertiseFirstValue const& fv) noexcept -> bool
 {
-    return rec.latency_wait && fv.accumulated_latency.get() > rec.first_value.accumulated_latency.get();
+    return rec.latency_wait && (fv.accumulated_latency.get() > rec.first_value.accumulated_latency.get());
 }
 
 /// IEEE 802.1Q 35.2.2.8: "there must be at least two LeaveAllTime ... time
@@ -575,10 +575,10 @@ auto MsrpParticipantT<Limits>::waits_out_the_old_value(
     AttributeRecord<TalkerAdvertiseFirstValue> const& rec, TalkerAdvertiseFirstValue const& fv, TimePoint now) noexcept -> bool
 {
     bool const another = changes_the_attribute(rec.first_value, fv) || latency_still_greater(rec, fv);
-    if (!rec.pending_not_before.has_value() || !another) {
+    if ((!rec.pending_not_before.has_value()) || (!another)) {
         return false;
     }
-    return rec.pending_first_value.has_value() || now < *rec.pending_not_before;
+    return rec.pending_first_value.has_value() || (now < *rec.pending_not_before);
 }
 
 template <class Limits>
@@ -609,7 +609,7 @@ template <class Limits>
 void MsrpParticipantT<Limits>::forget_finished_holds(TimePoint now) noexcept
 {
     for (auto& rec : talker_adv_) {
-        if (rec.pending_not_before.has_value() && !rec.pending_first_value.has_value() && now >= *rec.pending_not_before) {
+        if (rec.pending_not_before.has_value() && (!rec.pending_first_value.has_value()) && (now >= *rec.pending_not_before)) {
             rec.pending_not_before.reset();
         }
     }
@@ -649,7 +649,7 @@ template <class Limits>
 void MsrpParticipantT<Limits>::declare_latency_failure(TalkerAdvertiseFirstValue const& fv, TimePoint now)
 {
     auto* const failed = find_or_create_talker_failed(fv.stream_id);
-    if (failed != nullptr && !is_actively_declared(*failed)) {
+    if ((failed != nullptr) && (!is_actively_declared(*failed))) {
         declare_new_value(*failed, detail_msrp::latency_failure_of(fv), now);
     }
 }
@@ -658,7 +658,7 @@ template <class Limits>
 void MsrpParticipantT<Limits>::leave_latency_failure(tsn::StreamId const& stream_id, TimePoint now)
 {
     for (auto& rec : talker_failed_) {
-        if (rec.first_value.advertise.stream_id == stream_id && rec.operation == Operation::Declare) {
+        if ((rec.first_value.advertise.stream_id == stream_id) && (rec.operation == Operation::Declare)) {
             mrp::dispatch_applicant(rec, applicant_sm::Def::Event::Leave, now);
         }
     }
@@ -734,8 +734,9 @@ auto MsrpParticipantT<Limits>::is_actively_declared(AttributeRecord<FirstValue> 
 {
     using S = applicant_sm::Def::State;
     auto const s = rec.applicant_sm.current_state();
-    return rec.operation == Operation::Declare &&
-        (s == S::Vn || s == S::An || s == S::Aa || s == S::Qa || s == S::Vp || s == S::Ap || s == S::Qp || s == S::La);
+    return (rec.operation == Operation::Declare) &&
+        ((s == S::Vn) || (s == S::An) || (s == S::Aa) || (s == S::Qa) || (s == S::Vp) || (s == S::Ap) || (s == S::Qp) ||
+         (s == S::La));
 }
 
 /// The record takes @p fv as a value never declared before: New!.
@@ -809,8 +810,8 @@ template <class Limits>
 template <class Record>
 auto MsrpParticipantT<Limits>::change_may_complete(Record& rec, std::chrono::milliseconds const hold, TimePoint now) -> bool
 {
-    bool const lv_still_owed = rec.applicant_ctx.tx_pending || rec.applicant_sm.current_state() == applicant_sm::Def::State::La;
-    if (!rec.pending_first_value.has_value() || lv_still_owed) {
+    bool const lv_still_owed = rec.applicant_ctx.tx_pending || (rec.applicant_sm.current_state() == applicant_sm::Def::State::La);
+    if ((!rec.pending_first_value.has_value()) || lv_still_owed) {
         return false;
     }
     if (!rec.pending_not_before.has_value()) {
@@ -898,7 +899,7 @@ auto MsrpParticipantT<Limits>::declare_listener(tsn::StreamId const& stream_id, 
 template <class Limits>
 void MsrpParticipantT<Limits>::declare_listener_type(ListenerRecord& rec, ListenerDeclaration decl, TimePoint now)
 {
-    bool const changed = rec.operation == Operation::Declare && rec.substate != decl;
+    bool const changed = (rec.operation == Operation::Declare) && (rec.substate != decl);
     auto const event = mark_declared(rec);
     rec.substate = decl;
     rec.applicant_ctx.clear_outputs();
@@ -932,7 +933,7 @@ auto MsrpParticipantT<Limits>::declare_domain(DomainFirstValue const& fv, TimePo
     // A Domain is identified by its SRclassID; another priority or VID under
     // the same id is another attribute (10.7), left before it is declared.
     auto& rec = *rec_ptr;
-    if (is_actively_declared(rec) && !(rec.first_value == fv)) {
+    if (is_actively_declared(rec) && (!(rec.first_value == fv))) {
         change_declared_value(rec, fv, now);
     } else {
         adopt_value(rec, fv, now);
@@ -995,7 +996,7 @@ auto MsrpParticipantT<Limits>::next_hold_end(TimePoint after) const noexcept -> 
     TimePoint earliest = TimePoint::max();
     auto const fold = [&](auto const& table) {
         for (auto const& rec : table) {
-            if (rec.pending_not_before.has_value() && *rec.pending_not_before > after) {
+            if (rec.pending_not_before.has_value() && (*rec.pending_not_before > after)) {
                 earliest = std::min(earliest, *rec.pending_not_before);
             }
         }
@@ -1009,7 +1010,7 @@ template <class Limits>
 void MsrpParticipantT<Limits>::tick(TimePoint now)
 {
     auto const expired = port_.timers().tick(now);
-    if (!expired.any() && next_hold_end(holds_checked_at_) > now) {
+    if ((!expired.any()) && (next_hold_end(holds_checked_at_) > now)) {
         return;
     }
     run_expired_timers(expired, now);
@@ -1052,7 +1053,7 @@ void MsrpParticipantT<Limits>::request_transmit_if_owed(TimePoint now)
 {
     auto const owes = [](auto const& table) {
         return std::ranges::any_of(table, [](auto const& rec) {
-            return rec.operation == Operation::Declare && applicant_sm::Def::wants_transmit(rec.applicant_sm.current_state());
+            return (rec.operation == Operation::Declare) && applicant_sm::Def::wants_transmit(rec.applicant_sm.current_state());
         });
     };
     if (owes(talker_adv_) || owes(talker_failed_) || owes(listeners_) || owes(domains_)) {
@@ -1238,7 +1239,7 @@ void MsrpParticipantT<Limits>::defer_talker_leave(tsn::StreamId const& id)
 template <class Limits>
 auto MsrpParticipantT<Limits>::talker_registered(tsn::StreamId const& id) const -> bool
 {
-    return find_registered_talker_advertise(id) != nullptr || find_registered_talker_failed(id) != nullptr;
+    return (find_registered_talker_advertise(id) != nullptr) || (find_registered_talker_failed(id) != nullptr);
 }
 
 template <class Limits>
@@ -1349,7 +1350,7 @@ void MsrpParticipantT<Limits>::receive_leaveall(AttributeType const type, uint16
     // Diagnostic: a LeaveAll on the Listener type drives EVERY listener
     // registrar to Leaving (registrar_in -> false) until the next Join
     // re-registers it -- a prime suspect for the listener-ready flap.
-    if (logger_ && type == AttributeType::Listener) {
+    if (logger_ && (type == AttributeType::Listener)) {
         logger_->debug("msrp: Listener LeaveAll (num_values={}) -> all listener registrars leave", num_values);
     }
     for_each_record_of(type, [&](auto& rec) {
@@ -1553,9 +1554,9 @@ void MsrpParticipantT<Limits>::notify_listener_rx(
     // notify_peer_rx): registered, a registered Declaration Type that changed
     // (IEEE 802.1Q 35.2.6, with no Leave between), and the registration ended.
     bool const registered = rec.registrar_is_registered();
-    if (registered && (!before.was_registered || before.substate != decl)) {
+    if (registered && ((!before.was_registered) || (before.substate != decl))) {
         notify_listener(rec.first_value.stream_id, decl, Operation::Register);
-    } else if (!registered && before.was_registered) {
+    } else if ((!registered) && before.was_registered) {
         notify_listener_leave(rec.first_value.stream_id);
     }
 }
@@ -1623,7 +1624,7 @@ struct Run
 template <class Record>
 auto goes_out(Record const& rec, bool const redeclare_registered) noexcept -> bool
 {
-    return rec.applicant_ctx.tx_pending && (rec.operation == Operation::Declare || redeclare_registered);
+    return rec.applicant_ctx.tx_pending && ((rec.operation == Operation::Declare) || redeclare_registered);
 }
 
 /// The records after @p begin that share its vector: each one's FirstValue
@@ -1639,8 +1640,8 @@ auto run_length_at(Table const& records, size_t const begin, bool const redeclar
     size_t length = 1;
     auto expected = records[begin].first_value;
     increment_first_value(expected);
-    while (begin + length < records.size() && goes_out(records[begin + length], redeclare_registered) &&
-           records[begin + length].first_value == expected) {
+    while (((begin + length) < records.size()) && goes_out(records[begin + length], redeclare_registered) &&
+           (records[begin + length].first_value == expected)) {
         ++length;
         increment_first_value(expected);
     }
@@ -1654,7 +1655,7 @@ template <class Table>
 auto next_run(Table const& records, size_t const from, bool const redeclare_registered) noexcept -> Run
 {
     size_t begin = from;
-    while (begin < records.size() && !goes_out(records[begin], redeclare_registered)) {
+    while ((begin < records.size()) && (!goes_out(records[begin], redeclare_registered))) {
         ++begin;
     }
     return Run{.begin = begin, .length = run_length_at(records, begin, redeclare_registered)};
@@ -1696,7 +1697,7 @@ auto write_run(mrp::PduMessageWriter& message, Table& records, Run const run, bo
         mrp::first_value_octets(records[run.begin].first_value),
         [&](size_t const i) { return event_of(records[run.begin + i]); },
         [&](size_t const i) { return four_packed_of(records[run.begin + i]); });
-    for (size_t i = 0; wrote && i < run.length; ++i) {
+    for (size_t i = 0; wrote && (i < run.length); ++i) {
         records[run.begin + i].applicant_ctx.clear_outputs();
     }
     return wrote;
@@ -1715,7 +1716,7 @@ auto write_runs(mrp::PduMessageWriter& message, Table& records, bool const redec
             return wrote;
         }
     }
-    return leave_all && message.vector_count() == 0 ? message.leave_all() : success();
+    return leave_all && (message.vector_count() == 0) ? message.leave_all() : success();
 }
 
 /// Clear the transmit a record has pending but does not send (a registered
@@ -1728,7 +1729,7 @@ template <class Table>
 void drop_transmits_not_sent(Table& records, bool const redeclare_registered) noexcept
 {
     for (auto& rec : records) {
-        if (rec.applicant_ctx.tx_pending && !goes_out(rec, redeclare_registered)) {
+        if (rec.applicant_ctx.tx_pending && (!goes_out(rec, redeclare_registered))) {
             rec.applicant_ctx.clear_outputs();
         }
     }
@@ -1795,7 +1796,7 @@ void save_applicants(Table const& recs, Saved& out)
 template <class Table, class Saved>
 void restore_applicants_of(Table& recs, Saved const& saved)
 {
-    for (size_t i = 0; i < recs.size() && i < saved.size(); ++i) {
+    for (size_t i = 0; (i < recs.size()) && (i < saved.size()); ++i) {
         recs[i].applicant_sm = saved[i];
         recs[i].applicant_ctx.clear_outputs();
     }
@@ -1808,7 +1809,7 @@ void MsrpParticipantT<Limits>::encode_and_send_pdu(TimePoint now, bool leave_all
     if (leave_all) {
         leaveall_owed_ = LEAVEALL_EVERY_TYPE;
     }
-    if (leaveall_owed_ == 0 && !transmit_owed()) {
+    if ((leaveall_owed_ == 0) && (!transmit_owed())) {
         return;
     }
     ApplicantSnapshot const before = snapshot_applicants();
@@ -1920,7 +1921,7 @@ void MsrpParticipantT<Limits>::transmit_attribute_type(
     for (auto& rec : records) {
         mrp::dispatch_applicant_tx(rec, now);
         bool const shed = shed_optional || applicant_sm::Def::is_observer(rec.applicant_sm.current_state());
-        if (shed && rec.applicant_ctx.encode == applicant_sm::Encoding::Optional) {
+        if (shed && (rec.applicant_ctx.encode == applicant_sm::Encoding::Optional)) {
             rec.applicant_ctx.clear_outputs();
         }
     }

@@ -58,8 +58,8 @@ TEST(acf_crc, compute_catalogue_values)
     auto const bytes = std::span<uint8_t const>(CHECK_STRING);
     auto const eth = acf_crc_compute(AcfCrcType::crc_eth, bytes);
     auto const p4 = acf_crc_compute(AcfCrcType::crc_32p4, bytes);
-    EXPECT_TRUE(eth.has_value() && *eth == 0xCBF43926U);
-    EXPECT_TRUE(p4.has_value() && *p4 == 0x1697D06AU);
+    EXPECT_TRUE(eth.has_value() && (*eth == 0xCBF43926U));
+    EXPECT_TRUE(p4.has_value() && (*p4 == 0x1697D06AU));
     EXPECT_FALSE(acf_crc_compute(AcfCrcType::crc_user, bytes).has_value());
     std::array<uint8_t, 8> reserved{0xEE, 0x02, 0x00, 0x02, 0, 0, 0, 0};
     auto const view = acf_crc_parse(std::span<uint8_t const>(reserved));
@@ -82,14 +82,14 @@ TEST(acf_crc, build_parse_verify_round_trip)
         EXPECT_EQ(view->crc_data.size(), 4U);
         auto const value = view->crc32();
         auto const expected = acf_crc_compute(type, bytes);
-        EXPECT_TRUE(value.has_value() && expected.has_value() && *value == *expected);
+        EXPECT_TRUE(value.has_value() && expected.has_value() && (*value == *expected));
         auto const verdict = acf_crc_verify(*view, bytes);
         EXPECT_TRUE(verdict.has_value() && *verdict);
 
         auto corrupt = CHECK_STRING;
         corrupt[4] ^= 0x01U;
         auto const bad = acf_crc_verify(*view, std::span<uint8_t const>(corrupt));
-        EXPECT_TRUE(bad.has_value() && !*bad);
+        EXPECT_TRUE(bad.has_value() && (!*bad));
     }
 
     std::array<uint8_t, 7> small{};

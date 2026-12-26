@@ -108,7 +108,7 @@ constexpr size_t LENGTH_2016 = atdecc::aem::DescriptorStream::MINIMUM_LENGTH;  /
     }
     AemDu header{};
     span_load(header, payload);
-    if (!header.is_valid() || !header.is_command() || header.target_entity_id != our_entity_id) {
+    if ((!header.is_valid()) || (!header.is_command()) || (header.target_entity_id != our_entity_id)) {
         return std::nullopt;
     }
     return header;
@@ -119,12 +119,12 @@ constexpr size_t LENGTH_2016 = atdecc::aem::DescriptorStream::MINIMUM_LENGTH;  /
 [[nodiscard]] auto aem_response_for(std::span<uint8_t const> const payload, Eui64 const& our_entity_id) noexcept
     -> std::optional<AemDu>
 {
-    if (payload.size() < AemDu::LENGTH || our_entity_id == Eui64{}) {
+    if ((payload.size() < AemDu::LENGTH) || (our_entity_id == Eui64{})) {
         return std::nullopt;
     }
     AemDu header{};
     span_load(header, payload);
-    if (!header.is_valid() || !header.is_response() || header.controller_entity_id != our_entity_id) {
+    if ((!header.is_valid()) || (!header.is_response()) || (header.controller_entity_id != our_entity_id)) {
         return std::nullopt;
     }
     return header;
@@ -178,7 +178,7 @@ static_assert(offsetof(aem::AemNamePayload, name) == SET_NAME_NAME_OFFSET);
 [[nodiscard]] auto name_zero_filled(std::span<uint8_t const> const command_data, std::span<uint8_t> const out)
     -> std::span<uint8_t const>
 {
-    if (command_data.size() < aem::AemNamePayload::LENGTH || command_data.size() > out.size()) {
+    if ((command_data.size() < aem::AemNamePayload::LENGTH) || (command_data.size() > out.size())) {
         return command_data;
     }
     auto const kept = out.first(command_data.size());
@@ -267,7 +267,7 @@ void AemCommandHandler::run_after_response()
 
 void AemCommandHandler::call_after_response(AfterResponseFn fn)
 {
-    if (!dispatching_ || after_response_.size() == MAX_AFTER_RESPONSE) {
+    if ((!dispatching_) || (after_response_.size() == MAX_AFTER_RESPONSE)) {
         fn();
         return;
     }
@@ -580,7 +580,7 @@ auto AemCommandHandler::exclusive_access_status(Eui64 const& controller_entity_i
     if (acquisition_shuts_out(controller_entity_id)) {
         return AEM_STATUS_ENTITY_ACQUIRED;
     }
-    if (locked_ && !(locking_controller_ == controller_entity_id)) {
+    if (locked_ && (!(locking_controller_ == controller_entity_id))) {
         return AEM_STATUS_ENTITY_LOCKED;
     }
     return std::nullopt;
@@ -670,19 +670,19 @@ auto AemCommandHandler::named_control(std::span<uint8_t const> command_data) con
 {
     auto const* const storage = handler_->descriptor_storage();
     aem::AemControlPayloadHeader named{};
-    if (storage == nullptr || command_data.size() < aem::AemControlPayloadHeader::LENGTH) {
+    if ((storage == nullptr) || (command_data.size() < aem::AemControlPayloadHeader::LENGTH)) {
         return std::nullopt;
     }
     span_load(named, command_data);
     auto const blob = storage->get_descriptor(current_configuration_, named.descriptor_type.get(), named.descriptor_index.get());
-    return named.descriptor_type.get() == DESCRIPTOR_CONTROL && blob.has_value() ? std::optional<std::span<uint8_t const>>{*blob}
-                                                                                 : std::nullopt;
+    return (named.descriptor_type.get() == DESCRIPTOR_CONTROL) && blob.has_value() ? std::optional<std::span<uint8_t const>>{*blob}
+                                                                                   : std::nullopt;
 }
 
 auto AemCommandHandler::control_is_read_only(std::span<uint8_t const> const control) noexcept -> bool
 {
     constexpr size_t VALUE_TYPE_FIELD = offsetof(aem::DescriptorControl, control_value_type);
-    if (control.size() < VALUE_TYPE_FIELD + sizeof(uint16_t)) {
+    if (control.size() < (VALUE_TYPE_FIELD + sizeof(uint16_t))) {
         return false;
     }
     doublet_t value_type{};
@@ -692,7 +692,7 @@ auto AemCommandHandler::control_is_read_only(std::span<uint8_t const> const cont
 
 auto AemCommandHandler::names_running_stream(uint16_t const command_type, std::span<uint8_t const> const command_data) const -> bool
 {
-    bool const of_a_stream = command_type == AEM_COMMAND_SET_STREAM_FORMAT || command_type == AEM_COMMAND_SET_MAX_TRANSIT_TIME;
+    bool const of_a_stream = (command_type == AEM_COMMAND_SET_STREAM_FORMAT) || (command_type == AEM_COMMAND_SET_MAX_TRANSIT_TIME);
     // Both bodies begin as their GET's does: the stream's descriptor type and index.
     auto const named = load_payload<AemGetStreamFormatCommandPayload>(command_data);
     return of_a_stream && named.has_value() && callbacks_.stream_running &&
@@ -728,7 +728,7 @@ auto AemCommandHandler::set_leaves_value_as_is(uint16_t const command_type, std:
     // the value, the region header too for a matrix), so the two compare whole.
     std::array<uint8_t, MAX_AEM_RESPONSE_SIZE> in_force{};
     auto const n = value_in_force(command_type, command_data, in_force);
-    return n == command_data.size() && std::equal(command_data.begin(), command_data.end(), in_force.begin());
+    return (n == command_data.size()) && std::equal(command_data.begin(), command_data.end(), in_force.begin());
 }
 
 auto AemCommandHandler::refused_set(
@@ -788,7 +788,7 @@ auto AemCommandHandler::value_in_force(
 {
     auto const twin = get_twin_of(set_command_type);
     size_t const request_size = get_twin_request_size(set_command_type);
-    if (!twin || command_data.size() < request_size) {
+    if ((!twin) || (command_data.size() < request_size)) {
         return 0;
     }
     return read_back(*twin, command_data.first(request_size), out_buffer);
@@ -883,8 +883,8 @@ auto AemCommandHandler::defer_command(uint16_t const command_type, std::span<uin
 auto AemCommandHandler::repeated_pending(uint16_t const command_type) const noexcept -> PendingCommand const*
 {
     auto const idx = pending_commands_.find_if([&](PendingCommand const& p) {
-        return p.header.controller_entity_id == current_header_.controller_entity_id &&
-            p.header.sequence_id == current_header_.sequence_id && p.header.command_code() == command_type;
+        return (p.header.controller_entity_id == current_header_.controller_entity_id) &&
+            (p.header.sequence_id == current_header_.sequence_id) && (p.header.command_code() == command_type);
     });
     return pending_commands_.get(idx);
 }
@@ -910,14 +910,14 @@ auto AemCommandHandler::complete_pending_command(
     std::span<uint8_t const> response_body) -> bool
 {
     auto const idx = pending_commands_.find_if([&](PendingCommand const& p) {
-        if (p.header.command_code() != command_type || p.body_size < 4) {
+        if ((p.header.command_code() != command_type) || (p.body_size < 4)) {
             return false;
         }
         doublet_t dtype{};
         doublet_t dindex{};
         span_load(dtype, std::span<uint8_t const>{p.body}.subspan(0, 2));
         span_load(dindex, std::span<uint8_t const>{p.body}.subspan(2, 2));
-        return dtype.get() == descriptor_type && dindex.get() == descriptor_index;
+        return (dtype.get() == descriptor_type) && (dindex.get() == descriptor_index);
     });
     if (idx >= pending_commands_.capacity()) {
         return false;
@@ -968,11 +968,11 @@ auto AemCommandHandler::completion_body(
 void AemCommandHandler::tick(sm::TimePoint const now)
 {
     event_time_ = std::max(event_time_, now);
-    if (locked_ && now >= lock_expiry_time_) {
+    if (locked_ && (now >= lock_expiry_time_)) {
         release_lock();
         emit_lock_released();
     }
-    if (pending_acquire_.active && now >= pending_acquire_.timeout) {
+    if (pending_acquire_.active && (now >= pending_acquire_.timeout)) {
         controller_available_timed_out();
     }
     tick_pending_commands(now);
@@ -1011,7 +1011,7 @@ auto AemCommandHandler::notify_identification() -> bool
 void AemCommandHandler::send_identify_notifications(sm::TimePoint const now)
 {
     auto& n = identify_notification_;
-    if (n.copies_left == 0 || now < n.next || !callbacks_.send_response) {
+    if ((n.copies_left == 0) || (now < n.next) || (!callbacks_.send_response)) {
         return;
     }
     send_identify_notification(n.sequence_id);
@@ -1066,7 +1066,7 @@ auto AemCommandHandler::notify_counters_changed(uint16_t const descriptor_type, 
 
 auto AemCommandHandler::handle_get_avb_info(std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer)
     -> AemCommandResponse
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (!callbacks_.get_avb_info) {
         return {.status = AEM_STATUS_NOT_IMPLEMENTED, .size = 0};
     }
@@ -1076,7 +1076,7 @@ auto AemCommandHandler::handle_get_avb_info(std::span<uint8_t const> command_dat
     AemGetAvbInfoCommandPayload cmd{};
     span_load(cmd, command_data.first(AemGetAvbInfoCommandPayload::LENGTH));
     AvbInfo info{};
-    if (cmd.descriptor_type.get() != DESCRIPTOR_AVB_INTERFACE || !callbacks_.get_avb_info(cmd.descriptor_index.get(), info)) {
+    if ((cmd.descriptor_type.get() != DESCRIPTOR_AVB_INTERFACE) || (!callbacks_.get_avb_info(cmd.descriptor_index.get(), info))) {
         return {.status = AEM_STATUS_NO_SUCH_DESCRIPTOR, .size = 0};
     }
     // Response (7.4.40.2): the fixed payload then one 4-octet mapping per SR
@@ -1244,7 +1244,7 @@ auto AemCommandHandler::answer_max_transit_time(
 auto AemCommandHandler::max_transit_time_target(
     uint16_t const descriptor_type, uint16_t const descriptor_index, uint32_t& current) const -> uint8_t
 {
-    if (!callbacks_.get_presentation_offset || !callbacks_.set_presentation_offset) {
+    if ((!callbacks_.get_presentation_offset) || (!callbacks_.set_presentation_offset)) {
         return AEM_STATUS_NOT_IMPLEMENTED;
     }
     if (descriptor_type != DESCRIPTOR_STREAM_OUTPUT) {
@@ -1256,11 +1256,11 @@ auto AemCommandHandler::max_transit_time_target(
 }
 
 auto AemCommandHandler::handle_reboot(std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer) -> AemCommandResponse
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (!callbacks_.on_reboot) {
         return {.status = AEM_STATUS_NOT_IMPLEMENTED, .size = 0};
     }
-    if (command_data.size() < AemRebootPayload::LENGTH || out_buffer.size() < AemRebootPayload::LENGTH) {
+    if ((command_data.size() < AemRebootPayload::LENGTH) || (out_buffer.size() < AemRebootPayload::LENGTH)) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     AemRebootPayload cmd{};
@@ -1284,7 +1284,8 @@ auto AemCommandHandler::memory_object_id(uint16_t const configuration_index, uin
 auto AemCommandHandler::handle_set_memory_object_length(std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer)
     -> AemCommandResponse
 {
-    if (command_data.size() < AemMemoryObjectLengthPayload::LENGTH || out_buffer.size() < AemMemoryObjectLengthPayload::LENGTH) {
+    if ((command_data.size() < AemMemoryObjectLengthPayload::LENGTH) ||
+        (out_buffer.size() < AemMemoryObjectLengthPayload::LENGTH)) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     AemMemoryObjectLengthPayload cmd{};
@@ -1297,9 +1298,9 @@ auto AemCommandHandler::handle_set_memory_object_length(std::span<uint8_t const>
 
 auto AemCommandHandler::handle_get_memory_object_length(std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer)
     -> AemCommandResponse
-{
-    if (command_data.size() < AemGetMemoryObjectLengthCommandPayload::LENGTH ||
-        out_buffer.size() < AemMemoryObjectLengthPayload::LENGTH) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((command_data.size() < AemGetMemoryObjectLengthCommandPayload::LENGTH) ||
+        (out_buffer.size() < AemMemoryObjectLengthPayload::LENGTH)) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     AemGetMemoryObjectLengthCommandPayload cmd{};
@@ -1406,7 +1407,7 @@ auto AemCommandHandler::unserved_get_status(DescriptorRef const& ref) const -> u
 
 auto AemCommandHandler::handle_get_dynamic_info(
     AemDu const& header, std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer) -> AemCommandResponse
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Pass 1 (7.4.76.2): every entry must parse and name a fixed-size GET, or the
     // whole command is BAD_ARGUMENTS with the request echoed and nothing processed.
     auto const echo_request = [&](uint8_t const status) -> AemCommandResponse {
@@ -1417,13 +1418,13 @@ auto AemCommandHandler::handle_get_dynamic_info(
         return {.status = status, .size = command_data.size()};
     };
     for (size_t at = 0; at < command_data.size();) {
-        if (at + DYNAMIC_INFO_HEADER_LENGTH > command_data.size()) {
+        if ((at + DYNAMIC_INFO_HEADER_LENGTH) > command_data.size()) {
             return echo_request(AEM_STATUS_BAD_ARGUMENTS);
         }
         size_t const length = read_u16(command_data, at);
         auto const info_command = static_cast<uint16_t>(read_u16(command_data, at + 6) & 0x3FFFU);
-        if (at + DYNAMIC_INFO_HEADER_LENGTH + length > command_data.size() ||
-            std::find(DYNAMIC_INFO_COMMANDS.begin(), DYNAMIC_INFO_COMMANDS.end(), info_command) == DYNAMIC_INFO_COMMANDS.end()) {
+        if (((at + DYNAMIC_INFO_HEADER_LENGTH + length) > command_data.size()) ||
+            (std::find(DYNAMIC_INFO_COMMANDS.begin(), DYNAMIC_INFO_COMMANDS.end(), info_command) == DYNAMIC_INFO_COMMANDS.end())) {
             return echo_request(AEM_STATUS_BAD_ARGUMENTS);
         }
         at += DYNAMIC_INFO_HEADER_LENGTH + length;
@@ -1436,7 +1437,7 @@ auto AemCommandHandler::handle_get_dynamic_info(
     size_t const out_limit = std::min(out_buffer.size(), MAX_AEM_BODY);
     size_t out_at = 0;
     AemDu const saved_header = current_header_;
-    for (size_t at = 0; at < command_data.size();) {
+    for (size_t at = 0; at < command_data.size();) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         size_t const length = read_u16(command_data, at);
         auto const info_command = static_cast<uint16_t>(read_u16(command_data, at + 6) & 0x3FFFU);
         auto const request = command_data.subspan(at + DYNAMIC_INFO_HEADER_LENGTH, length);
@@ -1449,7 +1450,7 @@ auto AemCommandHandler::handle_get_dynamic_info(
 
         // An entry that would overflow the AECPDU is dropped and the rest continue.
         size_t const need = DYNAMIC_INFO_HEADER_LENGTH + body.size();
-        if (out_at + need <= out_limit) {
+        if ((out_at + need) <= out_limit) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
             auto entry = out_buffer.subspan(out_at, need);
             write_u16(entry, 0, static_cast<uint16_t>(body.size()));
             write_u16(entry, 2, 0);
@@ -1482,7 +1483,7 @@ auto AemCommandHandler::handle_get_descriptor_value(
 
 auto AemCommandHandler::handle_get_stream_format(
     AemDu const& /*header*/, std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer) -> AemCommandResponse
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     using namespace atdecc::aem;
     if (command_data.size() < AemGetStreamFormatCommandPayload::LENGTH) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
@@ -1491,7 +1492,7 @@ auto AemCommandHandler::handle_get_stream_format(
     span_load(cmd, command_data);
     uint16_t const descriptor_type = cmd.descriptor_type;
     uint16_t const descriptor_index = cmd.descriptor_index;
-    if (descriptor_type != DESCRIPTOR_STREAM_INPUT && descriptor_type != DESCRIPTOR_STREAM_OUTPUT) {
+    if ((descriptor_type != DESCRIPTOR_STREAM_INPUT) && (descriptor_type != DESCRIPTOR_STREAM_OUTPUT)) {
         return {.status = AEM_STATUS_NOT_SUPPORTED, .size = 0};
     }
     if (out_buffer.size() < AemStreamFormatPayload::LENGTH) {
@@ -1504,7 +1505,7 @@ auto AemCommandHandler::handle_get_stream_format(
         .configuration_index = current_configuration_, .descriptor_type = descriptor_type, .descriptor_index = descriptor_index};
     auto const n = aem_model.get_descriptor_for_wire(ref, desc);
     constexpr size_t FORMAT_OFFSET = offsetof(DescriptorStream, current_format);  // 74
-    if (n < FORMAT_OFFSET + 8) {
+    if (n < (FORMAT_OFFSET + 8)) {
         return {.status = AEM_STATUS_NO_SUCH_DESCRIPTOR, .size = 0};
     }
     AemStreamFormatPayload resp{};
@@ -1517,7 +1518,7 @@ auto AemCommandHandler::handle_get_stream_format(
 
 auto AemCommandHandler::handle_get_sampling_rate(
     AemDu const& /*header*/, std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer) -> AemCommandResponse
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     using namespace atdecc::aem;
     if (command_data.size() < AemGetSamplingRateCommandPayload::LENGTH) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
@@ -1539,7 +1540,7 @@ auto AemCommandHandler::handle_get_sampling_rate(
         .configuration_index = current_configuration_, .descriptor_type = descriptor_type, .descriptor_index = descriptor_index};
     auto const n = aem_model.get_descriptor_for_wire(ref, desc);
     constexpr size_t SR_OFFSET = offsetof(DescriptorAudioUnit, current_sampling_rate);  // 136
-    if (n < SR_OFFSET + 4) {
+    if (n < (SR_OFFSET + 4)) {
         return {.status = AEM_STATUS_NO_SUCH_DESCRIPTOR, .size = 0};
     }
     AemSamplingRatePayload resp{};
@@ -1598,7 +1599,7 @@ auto AemCommandHandler::handle_get_stream_info(
 {
     // An entity without streams answers NOT_IMPLEMENTED rather than BAD_ARGUMENTS.
     auto const cmd = load_payload<AemGetStreamInfoCommandPayload>(command_data);
-    if (!cmd && callbacks_.get_stream_info) {
+    if ((!cmd) && callbacks_.get_stream_info) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     return answer_stream_info(cmd.value_or(AemGetStreamInfoCommandPayload{}), out_buffer);
@@ -1670,7 +1671,7 @@ struct FormatChannels
         return {.channels = aaf.channels_per_frame(), .rate = avtp::aaf_nsr_to_hz(aaf.nsr())};
     }
     auto const am824 = std::bit_cast<Am824FormatHead>(ieee::octlet_t{format});
-    if (am824.subtype.get() == avtp::AvtpSubtype::iec_61883_iidc && (am824.sf_fmt.get() & AM824_SF_FMT_MASK) == AM824_SF_FMT) {
+    if ((am824.subtype.get() == avtp::AvtpSubtype::iec_61883_iidc) && ((am824.sf_fmt.get() & AM824_SF_FMT_MASK) == AM824_SF_FMT)) {
         return {.channels = am824.dbs.get(), .rate = avtp::am824_sfc_to_hz(am824.sfc.get())};
     }
     return {};
@@ -1709,9 +1710,9 @@ using CommandMappings = sg14::inplace_vector<DynamicAudioMapping, MAX_COMMAND_MA
     uint16_t const port_type, DynamicAudioMapping const& a, DynamicAudioMapping const& b) noexcept -> bool
 {
     if (port_type == DESCRIPTOR_STREAM_PORT_INPUT) {
-        return a.cluster_offset == b.cluster_offset && a.cluster_channel == b.cluster_channel;
+        return (a.cluster_offset == b.cluster_offset) && (a.cluster_channel == b.cluster_channel);
     }
-    return a.stream_index == b.stream_index && a.stream_channel == b.stream_channel;
+    return (a.stream_index == b.stream_index) && (a.stream_channel == b.stream_channel);
 }
 
 /// Whether AUDIO_UNIT @p unit holds stream port (@p port_type, @p port_index).
@@ -1721,7 +1722,7 @@ using CommandMappings = sg14::inplace_vector<DynamicAudioMapping, MAX_COMMAND_MA
     bool const input = port_type == DESCRIPTOR_STREAM_PORT_INPUT;
     uint32_t const base = input ? unit.base_stream_input_port.get() : unit.base_stream_output_port.get();
     uint32_t const count = input ? unit.number_of_stream_input_ports.get() : unit.number_of_stream_output_ports.get();
-    return port_index >= base && port_index < base + count;
+    return (port_index >= base) && (port_index < (base + count));
 }
 
 /// An ADD/REMOVE_AUDIO_MAPPINGS command's header; nullopt when the command is short of it or of
@@ -1734,8 +1735,8 @@ using CommandMappings = sg14::inplace_vector<DynamicAudioMapping, MAX_COMMAND_MA
         return std::nullopt;
     }
     size_t const count = cmd->number_of_mappings.get();
-    bool const listed = count * AemAudioMapping::LENGTH <= command_data.size() - AemAudioMappingsCommandHeader::LENGTH;
-    return listed && count <= MAX_COMMAND_MAPPINGS ? cmd : std::nullopt;
+    bool const listed = (count * AemAudioMapping::LENGTH) <= (command_data.size() - AemAudioMappingsCommandHeader::LENGTH);
+    return listed && (count <= MAX_COMMAND_MAPPINGS) ? cmd : std::nullopt;
 }
 
 /// The @p count mappings of an ADD/REMOVE_AUDIO_MAPPINGS command body after its header.
@@ -1784,7 +1785,7 @@ auto AemCommandHandler::port_model(uint16_t const port_type, uint16_t const port
 
 void AemCommandHandler::read_clusters(PortModel& model) const
 {
-    for (uint16_t offset = 0; offset < model.number_of_clusters && offset < decltype(model.cluster_channel_counts)::capacity();
+    for (uint16_t offset = 0; (offset < model.number_of_clusters) && (offset < decltype(model.cluster_channel_counts)::capacity());
          ++offset) {
         auto const cluster = read_model_descriptor<DescriptorAudioCluster>(
             DESCRIPTOR_AUDIO_CLUSTER, static_cast<uint16_t>(model.base_cluster + offset));
@@ -1816,8 +1817,8 @@ auto AemCommandHandler::cluster_channels(PortModel const& port, uint16_t const c
 auto AemCommandHandler::cluster_ordinal(PortModel const& port, DynamicAudioMapping const& mapping) noexcept
     -> std::optional<uint32_t>
 {
-    if (mapping.cluster_offset >= port.number_of_clusters ||
-        mapping.cluster_channel >= cluster_channels(port, mapping.cluster_offset)) {
+    if ((mapping.cluster_offset >= port.number_of_clusters) ||
+        (mapping.cluster_channel >= cluster_channels(port, mapping.cluster_offset))) {
         return std::nullopt;
     }
     uint32_t ordinal = mapping.cluster_channel;
@@ -1831,7 +1832,7 @@ auto AemCommandHandler::stream_ordinal(PortModel const& port, DynamicAudioMappin
     -> std::optional<uint32_t>
 {
     auto const& counts = port.stream_channel_counts;
-    if (mapping.stream_index >= counts.size() || mapping.stream_channel >= counts[mapping.stream_index]) {
+    if ((mapping.stream_index >= counts.size()) || (mapping.stream_channel >= counts[mapping.stream_index])) {
         return std::nullopt;
     }
     auto const before = std::span{counts}.first(mapping.stream_index);
@@ -1854,7 +1855,7 @@ auto AemCommandHandler::partitioned_channels(PortModel const& port) noexcept -> 
 
 auto AemCommandHandler::dynamic_port(uint16_t const port_type, uint16_t const port_index, PortModel& port) const -> uint8_t
 {
-    if (port_type != DESCRIPTOR_STREAM_PORT_INPUT && port_type != DESCRIPTOR_STREAM_PORT_OUTPUT) {
+    if ((port_type != DESCRIPTOR_STREAM_PORT_INPUT) && (port_type != DESCRIPTOR_STREAM_PORT_OUTPUT)) {
         return AEM_STATUS_NOT_SUPPORTED;
     }
     if (!port_model(port_type, port_index, port)) {
@@ -1867,8 +1868,8 @@ auto AemCommandHandler::port_cluster_channels(uint16_t const port_type, uint16_t
     -> std::optional<ClusterChannelCounts>
 {
     PortModel port{};
-    bool const is_port = port_type == DESCRIPTOR_STREAM_PORT_INPUT || port_type == DESCRIPTOR_STREAM_PORT_OUTPUT;
-    if (!is_port || !port_model(port_type, port_index, port)) {
+    bool const is_port = (port_type == DESCRIPTOR_STREAM_PORT_INPUT) || (port_type == DESCRIPTOR_STREAM_PORT_OUTPUT);
+    if ((!is_port) || (!port_model(port_type, port_index, port))) {
         return std::nullopt;
     }
     return port.cluster_channel_counts;
@@ -1924,7 +1925,7 @@ void AemCommandHandler::add_port_room(uint16_t const port_type, DynamicAudioMapR
 auto AemCommandHandler::port_room(PortModel const& port) const -> size_t
 {
     size_t const channels = partitioned_channels(port);
-    bool const paired = port.port_type == DESCRIPTOR_STREAM_PORT_INPUT && inputs_have_peers();
+    bool const paired = (port.port_type == DESCRIPTOR_STREAM_PORT_INPUT) && inputs_have_peers();
     return paired ? 2 * channels : channels;
 }
 
@@ -1946,7 +1947,7 @@ auto AemCommandHandler::handle_get_audio_map(std::span<uint8_t const> command_da
     -> AemCommandResponse
 {
     auto const cmd = load_payload<AemGetAudioMapCommandPayload>(command_data);
-    if (!cmd || audio_maps_ == nullptr) {
+    if ((!cmd) || (audio_maps_ == nullptr)) {
         return {.status = cmd ? AEM_STATUS_NOT_IMPLEMENTED : AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     PortModel port{};
@@ -1967,7 +1968,7 @@ auto AemCommandHandler::audio_map_response(
     // Milan v1.3 Section 5.4.2.26: an input's cluster channels, an output's stream channels, in
     // order, in fixed partitions; number_of_maps counts them whatever is mapped (at least one).
     size_t const maps = std::max<size_t>(1, (partitioned_channels(port) + audio_map_partition() - 1) / audio_map_partition());
-    if (cmd.map_index.get() >= maps || out_buffer.size() < AemAudioMapResponseHeader::LENGTH) {
+    if ((cmd.map_index.get() >= maps) || (out_buffer.size() < AemAudioMapResponseHeader::LENGTH)) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     auto const mappings = store_audio_map_entries(
@@ -1990,7 +1991,8 @@ auto AemCommandHandler::store_audio_map_entries(
     uint16_t count = 0;
     for (auto const& mapping : audio_maps_->port(port.port_type, port_index)) {
         auto const ordinal = partition_ordinal(port, mapping);
-        if (!ordinal || *ordinal / audio_map_partition() != map_index || (count + 1U) * AemAudioMapping::LENGTH > entries.size()) {
+        if ((!ordinal) || ((*ordinal / audio_map_partition()) != map_index) ||
+            (((count + 1U) * AemAudioMapping::LENGTH) > entries.size())) {
             continue;
         }
         span_store(entries.subspan(size_t{count} * AemAudioMapping::LENGTH, AemAudioMapping::LENGTH), to_wire(mapping));
@@ -2129,7 +2131,8 @@ void AemCommandHandler::notify_pair_mirrors(
     CommandMappings mirrors{};
     for (auto const& mapping : listed) {
         auto const mirror = pair_mirror(port_type, mapping);
-        if (mirror && std::ranges::find(listed, *mirror) == listed.end() && std::ranges::find(mirrors, *mirror) == mirrors.end()) {
+        if (mirror && (std::ranges::find(listed, *mirror) == listed.end()) &&
+            (std::ranges::find(mirrors, *mirror) == mirrors.end())) {
             mirrors.push_back(*mirror);
         }
     }
@@ -2169,7 +2172,7 @@ auto AemCommandHandler::add_mappings(
     for (auto const& mapping : mappings) {
         auto const mirror = pair_mirror(port.port_type, mapping);
         auto status = add_mapping(port_index, port, mapping);
-        if (status == AEM_STATUS_SUCCESS && mirror.has_value()) {
+        if ((status == AEM_STATUS_SUCCESS) && mirror.has_value()) {
             status = add_mapping(port_index, port, *mirror);
         }
         if (status != AEM_STATUS_SUCCESS) {
@@ -2213,7 +2216,7 @@ auto AemCommandHandler::pair_mirror(uint16_t const port_type, DynamicAudioMappin
 auto AemCommandHandler::mappings_conflict(
     uint16_t const port_type, DynamicAudioMapping const& a, DynamicAudioMapping const& b) const -> bool
 {
-    return same_mapped_channel(port_type, a, b) && a != b && pair_mirror(port_type, a) != b;
+    return same_mapped_channel(port_type, a, b) && (a != b) && (pair_mirror(port_type, a) != b);
 }
 
 auto AemCommandHandler::remove_mappings(
@@ -2234,7 +2237,8 @@ auto AemCommandHandler::remove_mappings(
     next.clear();
     auto const kept = [this, &port, listed](DynamicAudioMapping const& m) {
         auto const mirror = pair_mirror(port.port_type, m);
-        return std::ranges::find(listed, m) == listed.end() && (!mirror || std::ranges::find(listed, *mirror) == listed.end());
+        return (std::ranges::find(listed, m) == listed.end()) &&
+            ((!mirror) || (std::ranges::find(listed, *mirror) == listed.end()));
     };
     // What a port holds fits its own room, so what is left of it does as well.
     for (auto const& mapping : current | std::views::filter(kept)) {
@@ -2275,10 +2279,10 @@ auto AemCommandHandler::mappings_hold() const -> bool
     uint32_t read_for = UINT32_MAX;
     PortModel port{};
     audio_maps_->for_each([&](uint16_t const type, uint16_t const index, DynamicAudioMapping const& mapping) {
-        if (std::exchange(read_for, (uint32_t{type} << 16U) | index) != read_for && !port_model(type, index, port)) {
+        if ((std::exchange(read_for, (uint32_t{type} << 16U) | index) != read_for) && (!port_model(type, index, port))) {
             port = PortModel{};  // a port the model lacks: nothing on it holds
         }
-        holds = holds && check_mapping(index, port, mapping, true) == AEM_STATUS_SUCCESS;
+        holds = holds && (check_mapping(index, port, mapping, true) == AEM_STATUS_SUCCESS);
     });
     return holds;
 }
@@ -2286,7 +2290,7 @@ auto AemCommandHandler::mappings_hold() const -> bool
 auto AemCommandHandler::mappings_refusal(uint16_t const command_type, std::span<uint8_t const> const command_body) const
     -> std::optional<uint8_t>
 {
-    if (audio_maps_ == nullptr || audio_maps_->size() == 0) {
+    if ((audio_maps_ == nullptr) || (audio_maps_->size() == 0)) {
         return std::nullopt;
     }
     if (command_type == AEM_COMMAND_SET_STREAM_FORMAT) {
@@ -2295,7 +2299,7 @@ auto AemCommandHandler::mappings_refusal(uint16_t const command_type, std::span<
     }
     if (command_type == AEM_COMMAND_SET_SAMPLING_RATE) {
         auto const cmd = load_payload<AemSamplingRatePayload>(command_body);
-        return cmd && !streams_follow_unit_rate_ ? rate_change_refusal(*cmd) : std::nullopt;
+        return cmd && (!streams_follow_unit_rate_) ? rate_change_refusal(*cmd) : std::nullopt;
     }
     return std::nullopt;
 }
@@ -2311,8 +2315,8 @@ auto AemCommandHandler::format_change_refusal(AemStreamFormatPayload const& cmd)
     auto const peer = redundant_peer_of_ ? redundant_peer_of_(cmd.descriptor_type.get(), cmd.descriptor_index.get()) : std::nullopt;
     bool holds = true;
     audio_maps_->for_each([&](uint16_t const type, uint16_t const index, DynamicAudioMapping const& mapping) {
-        if (type == port_type && (mapping.stream_index == cmd.descriptor_index.get() || mapping.stream_index == peer)) {
-            holds = holds && mapping.stream_channel < format.channels &&
+        if ((type == port_type) && ((mapping.stream_index == cmd.descriptor_index.get()) || (mapping.stream_index == peer))) {
+            holds = holds && (mapping.stream_channel < format.channels) &&
                 (port_converts(type, index) || unit_rate_is(type, index, format.rate));
         }
     });
@@ -2333,7 +2337,7 @@ auto AemCommandHandler::rate_change_refusal(AemSamplingRatePayload const& cmd) c
     bool holds = true;
     audio_maps_->for_each([&](uint16_t const type, uint16_t const index, DynamicAudioMapping const& mapping) {
         if (unit_holds_port(*unit, type, index)) {
-            holds = holds && (port_converts(type, index) || stream_rate(type, mapping.stream_index) == rate);
+            holds = holds && (port_converts(type, index) || (stream_rate(type, mapping.stream_index) == rate));
         }
     });
     return holds ? std::nullopt : std::optional<uint8_t>{AEM_STATUS_NOT_SUPPORTED};
@@ -2342,7 +2346,7 @@ auto AemCommandHandler::rate_change_refusal(AemSamplingRatePayload const& cmd) c
 auto AemCommandHandler::port_converts(uint16_t const port_type, uint16_t const port_index) const -> bool
 {
     auto const port = read_model_descriptor<DescriptorStreamPort>(port_type, port_index);
-    return port && (port->port_flags.get() & (PORT_FLAG_ASYNC_SAMPLE_RATE_CONV | PORT_FLAG_SYNC_SAMPLE_RATE_CONV)) != 0;
+    return port && ((port->port_flags.get() & (PORT_FLAG_ASYNC_SAMPLE_RATE_CONV | PORT_FLAG_SYNC_SAMPLE_RATE_CONV)) != 0);
 }
 
 auto AemCommandHandler::stream_rate(uint16_t const port_type, uint16_t const stream_index) const -> uint32_t
@@ -2478,7 +2482,7 @@ auto AemCommandHandler::handle_acquire_entity(
     // not acquired at all: 5.4.2.1 has a Milan entity answer NOT_SUPPORTED to
     // every ACQUIRE_ENTITY, the lock being the one exclusive access it grants
     // (grants_acquisitions(): unless the entity was told to grant a shared one).
-    if (!grants_acquisitions() || cmd.descriptor_type.get() != DESCRIPTOR_ENTITY) {
+    if ((!grants_acquisitions()) || (cmd.descriptor_type.get() != DESCRIPTOR_ENTITY)) {
         return build_acquire_response(
             {.status = AEM_STATUS_NOT_SUPPORTED,
              .flags = cmd.flags,
@@ -2505,7 +2509,7 @@ auto AemCommandHandler::share_acquisition(AemDu const& header, AemAcquireEntityP
     // SUCCESS, and at once: the entity is nobody's to defend, and no owner is asked whether it is still
     // there. The owner the entity reports is the controller that acquired it last and has not let go.
     // PERSISTENT is what keeps the question from being asked, so here it has nothing to say.
-    bool const holder = acquired_ && acquiring_controller_ == header.controller_entity_id;
+    bool const holder = acquired_ && (acquiring_controller_ == header.controller_entity_id);
     if (!cmd.is_release()) {
         acquired_ = true;
         take_acquirer(header.controller_entity_id, current_src_mac_, sending_interface_);
@@ -2517,7 +2521,7 @@ auto AemCommandHandler::share_acquisition(AemDu const& header, AemAcquireEntityP
 
 auto AemCommandHandler::release_acquisition(AemDu const& header) -> uint8_t
 {
-    if (!(acquired_ && acquiring_controller_ == header.controller_entity_id)) {
+    if (!(acquired_ && (acquiring_controller_ == header.controller_entity_id))) {
         return AEM_STATUS_ENTITY_ACQUIRED;
     }
     release_acquisition();
@@ -2554,7 +2558,7 @@ auto AemCommandHandler::take_acquisition(
     // its acquisition is PERSISTENT or nobody can carry the question. The final
     // answer then comes from controller_available_response_received() (deny) or
     // controller_available_timed_out() (grant).
-    if (!acquired_persistent_ && (send_controller_available || callbacks_.send_response)) {
+    if ((!acquired_persistent_) && (send_controller_available || callbacks_.send_response)) {
         begin_controller_available_handshake(header, cmd.flags, command_data);
         return AEM_STATUS_IN_PROGRESS;
     }
@@ -2595,10 +2599,10 @@ void AemCommandHandler::ask_owner_available()
 
 auto AemCommandHandler::answers_pending_acquire(AemDu const& header) const noexcept -> bool
 {
-    if (!pending_acquire_.active || !acquired_ || header.target_entity_id != acquiring_controller_) {
+    if ((!pending_acquire_.active) || (!acquired_) || (header.target_entity_id != acquiring_controller_)) {
         return false;
     }
-    return !pending_acquire_.framed || header.sequence_id.get() == pending_acquire_.sequence_id;
+    return (!pending_acquire_.framed) || (header.sequence_id.get() == pending_acquire_.sequence_id);
 }
 
 auto AemCommandHandler::acquire_outcome(
@@ -2611,7 +2615,7 @@ auto AemCommandHandler::acquire_outcome(
     // A release that succeeded answers no flags; everything else echoes the
     // flags. Every answer names the owner: zero when the entity is free, the
     // contender a release handed it to, else whoever holds it.
-    uint32_t const flags = (cmd.is_release() && status == AEM_STATUS_SUCCESS) ? 0U : uint32_t{cmd.flags};
+    uint32_t const flags = (cmd.is_release() && (status == AEM_STATUS_SUCCESS)) ? 0U : uint32_t{cmd.flags};
     return build_acquire_response(
         {.status = status, .flags = flags, .entity_id = acquiring_controller_, .command_data = command_data}, out_buffer);
 }
@@ -2686,7 +2690,7 @@ auto AemCommandHandler::lock_refusal(AemDu const& header, AemLockEntityPayload c
 
 auto AemCommandHandler::apply_lock(AemDu const& header) noexcept -> uint8_t
 {
-    if (locked_ && !(locking_controller_ == header.controller_entity_id)) {
+    if (locked_ && (!(locking_controller_ == header.controller_entity_id))) {
         return AEM_STATUS_ENTITY_LOCKED;
     }
     // A fresh lock, or the holder keeping its lock alive (7.4.2).
@@ -2698,7 +2702,7 @@ auto AemCommandHandler::apply_lock(AemDu const& header) noexcept -> uint8_t
 
 auto AemCommandHandler::apply_unlock(AemDu const& header) noexcept -> uint8_t
 {
-    if (locked_ && !(locking_controller_ == header.controller_entity_id)) {
+    if (locked_ && (!(locking_controller_ == header.controller_entity_id))) {
         return AEM_STATUS_ENTITY_LOCKED;
     }
     // The holder letting go, or nothing to let go of: both succeed.
@@ -2740,9 +2744,9 @@ auto AemCommandHandler::handle_get_configuration(AemDu const& /*header*/, std::s
 
 auto AemCommandHandler::handle_set_configuration(std::span<uint8_t const> command_data, std::span<uint8_t> out_buffer)
     -> AemCommandResponse
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     using namespace atdecc::aem;
-    if (command_data.size() < AemSetConfigurationPayload::LENGTH || out_buffer.size() < AemSetConfigurationPayload::LENGTH) {
+    if ((command_data.size() < AemSetConfigurationPayload::LENGTH) || (out_buffer.size() < AemSetConfigurationPayload::LENGTH)) {
         return {.status = AEM_STATUS_BAD_ARGUMENTS, .size = 0};
     }
     AemSetConfigurationPayload cmd{};
@@ -2756,7 +2760,7 @@ auto AemCommandHandler::handle_set_configuration(std::span<uint8_t const> comman
         DescriptorRef{.configuration_index = 0, .descriptor_type = DESCRIPTOR_ENTITY, .descriptor_index = 0}, make_span(desc));
     constexpr size_t CFG_COUNT_OFFSET = offsetof(DescriptorEntity, configurations_count);
     uint16_t configurations_count = 1;
-    if (n >= CFG_COUNT_OFFSET + 2) {
+    if (n >= (CFG_COUNT_OFFSET + 2)) {
         doublet_t count{};
         span_load(count, make_const_span(desc, {.start = CFG_COUNT_OFFSET, .length = 2}));
         configurations_count = count.get();
@@ -3014,7 +3018,8 @@ auto AemCommandHandler::mvu_command_for(std::span<uint8_t const> const payload, 
     }
     MvuCommand command{};
     span_load(command.header, payload);
-    if (!command.header.is_valid() || !command.header.is_command() || command.header.common.target_entity_id != our_entity_id) {
+    if ((!command.header.is_valid()) || (!command.header.is_command()) ||
+        (command.header.common.target_entity_id != our_entity_id)) {
         return std::nullopt;
     }
     command.data = mvu_command_data(command.header, payload);
@@ -3118,7 +3123,7 @@ auto AemCommandHandler::handle_mvu_set_system_unique_id(MvuCommand const& comman
 void AemCommandHandler::apply_system_unique_id(MvuSystemUniqueIdPayload const& request) noexcept
 {
     AtdeccString const name{request.system_name.as_string_view()};  // the octets past its end zeroed
-    mvu_changed_ = request.system_unique_id.get() != system_unique_id_ || std::is_neq(name <=> system_name_);
+    mvu_changed_ = (request.system_unique_id.get() != system_unique_id_) || std::is_neq(name <=> system_name_);
     system_unique_id_ = request.system_unique_id.get();
     system_name_ = name;
     if (mvu_changed_ && on_system_unique_id_changed_) {
@@ -3194,7 +3199,7 @@ auto AemCommandHandler::mcr_set_status(Eui64 const& controller, MvuMediaClockRef
         return MVU_STATUS_NO_SUCH_DESCRIPTOR;
     }
     bool const naming = request.flags.has_flag(MVU_MCR_FLAGS_MEDIA_CLOCK_DOMAIN_NAME_VALID);
-    bool const well_formed = !naming || atdecc::utf8_well_formed(request.media_clock_domain_name.as_string_view());
+    bool const well_formed = (!naming) || atdecc::utf8_well_formed(request.media_clock_domain_name.as_string_view());
     return well_formed ? MVU_STATUS_SUCCESS : MVU_STATUS_BAD_ARGUMENTS;
 }
 
@@ -3235,7 +3240,7 @@ auto AemCommandHandler::restore_mcr_info(
     uint16_t const clock_domain_index, std::optional<uint8_t> const user_mcr_prio, aem::AtdeccString const& domain_name) noexcept
     -> bool
 {
-    if (clock_domain_index >= MAX_CLOCK_DOMAINS || !atdecc::utf8_well_formed(domain_name.as_string_view())) {
+    if ((clock_domain_index >= MAX_CLOCK_DOMAINS) || (!atdecc::utf8_well_formed(domain_name.as_string_view()))) {
         return false;
     }
     mcr_info_[clock_domain_index] =
@@ -3309,7 +3314,7 @@ auto AemCommandHandler::is_mvu_binding_command(MvuCommand const& command) const 
     // With no Milan connection management attached the two are commands
     // this entity does not implement, and are answered as any such command.
     uint16_t const type = command.header.command_type();
-    return mvu_stream_inputs_.binding_command && (type == MVU_COMMAND_BIND_STREAM || type == MVU_COMMAND_UNBIND_STREAM);
+    return mvu_stream_inputs_.binding_command && ((type == MVU_COMMAND_BIND_STREAM) || (type == MVU_COMMAND_UNBIND_STREAM));
 }
 
 auto AemCommandHandler::answer_mvu_binding_command(Eui48 const& src_mac, MvuCommand const& command) const -> bool
@@ -3344,7 +3349,7 @@ auto AemCommandHandler::give_mvu_binding_to_its_sink(
 auto AemCommandHandler::mvu_binding_in_force(MvuCommand const& command) const -> std::optional<atdecc::MilanBinding>
 {
     auto const named = mvu_binding_for(command.header, command.data);
-    if (!named.has_value() || !mvu_stream_inputs_.binding) {
+    if ((!named.has_value()) || (!mvu_stream_inputs_.binding)) {
         return std::nullopt;
     }
     return mvu_stream_inputs_.binding(named->as_acmp.listener_unique_id.get());
@@ -3361,7 +3366,7 @@ auto AemCommandHandler::answer_mvu_binding_and_notify(Eui48 const& src_mac, MvuC
     auto const before = mvu_binding_in_force(command);
     bool const sent = answer_mvu_binding_command(src_mac, command);
     auto const named = mvu_binding_for(command.header, command.data);
-    if (named.has_value() && mvu_binding_in_force(command) != before) {
+    if (named.has_value() && (mvu_binding_in_force(command) != before)) {
         emit_mvu_unsolicited(command.header.command_type(), named->response_data());
     }
     return sent;
@@ -3394,7 +3399,7 @@ auto AemCommandHandler::send_mvu_pdu_on(
 auto AemCommandHandler::send_mvu_pdu(Eui48 const& dest_mac, AecpMvuDu const& header, std::span<uint8_t const> const body) const
     -> bool
 {
-    if (!callbacks_.send_response || body.size() > MAX_AEM_RESPONSE_SIZE) {
+    if ((!callbacks_.send_response) || (body.size() > MAX_AEM_RESPONSE_SIZE)) {
         return false;
     }
     std::array<uint8_t, AecpMvuDu::LENGTH + MAX_AEM_RESPONSE_SIZE> buffer{};
@@ -3406,7 +3411,7 @@ auto AemCommandHandler::send_mvu_pdu(Eui48 const& dest_mac, AecpMvuDu const& hea
 
 void AemCommandHandler::emit_mvu_unsolicited(uint16_t const command_type, std::span<uint8_t const> const body)
 {
-    if (!milan_info_ || !callbacks_.send_response) {
+    if ((!milan_info_) || (!callbacks_.send_response)) {
         return;  // a plain 1722.1 entity has no MVU to notify with; nothing is sent, no id spent
     }
     for (auto& reg : unsolicited_registrations_) {
@@ -3439,7 +3444,7 @@ auto AemCommandHandler::handle_register_unsolicited(
     auto const asked = load_payload<AemRegisterUnsolicitedPayload>(command_data);
     bool const time_limited = asked.has_value() && asked->is_time_limited();
     span_store(out_buffer, AemRegisterUnsolicitedPayload{.flags = quadlet_t{time_limited ? TIME_LIMITED : 0U}});
-    bool const with_flags = asked.has_value() || !legacy_2016_;
+    bool const with_flags = asked.has_value() || (!legacy_2016_);
     return {
         .status = register_controller(header.controller_entity_id, time_limited),
         .size = with_flags ? AemRegisterUnsolicitedPayload::LENGTH : 0};
@@ -3457,7 +3462,7 @@ auto AemCommandHandler::register_controller(Eui64 const& controller, bool const 
         .avb_interface = sending_interface_,
         .expires = time_limited ? std::optional{event_time_ + TIME_LIMITED_REGISTRATION} : std::nullopt};
     auto const existing = unsolicited_registrations_.find_if([this, &controller](UnsolicitedRegistration const& r) {
-        return r.controller_entity_id == controller && r.avb_interface == sending_interface_;
+        return (r.controller_entity_id == controller) && (r.avb_interface == sending_interface_);
     });
     if (auto* const reg = unsolicited_registrations_.get(existing)) {
         if (reg->controller_mac != current_src_mac_) {
@@ -3518,7 +3523,7 @@ void AemCommandHandler::expire_time_limited_registrations(sm::TimePoint const no
     // is removed and its controller told. An entry removed has the last one moved into its slot.
     for (size_t i = 0; i < unsolicited_registrations_.size();) {
         auto const& expires = unsolicited_registrations_[i].expires;
-        if (expires.has_value() && now >= *expires) {
+        if (expires.has_value() && (now >= *expires)) {
             deregister_and_tell(i);
         } else {
             ++i;
@@ -3583,8 +3588,8 @@ void AemCommandHandler::handle_aem_response(AemDu const& header)
     }
     // The monitor's question, answered with any status (Milan v1.3 Section 5.4.5.4).
     for (auto& reg : unsolicited_registrations_) {
-        if (reg.available_tries > 0 && reg.controller_entity_id == header.target_entity_id &&
-            reg.available_sequence_id == header.sequence_id.get()) {
+        if ((reg.available_tries > 0) && (reg.controller_entity_id == header.target_entity_id) &&
+            (reg.available_sequence_id == header.sequence_id.get())) {
             reg.available_tries = 0;
             reg.monitor_deadline = event_time_ + monitor_period();
         }
@@ -3594,7 +3599,7 @@ void AemCommandHandler::handle_aem_response(AemDu const& header)
 auto AemCommandHandler::handle_deregister_unsolicited(AemDu const& header) -> AemCommandResponse
 {
     auto const idx = unsolicited_registrations_.find_if([this, &header](UnsolicitedRegistration const& r) {
-        return r.controller_entity_id == header.controller_entity_id && r.avb_interface == sending_interface_;
+        return (r.controller_entity_id == header.controller_entity_id) && (r.avb_interface == sending_interface_);
     });
     if (idx < unsolicited_registrations_.capacity()) {
         unsolicited_registrations_.remove(idx);
@@ -3613,7 +3618,7 @@ auto AemCommandHandler::remove_unsolicited_registrations_for(Eui64 controller_en
     -> size_t
 {
     return remove_registrations_if([&controller_entity_id, avb_interface](UnsolicitedRegistration const& r) {
-        return r.controller_entity_id == controller_entity_id && r.avb_interface == avb_interface;
+        return (r.controller_entity_id == controller_entity_id) && (r.avb_interface == avb_interface);
     });
 }
 
@@ -3653,7 +3658,7 @@ auto AemCommandHandler::set_local_identify(bool const on) -> uint8_t
     auto const status = set_identify_control(on);
     // Milan v1.3 5.4.5.5: one action of the user may set the IDENTIFY control and report the entity to
     // the controllers. Turning identify on here is that action.
-    if (on && status == AEM_STATUS_SUCCESS) {
+    if (on && (status == AEM_STATUS_SUCCESS)) {
         (void)notify_identification();
     }
     return status;
@@ -3670,13 +3675,13 @@ auto AemCommandHandler::set_identify_control(bool const on) -> uint8_t
 
 auto AemCommandHandler::targets_identify_control(uint16_t const command_type, std::span<uint8_t const> body) const noexcept -> bool
 {
-    if (!identify_control_index_valid_ || command_type != AEM_COMMAND_SET_CONTROL ||
-        body.size() < aem::AemControlPayloadHeader::LENGTH) {
+    if ((!identify_control_index_valid_) || (command_type != AEM_COMMAND_SET_CONTROL) ||
+        (body.size() < aem::AemControlPayloadHeader::LENGTH)) {
         return false;
     }
     aem::AemControlPayloadHeader header{};
     span_load(header, body);
-    return header.descriptor_type.get() == DESCRIPTOR_CONTROL && header.descriptor_index.get() == identify_control_index_;
+    return (header.descriptor_type.get() == DESCRIPTOR_CONTROL) && (header.descriptor_index.get() == identify_control_index_);
 }
 
 void AemCommandHandler::emit_unsolicited(uint16_t const command_type, std::span<uint8_t const> body)
@@ -3702,7 +3707,7 @@ void AemCommandHandler::emit_unsolicited(uint16_t const command_type, std::span<
 
     // IEEE 1722.1 7.5.2: the acquiring controller is implicitly registered,
     // and like any registered controller hears nothing of its own command.
-    if (acquired_ && acquiring_controller_ != requester_) {
+    if (acquired_ && (acquiring_controller_ != requester_)) {
         auto const registered = unsolicited_registrations_.find_if(
             [&](UnsolicitedRegistration const& r) { return r.controller_entity_id == acquiring_controller_; });
         if (registered >= unsolicited_registrations_.capacity()) {
@@ -3722,7 +3727,7 @@ void AemCommandHandler::emit_unsolicited(uint16_t const command_type, std::span<
     if (targets_identify_control(command_type, body) && callbacks_.identify_changed) {
         // SET_CONTROL body: descriptor_type(2) + descriptor_index(2) + values.
         // The IDENTIFY control is LINEAR_UINT8: byte 4 is the new value.
-        callbacks_.identify_changed(body.size() > 4 && body[4] != 0);
+        callbacks_.identify_changed((body.size() > 4) && (body[4] != 0));
     }
 }
 
@@ -3771,7 +3776,7 @@ auto AemCommandHandler::make_room(uint16_t const command_type) -> bool
 {
     // A side effect may not use the last slot, which is kept for the command's own notification.
     auto const fits = [&] {
-        return queued_notifications_.size() + (is_commands_own(command_type) ? 0U : 1U) < MAX_QUEUED_NOTIFICATIONS;
+        return (queued_notifications_.size() + (is_commands_own(command_type) ? 0U : 1U)) < MAX_QUEUED_NOTIFICATIONS;
     };
     if (fits()) {
         return true;

@@ -317,36 +317,36 @@ struct AvtpSubtypeInfo
 /// @param subtype The AVTP subtype value (0x00-0xFF)
 [[nodiscard]] constexpr auto avtp_is_atdecc_subtype(uint8_t const subtype) noexcept
 {
-    return subtype == AvtpSubtype::adp || subtype == AvtpSubtype::aecp || subtype == AvtpSubtype::acmp;
+    return (subtype == AvtpSubtype::adp) || (subtype == AvtpSubtype::aecp) || (subtype == AvtpSubtype::acmp);
 }
 
 /// Check if a subtype is an audio format (AAF or 61883/IIDC AM824)
 /// @param subtype The AVTP subtype value (0x00-0xFF)
 [[nodiscard]] constexpr auto avtp_is_audio_subtype(uint8_t const subtype) noexcept
 {
-    return subtype == AvtpSubtype::iec_61883_iidc || subtype == AvtpSubtype::aaf;
+    return (subtype == AvtpSubtype::iec_61883_iidc) || (subtype == AvtpSubtype::aaf);
 }
 
 /// Check if a subtype is a video format (CVF, SVF, or RVF)
 /// @param subtype The AVTP subtype value (0x00-0xFF)
 [[nodiscard]] constexpr auto avtp_is_video_subtype(uint8_t const subtype) noexcept
 {
-    return subtype == AvtpSubtype::cvf || subtype == AvtpSubtype::svf || subtype == AvtpSubtype::rvf;
+    return (subtype == AvtpSubtype::cvf) || (subtype == AvtpSubtype::svf) || (subtype == AvtpSubtype::rvf);
 }
 
 /// Check if a subtype is an encrypted format
 /// @param subtype The AVTP subtype value (0x00-0xFF)
 [[nodiscard]] constexpr auto avtp_is_encrypted_subtype(uint8_t const subtype) noexcept
 {
-    return subtype == AvtpSubtype::aef_continuous || subtype == AvtpSubtype::escf || subtype == AvtpSubtype::eecf ||
-        subtype == AvtpSubtype::aef_discrete;
+    return (subtype == AvtpSubtype::aef_continuous) || (subtype == AvtpSubtype::escf) || (subtype == AvtpSubtype::eecf) ||
+        (subtype == AvtpSubtype::aef_discrete);
 }
 
 /// Check if a subtype is experimental
 /// @param subtype The AVTP subtype value (0x00-0xFF)
 [[nodiscard]] constexpr auto avtp_is_experimental_subtype(uint8_t const subtype) noexcept
 {
-    return subtype == AvtpSubtype::ef_stream || subtype == AvtpSubtype::ef_control;
+    return (subtype == AvtpSubtype::ef_stream) || (subtype == AvtpSubtype::ef_control);
 }
 
 }  // namespace statusbar::avtp

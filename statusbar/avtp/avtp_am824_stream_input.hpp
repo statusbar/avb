@@ -22,7 +22,7 @@ namespace statusbar::avtp {
 template <size_t MaxChannels, size_t MaxSamples>
 [[nodiscard]] constexpr auto is_valid_am824_deserialize_params(size_t samples, uint8_t channels) noexcept -> bool
 {
-    return samples != 0 && channels != 0 && channels <= MaxChannels && samples * channels <= MaxChannels * MaxSamples;
+    return (samples != 0) && (channels != 0) && (channels <= MaxChannels) && ((samples * channels) <= (MaxChannels * MaxSamples));
 }
 
 /// Per-stream state for AM824 deserialization (listener/receiver side).
@@ -235,10 +235,10 @@ struct Am824MixedLanes
             // MBLA audio (0x40-0x4F)
             audio[(ch * samples) + audio_count[ch]] = am824_sample_to_float(parse_am824_quadlet(quadlet));
             ++audio_count[ch];
-        } else if (label_upper == 0x80U && label <= 0x83U) {
+        } else if ((label_upper == 0x80U) && (label <= 0x83U)) {
             // MIDI conformant (0x80-0x83)
             midi_count[ch] += am824_extract_midi_bytes(quadlet, midi.data() + (ch * samples * 3) + midi_count[ch]);
-        } else if (label >= 0x88U && label <= 0x8BU) {
+        } else if ((label >= 0x88U) && (label <= 0x8BU)) {
             // SMPTE time code conformant (0x88-0x8B)
             std::array<uint8_t, 3> smpte_bytes{};
             uint8_t const part = am824_extract_smpte_part(quadlet, smpte_bytes);

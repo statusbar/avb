@@ -18,7 +18,7 @@ using namespace statusbar::tsn;
 namespace {
 [[nodiscard]] constexpr auto approx_equal(double a, double b, double epsilon) noexcept -> bool
 {
-    return (a - b) < epsilon && (b - a) < epsilon;
+    return ((a - b) < epsilon) && ((b - a) < epsilon);
 }
 }  // namespace
 

@@ -149,11 +149,11 @@ void UdptunIngestPath::send_encoded(
     std::span<uint8_t const> const pcm,
     bool const timestamp_uncertain)
 {
-    if (!transport_.tx_ready() || !codec_) {
+    if ((!transport_.tx_ready()) || (!codec_)) {
         return;
     }
     size_t const hdr = codec_->encode(txbuf_, stream_id, sequence, tai_ns, /*interval_us=*/1000, timestamp_uncertain);
-    if (hdr + pcm.size() > txbuf_.size()) {
+    if ((hdr + pcm.size()) > txbuf_.size()) {
         return;
     }
     span_copy(make_span(txbuf_, {.start = hdr}), pcm);
@@ -177,7 +177,7 @@ void UdptunIngestPath::send(int64_t const tai_ns, std::span<uint8_t const> const
     // Redundancy: store this primary in the delay ring and replay the one from
     // redun_depth_ sends ago as the redundant copy (same seq + TAI, the
     // distinct redundant stream_id, sent ~temporal_shift later).
-    if (config_.udptun_redundant && !redun_ring_.empty()) {
+    if (config_.udptun_redundant && (!redun_ring_.empty())) {
         store_primary(seq, tai_ns, pcm);
         replay_redundant(pcm.size());
         redun_head_ = (redun_head_ + 1) % redun_ring_.size();
@@ -200,7 +200,7 @@ void UdptunIngestPath::replay_redundant(size_t const pcm_bytes)
 {
     size_t const back = (redun_head_ + redun_ring_.size() - redun_depth_) % redun_ring_.size();
     auto const& rep = redun_ring_[back];
-    if (rep.valid && rep.pcm.size() >= pcm_bytes) {
+    if (rep.valid && (rep.pcm.size() >= pcm_bytes)) {
         send_encoded(redundant_id_, rep.seq, rep.tai, std::span<uint8_t const>{rep.pcm}.first(pcm_bytes), rep.timestamp_uncertain);
     }
 }
@@ -223,12 +223,12 @@ void UdptunIngestPath::ingest_audio(std::span<uint8_t const> const audio, bool c
     // the tunnel and re-emitted at the far end, so there is no float round-trip.
     // TAI is anchored on the first packet to the time the wake told, then the ingest advances it by
     // exact frame duration (drift-free).
-    if (!enable_ || !ingest_) {
+    if ((!enable_) || (!ingest_)) {
         return;
     }
     auto& ingest = *ingest_;
     size_t const frame_bytes = static_cast<size_t>(channels_) * 4;
-    if (frame_bytes == 0 || audio.size() < frame_bytes) {
+    if ((frame_bytes == 0) || (audio.size() < frame_bytes)) {
         return;
     }
     auto const n_frames = static_cast<uint16_t>(audio.size() / frame_bytes);
@@ -297,7 +297,7 @@ void UdptunIngestPath::ingest_silence(size_t const frames)
     // Feed `frames` of zero PCM to the ingest so the entity transmits silence as
     // if its listener source were sending zeros (or its packets were not
     // received). Reuses the normal ingest path (anchor + reframe + send).
-    if (!enable_ || frames == 0) {
+    if ((!enable_) || (frames == 0)) {
         return;
     }
     size_t const need = frames * static_cast<size_t>(channels_) * 4;
@@ -308,13 +308,13 @@ void UdptunIngestPath::ingest_silence(size_t const frames)
 }
 
 void UdptunIngestPath::ingest_sweep(size_t const frames)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Generate `frames` of the logarithmic sweep on sweep_channel (silence on all
     // other channels), encode interleaved int32 BIG-ENDIAN (the tunnel codec's
     // network-order AAF int32 format -- same layout as ingest_am824_as_int32),
     // and feed it as the tunnel source. real_source=true so the keepalive/silence
     // paths stand down: the sweep IS the audio that opens/holds the NAT pinhole.
-    if (!enable_ || frames == 0) {
+    if ((!enable_) || (frames == 0)) {
         return;
     }
     size_t const need = frames * static_cast<size_t>(channels_) * 4;
@@ -364,7 +364,7 @@ void UdptunIngestPath::offer_listener_audio(
 {
     // Only forward the listener stream the tunnel is configured to source, and
     // not while the test sweep is replacing the source (it injects its own audio).
-    if (stream_index != config_.udptun_source_stream || config_.sweep_enable) {
+    if ((stream_index != config_.udptun_source_stream) || config_.sweep_enable) {
         return;
     }
     switch (fmt) {

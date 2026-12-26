@@ -57,7 +57,7 @@ auto encode_owlm_packet(OwlmPacket const& p, std::span<uint8_t> buf) -> size_t
 }
 
 auto decode_owlm_packet(std::span<uint8_t const> buf, OwlmPacket& out) -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (buf.size() < OwlmPacket::HEADER_SIZE) {
         return make_error_code(OwlmError::DatagramTooShort);
     }
@@ -80,7 +80,7 @@ auto decode_owlm_packet(std::span<uint8_t const> buf, OwlmPacket& out) -> std::e
     out.tx_gptp_ns = static_cast<int64_t>(hdr.tx_gptp_ns.get());
     out.tx_interval_us = hdr.tx_interval_us.get();
 
-    if (out.tx_interval_us == 0 || out.tx_interval_us > OwlmPacket::max_interval_us) {
+    if ((out.tx_interval_us == 0) || (out.tx_interval_us > OwlmPacket::max_interval_us)) {
         return make_error_code(OwlmError::InvalidInterval);
     }
     if (out.tx_gptp_ns <= 0) {

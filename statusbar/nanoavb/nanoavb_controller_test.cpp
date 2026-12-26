@@ -226,7 +226,7 @@ TEST(nanoavb_controller, another_entitys_response_with_our_sequence_id_completes
     controller.receive_aecp(std::vector<uint8_t>(header.begin(), header.end()), test_time(20));
     EXPECT_EQ(controller.aem_inflight_count(), 0U);
     EXPECT_EQ(answered_by.size(), 1U);
-    EXPECT_TRUE(!answered_by.empty() && answered_by[0] == TARGET_ID);
+    EXPECT_TRUE((!answered_by.empty()) && (answered_by[0] == TARGET_ID));
 }
 
 TEST(nanoavb_controller, unsolicited_response_reaches_callback)
@@ -269,7 +269,7 @@ TEST(nanoavb_controller, unsolicited_response_reaches_callback)
     EXPECT_EQ(cmd_seen, AEM_COMMAND_SET_CONTROL);
     EXPECT_EQ(status_seen, AEM_STATUS_SUCCESS);
     EXPECT_EQ(body_seen.size(), body.size());
-    EXPECT_TRUE(!body_seen.empty() && body_seen[4] == 0xAB);
+    EXPECT_TRUE((!body_seen.empty()) && (body_seen[4] == 0xAB));
     // It must not masquerade as a solicited response.
     EXPECT_FALSE(solicited_response_seen);
 
@@ -318,7 +318,7 @@ TEST(nanoavb_controller, a_response_longer_than_524_octets_is_handed_on_whole)
     controller.receive_aecp(frame, test_time(10));
 
     EXPECT_EQ(body_seen.size(), MILAN_AUDIO_MAP_BODY);
-    EXPECT_TRUE(!body_seen.empty() && body_seen.front() == 0x5A && body_seen.back() == 0xA5);
+    EXPECT_TRUE((!body_seen.empty()) && (body_seen.front() == 0x5A) && (body_seen.back() == 0xA5));
 }
 
 TEST(nanoavb_controller, tick_expires_entities)

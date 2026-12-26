@@ -150,7 +150,7 @@ class MvrpNetHandler : public net::Pollable
         ieee::Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             auto const len = static_cast<size_t>(*result);
@@ -226,7 +226,7 @@ class MsrpNetHandler : public net::Pollable
         ieee::Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             auto const len = static_cast<size_t>(*result);
@@ -317,7 +317,7 @@ class MaapNetHandler : public net::Pollable
         ieee::Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             if (!retired_) {

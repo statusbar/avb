@@ -44,7 +44,7 @@ void ControllerTuiApp::rebuild_rows(std::span<EntityDisplayInfo const> entities)
     listener_rows_.clear();
     for (auto const& e : entities) {
         std::string const name = e.name.empty() ? std::string{ieee::to_string(e.entity_id).view()} : e.name;
-        if (e.has_talker && e.talker_stream_sources > 0) {
+        if (e.has_talker && (e.talker_stream_sources > 0)) {
             StreamRow header{.kind = StreamRowKind::Header, .entity_id = e.entity_id, .stream_index = 0, .entity_name = name};
             talker_rows_.push_back(std::move(header));
             for (uint16_t i = 0; i < e.talker_stream_sources; ++i) {
@@ -58,7 +58,7 @@ void ControllerTuiApp::rebuild_rows(std::span<EntityDisplayInfo const> entities)
                 talker_rows_.push_back(std::move(row));
             }
         }
-        if (e.has_listener && e.listener_stream_sinks > 0) {
+        if (e.has_listener && (e.listener_stream_sinks > 0)) {
             StreamRow header{.kind = StreamRowKind::Header, .entity_id = e.entity_id, .stream_index = 0, .entity_name = name};
             listener_rows_.push_back(std::move(header));
             for (uint16_t i = 0; i < e.listener_stream_sinks; ++i) {
@@ -76,12 +76,12 @@ void ControllerTuiApp::rebuild_rows(std::span<EntityDisplayInfo const> entities)
 
     // If the cursor lands on a header, move it to the first stream row after it
     auto skip_to_stream = [](std::vector<StreamRow> const& rows, size_t& cur) {
-        while (cur < rows.size() && rows[cur].kind == StreamRowKind::Header) {
+        while ((cur < rows.size()) && (rows[cur].kind == StreamRowKind::Header)) {
             ++cur;
         }
-        if (cur >= rows.size() && !rows.empty()) {
+        if ((cur >= rows.size()) && (!rows.empty())) {
             cur = rows.size() - 1;
-            while (cur > 0 && rows[cur].kind == StreamRowKind::Header) {
+            while ((cur > 0) && (rows[cur].kind == StreamRowKind::Header)) {
                 --cur;
             }
         }
@@ -97,7 +97,7 @@ void ControllerTuiApp::update_entities(std::span<EntityDisplayInfo const> entiti
     // Refresh talker_format on each active connection from the updated entity data
     for (auto& conn : connections_) {
         for (auto const& e : entities) {
-            if (e.entity_id == conn.talker_entity_id && conn.talker_unique_id < e.talker_stream_formats.size()) {
+            if ((e.entity_id == conn.talker_entity_id) && (conn.talker_unique_id < e.talker_stream_formats.size())) {
                 conn.talker_format = e.talker_stream_formats[conn.talker_unique_id];
                 break;
             }
@@ -105,23 +105,23 @@ void ControllerTuiApp::update_entities(std::span<EntityDisplayInfo const> entiti
     }
 
     // Clamp cursors
-    if (!talker_rows_.empty() && talker_cursor_ >= talker_rows_.size()) {
+    if ((!talker_rows_.empty()) && (talker_cursor_ >= talker_rows_.size())) {
         talker_cursor_ = talker_rows_.size() - 1;
     } else if (talker_rows_.empty()) {
         talker_cursor_ = 0;
     }
-    if (!listener_rows_.empty() && listener_cursor_ >= listener_rows_.size()) {
+    if ((!listener_rows_.empty()) && (listener_cursor_ >= listener_rows_.size())) {
         listener_cursor_ = listener_rows_.size() - 1;
     } else if (listener_rows_.empty()) {
         listener_cursor_ = 0;
     }
 
     // Cancel pending selection if the pending talker has departed
-    if (pending_.has_value() && mode_ != ControllerMode::Normal) {
+    if (pending_.has_value() && (mode_ != ControllerMode::Normal)) {
         bool talker_found = false;
         for (auto const& r : talker_rows_) {
-            if (r.kind == StreamRowKind::Talker && r.entity_id == pending_->talker_entity_id &&
-                r.stream_index == pending_->talker_unique_id) {
+            if ((r.kind == StreamRowKind::Talker) && (r.entity_id == pending_->talker_entity_id) &&
+                (r.stream_index == pending_->talker_unique_id)) {
                 talker_found = true;
                 break;
             }
@@ -185,21 +185,21 @@ auto ControllerTuiApp::handle_key(int key) -> bool
 
 auto ControllerTuiApp::handle_key_normal(int key) -> bool
 {
-    if (key == tui::KEY_UP || key == 'k') {
+    if ((key == tui::KEY_UP) || (key == 'k')) {
         cursor_up();
-    } else if (key == tui::KEY_DOWN || key == 'j') {
+    } else if ((key == tui::KEY_DOWN) || (key == 'j')) {
         cursor_down();
-    } else if (key == tui::KEY_LEFT || key == 'h') {
+    } else if ((key == tui::KEY_LEFT) || (key == 'h')) {
         focus_left();
-    } else if (key == tui::KEY_RIGHT || key == 'l') {
+    } else if ((key == tui::KEY_RIGHT) || (key == 'l')) {
         focus_right();
     } else if (key == tui::KEY_ENTER) {
         open_entity_detail();
-    } else if (key == 'c' || key == 'C') {
+    } else if ((key == 'c') || (key == 'C')) {
         begin_connect();
-    } else if (key == 'd' || key == 'D') {
+    } else if ((key == 'd') || (key == 'D')) {
         begin_disconnect();
-    } else if (key == 'r' || key == 'R') {
+    } else if ((key == 'r') || (key == 'R')) {
         trigger_refresh();
     } else if (key == 'i') {
         identify_from_cursor();
@@ -215,9 +215,9 @@ auto ControllerTuiApp::handle_key_normal(int key) -> bool
         begin_max_transit_time();
     } else if (key == 'm') {
         begin_audio_map(TextEntryKind::AudioMapPort);
-    } else if (key == '+' || key == '-') {
+    } else if ((key == '+') || (key == '-')) {
         begin_audio_map(key == '+' ? TextEntryKind::AddMappings : TextEntryKind::RemoveMappings);
-    } else if (key == 'q' || key == 'Q') {
+    } else if ((key == 'q') || (key == 'Q')) {
         return false;
     }
     return true;
@@ -225,9 +225,9 @@ auto ControllerTuiApp::handle_key_normal(int key) -> bool
 
 void ControllerTuiApp::handle_key_select_listener(int key)
 {
-    if (key == tui::KEY_UP || key == 'k') {
+    if ((key == tui::KEY_UP) || (key == 'k')) {
         cursor_up();
-    } else if (key == tui::KEY_DOWN || key == 'j') {
+    } else if ((key == tui::KEY_DOWN) || (key == 'j')) {
         cursor_down();
     } else if (key == tui::KEY_ENTER) {
         confirm_selection();
@@ -244,17 +244,17 @@ void ControllerTuiApp::trigger_refresh()
 
 void ControllerTuiApp::handle_key_entity_detail(int key)
 {
-    if (key == tui::KEY_UP || key == 'k') {
+    if ((key == tui::KEY_UP) || (key == 'k')) {
         if (detail_scroll_ > 0) {
             --detail_scroll_;
         }
-    } else if (key == tui::KEY_DOWN || key == 'j') {
-        if (entity_detail_ && detail_scroll_ < entity_detail_->lines.size()) {
+    } else if ((key == tui::KEY_DOWN) || (key == 'j')) {
+        if (entity_detail_ && (detail_scroll_ < entity_detail_->lines.size())) {
             ++detail_scroll_;
         }
     } else if (key == tui::KEY_ESCAPE) {
         clear_entity_detail();
-    } else if (key == 'r' || key == 'R') {
+    } else if ((key == 'r') || (key == 'R')) {
         if (entity_detail_) {
             StreamRequest req{};
             req.talker_entity_id = entity_detail_->entity_id;
@@ -263,7 +263,7 @@ void ControllerTuiApp::handle_key_entity_detail(int key)
         }
     } else if (key == 'i') {
         identify_current_entity();
-    } else if (key == 'n' || key == 'N') {
+    } else if ((key == 'n') || (key == 'N')) {
         begin_rename_entity();
     }
 }
@@ -288,7 +288,7 @@ constexpr size_t MAPPINGS_OCTETS = 512;  ///< a port and a list of mappings
 /// Whether @p kind is one of the three that read or change an audio map.
 constexpr auto of_audio_map(TextEntryKind const kind) noexcept -> bool
 {
-    return kind == TextEntryKind::AudioMapPort || kind == TextEntryKind::AddMappings || kind == TextEntryKind::RemoveMappings;
+    return (kind == TextEntryKind::AudioMapPort) || (kind == TextEntryKind::AddMappings) || (kind == TextEntryKind::RemoveMappings);
 }
 
 /// The stream port index @p text says: digits of 0..65535, none of them for port 0; nullopt for anything else.
@@ -296,7 +296,7 @@ auto port_index_of(std::string_view const text) -> std::optional<uint16_t>
 {
     uint16_t port = 0;
     auto const parsed = std::from_chars(text.data(), text.data() + text.size(), port);
-    bool const whole = parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size();
+    bool const whole = (parsed.ec == std::errc{}) && (parsed.ptr == (text.data() + text.size()));
     return text.empty() || whole ? std::optional{port} : std::nullopt;
 }
 
@@ -304,11 +304,11 @@ auto port_index_of(std::string_view const text) -> std::optional<uint16_t>
 /// read; digits, colons, commas and spaces for a port and its mappings.
 constexpr auto audio_map_entry_takes(TextEntryKind const kind, int const key, size_t const typed) noexcept -> bool
 {
-    bool const digit = key >= '0' && key <= '9';
+    bool const digit = (key >= '0') && (key <= '9');
     if (kind == TextEntryKind::AudioMapPort) {
-        return digit && typed < PORT_DIGITS;
+        return digit && (typed < PORT_DIGITS);
     }
-    return (digit || key == ':' || key == ',' || key == ' ') && typed < MAPPINGS_OCTETS;
+    return (digit || (key == ':') || (key == ',') || (key == ' ')) && (typed < MAPPINGS_OCTETS);
 }
 
 /// The mappings the line of an add or a remove gives after its port, as on the wire; none for a
@@ -398,12 +398,12 @@ auto request_for(StreamRow const& row) -> StreamRequest
 auto ControllerTuiApp::row_under_cursor() const noexcept -> StreamRow const*
 {
     bool const talkers = focus_ == Focus::Talkers;
-    if (!talkers && focus_ != Focus::Listeners) {
+    if ((!talkers) && (focus_ != Focus::Listeners)) {
         return nullptr;
     }
     auto const& rows = talkers ? talker_rows_ : listener_rows_;
     size_t const cursor = talkers ? talker_cursor_ : listener_cursor_;
-    return cursor < rows.size() && rows[cursor].kind != StreamRowKind::Header ? &rows[cursor] : nullptr;
+    return (cursor < rows.size()) && (rows[cursor].kind != StreamRowKind::Header) ? &rows[cursor] : nullptr;
 }
 
 void ControllerTuiApp::begin_rename_stream()
@@ -423,7 +423,7 @@ void ControllerTuiApp::begin_rename_entity()
 {
     // The entity whose descriptors are shown, else the one the cursor's stream belongs to.
     auto const* const row = row_under_cursor();
-    if (!entity_detail_ && row == nullptr) {
+    if ((!entity_detail_) && (row == nullptr)) {
         return;
     }
     StreamRequest req{};
@@ -435,7 +435,7 @@ void ControllerTuiApp::begin_rename_entity()
 void ControllerTuiApp::begin_max_transit_time()
 {
     auto const* const row = row_under_cursor();
-    if (row == nullptr || row->kind != StreamRowKind::Talker) {
+    if ((row == nullptr) || (row->kind != StreamRowKind::Talker)) {
         set_status("Max transit time is a talker stream's: move to one in the talker pane");
         return;
     }
@@ -480,7 +480,7 @@ void ControllerTuiApp::handle_key_text_entry(int const key)
         end_text_entry(status_behind_entry_);
     } else if (key == tui::KEY_ENTER) {
         confirm_text_entry();
-    } else if (key == KEY_BACKSPACE || key == KEY_DELETE) {
+    } else if ((key == KEY_BACKSPACE) || (key == KEY_DELETE)) {
         erase_last_character();
     } else if (text_entry_takes(key)) {
         entry_->text.push_back(static_cast<char>(key));
@@ -493,20 +493,20 @@ void ControllerTuiApp::handle_key_text_entry(int const key)
 auto ControllerTuiApp::text_entry_takes(int const key) const noexcept -> bool
 {
     if (entry_->kind == TextEntryKind::MaxTransitTime) {
-        return key >= '0' && key <= '9' && entry_->text.size() < TIME_DIGITS;
+        return (key >= '0') && (key <= '9') && (entry_->text.size() < TIME_DIGITS);
     }
     if (of_audio_map(entry_->kind)) {
         return audio_map_entry_takes(entry_->kind, key, entry_->text.size());
     }
     // A name is UTF-8: every octet from a space up but DEL, so that a multi-octet character arrives whole.
-    return key >= ' ' && key <= 0xFF && key != KEY_DELETE && entry_->text.size() < NAME_OCTETS;
+    return (key >= ' ') && (key <= 0xFF) && (key != KEY_DELETE) && (entry_->text.size() < NAME_OCTETS);
 }
 
 void ControllerTuiApp::erase_last_character()
 {
     // One character: its continuation octets (10xxxxxx), then its first octet.
     auto& text = entry_->text;
-    while (!text.empty() && (static_cast<uint8_t>(text.back()) & 0xC0U) == 0x80U) {
+    while ((!text.empty()) && ((static_cast<uint8_t>(text.back()) & 0xC0U) == 0x80U)) {
         text.pop_back();
     }
     if (!text.empty()) {
@@ -525,7 +525,7 @@ auto ControllerTuiApp::audio_map_entry_action() const -> std::optional<Controlle
     std::string_view const text{entry_->text};
     auto const port = port_index_of(text.substr(0, text.find(' ')));
     auto const mappings = mappings_of(entry_->kind, text);
-    if (!port.has_value() || !mappings.has_value()) {
+    if ((!port.has_value()) || (!mappings.has_value())) {
         return std::nullopt;
     }
     return ControllerAction{
@@ -560,7 +560,7 @@ auto ControllerTuiApp::name_or_time_entry_action() const -> std::optional<Contro
     char const* const end = entry_->text.data() + entry_->text.size();
     auto const parsed = std::from_chars(entry_->text.data(), end, action.request.max_transit_time_ns);
     action.kind = ControllerActionKind::SetMaxTransitTime;
-    return parsed.ec == std::errc{} && parsed.ptr == end ? std::optional{action} : std::nullopt;
+    return (parsed.ec == std::errc{}) && (parsed.ptr == end) ? std::optional{action} : std::nullopt;
 }
 
 void ControllerTuiApp::confirm_text_entry()
@@ -584,7 +584,7 @@ void ControllerTuiApp::end_text_entry(std::string status)
 void ControllerTuiApp::on_command_completed(CommandCompletedEvent const& event)
 {
     // Each of these responses names its descriptor in its first four octets.
-    if (!event.ok() || event.response.size() < 4) {
+    if ((!event.ok()) || (event.response.size() < 4)) {
         return;
     }
     switch (event.command_type) {
@@ -637,10 +637,10 @@ void ControllerTuiApp::show_audio_map(CommandCompletedEvent const& event)
 void ControllerTuiApp::open_map_view(ieee::Eui64 const& entity, atdecc::aem::AemAudioMapResponseHeader const& header)
 {
     ShownMap const map{.entity_id = entity, .port_type = header.descriptor_type.get(), .port_index = header.descriptor_index.get()};
-    bool const same = shown_map_ && shown_map_->entity_id == entity && shown_map_->port_type == map.port_type &&
-        shown_map_->port_index == map.port_index;
+    bool const same = shown_map_ && (shown_map_->entity_id == entity) && (shown_map_->port_type == map.port_type) &&
+        (shown_map_->port_index == map.port_index);
     // Map 0 starts the view; a later map belongs to the view of its port, and to no other.
-    if (header.map_index.get() != 0 && same && entity_detail_) {
+    if ((header.map_index.get() != 0) && same && entity_detail_) {
         return;
     }
     auto const port = stream_port_text(map.port_type, map.port_index);
@@ -658,8 +658,8 @@ void ControllerTuiApp::add_map_lines(atdecc::aem::AemAudioMapResponseHeader cons
         entity_detail_->lines.push_back(mapping_line(header.descriptor_type.get(), mappings));
         ++shown_map_->mappings;
     }
-    bool const last = header.map_index.get() + 1 >= header.number_of_maps.get();
-    if (last && shown_map_->mappings == 0) {
+    bool const last = (header.map_index.get() + 1) >= header.number_of_maps.get();
+    if (last && (shown_map_->mappings == 0)) {
         entity_detail_->lines.push_back(DetailLine{.text = "  (no mapping)"});
     }
     set_status(
@@ -689,13 +689,13 @@ void ControllerTuiApp::read_descriptor_again(CommandCompletedEvent const& event)
 }
 
 void ControllerTuiApp::open_entity_detail()
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const& rows = (focus_ == Focus::Talkers) ? talker_rows_ : listener_rows_;
     size_t const cursor = (focus_ == Focus::Talkers) ? talker_cursor_ : listener_cursor_;
-    if (focus_ != Focus::Talkers && focus_ != Focus::Listeners) {
+    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
         return;
     }
-    if (cursor >= rows.size() || rows[cursor].kind == StreamRowKind::Header) {
+    if ((cursor >= rows.size()) || (rows[cursor].kind == StreamRowKind::Header)) {
         return;
     }
     auto const& row = rows[cursor];
@@ -738,13 +738,13 @@ void ControllerTuiApp::identify_current_entity()
 }
 
 void ControllerTuiApp::identify_from_cursor()
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const& rows = (focus_ == Focus::Talkers) ? talker_rows_ : (focus_ == Focus::Listeners) ? listener_rows_ : talker_rows_;
     size_t const cursor = (focus_ == Focus::Talkers) ? talker_cursor_ : (focus_ == Focus::Listeners) ? listener_cursor_ : 0;
-    if (focus_ != Focus::Talkers && focus_ != Focus::Listeners) {
+    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
         return;
     }
-    if (cursor >= rows.size() || rows[cursor].kind == StreamRowKind::Header) {
+    if ((cursor >= rows.size()) || (rows[cursor].kind == StreamRowKind::Header)) {
         return;
     }
     StreamRequest req{};
@@ -754,13 +754,13 @@ void ControllerTuiApp::identify_from_cursor()
 }
 
 void ControllerTuiApp::stream_control(bool start)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto const& rows = (focus_ == Focus::Talkers) ? talker_rows_ : (focus_ == Focus::Listeners) ? listener_rows_ : talker_rows_;
     size_t const cursor = (focus_ == Focus::Talkers) ? talker_cursor_ : (focus_ == Focus::Listeners) ? listener_cursor_ : 0;
-    if (focus_ != Focus::Talkers && focus_ != Focus::Listeners) {
+    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
         return;
     }
-    if (cursor >= rows.size() || rows[cursor].kind == StreamRowKind::Header) {
+    if ((cursor >= rows.size()) || (rows[cursor].kind == StreamRowKind::Header)) {
         return;
     }
     auto const& row = rows[cursor];
@@ -854,8 +854,8 @@ void ControllerTuiApp::on_connection_added(ActiveConnection conn)
     // Fill in talker_format from the current talker_rows_ cache if available
     if (conn.talker_format.empty()) {
         for (auto const& r : talker_rows_) {
-            if (r.kind == StreamRowKind::Talker && r.entity_id == conn.talker_entity_id &&
-                r.stream_index == conn.talker_unique_id) {
+            if ((r.kind == StreamRowKind::Talker) && (r.entity_id == conn.talker_entity_id) &&
+                (r.stream_index == conn.talker_unique_id)) {
                 conn.talker_format = r.format;
                 break;
             }
@@ -870,7 +870,7 @@ void ControllerTuiApp::on_connection_added(ActiveConnection conn)
 void ControllerTuiApp::on_connection_removed(ieee::Eui64 const& listener_entity_id, uint16_t listener_unique_id)
 {
     auto it = std::remove_if(connections_.begin(), connections_.end(), [&](ActiveConnection const& c) {
-        return c.listener_entity_id == listener_entity_id && c.listener_unique_id == listener_unique_id;
+        return (c.listener_entity_id == listener_entity_id) && (c.listener_unique_id == listener_unique_id);
     });
     if (it != connections_.end()) {
         connections_.erase(it, connections_.end());
@@ -903,7 +903,7 @@ namespace {
 /// Move a cursor up, skipping header rows. Stays put if no stream row is above.
 void cursor_up_skip_headers(std::vector<StreamRow> const& rows, size_t& cursor)
 {
-    if (rows.empty() || cursor == 0) {
+    if (rows.empty() || (cursor == 0)) {
         return;
     }
     size_t c = cursor;
@@ -934,14 +934,14 @@ void cursor_down_skip_headers(std::vector<StreamRow> const& rows, size_t& cursor
 
 void ControllerTuiApp::connection_cursor_up()
 {
-    if (!connections_.empty() && connection_cursor_ > 0) {
+    if ((!connections_.empty()) && (connection_cursor_ > 0)) {
         --connection_cursor_;
     }
 }
 
 void ControllerTuiApp::connection_cursor_down()
 {
-    if (!connections_.empty() && connection_cursor_ + 1 < connections_.size()) {
+    if ((!connections_.empty()) && ((connection_cursor_ + 1) < connections_.size())) {
         ++connection_cursor_;
     }
 }
@@ -1029,12 +1029,12 @@ void ControllerTuiApp::focus_right()
 }
 
 void ControllerTuiApp::begin_connect()
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (focus_ != Focus::Talkers) {
         set_status("Move to Talker pane (h/Left) to start a connect");
         return;
     }
-    if (talker_rows_.empty() || talker_cursor_ >= talker_rows_.size()) {
+    if (talker_rows_.empty() || (talker_cursor_ >= talker_rows_.size())) {
         set_status("No talker sources discovered");
         return;
     }
@@ -1053,7 +1053,7 @@ void ControllerTuiApp::begin_connect()
 }
 
 void ControllerTuiApp::begin_disconnect()
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // In the Connections pane, D disconnects the selected connection directly
     if (focus_ == Focus::Connections) {
         disconnect_selected_connection();
@@ -1064,7 +1064,7 @@ void ControllerTuiApp::begin_disconnect()
         set_status("Move to Talker pane (h/Left) to start a disconnect");
         return;
     }
-    if (talker_rows_.empty() || talker_cursor_ >= talker_rows_.size()) {
+    if (talker_rows_.empty() || (talker_cursor_ >= talker_rows_.size())) {
         set_status("No talker sources discovered");
         return;
     }
@@ -1083,8 +1083,8 @@ void ControllerTuiApp::begin_disconnect()
 }
 
 void ControllerTuiApp::confirm_selection()
-{
-    if (listener_cursor_ >= listener_rows_.size() || !pending_.has_value()) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((listener_cursor_ >= listener_rows_.size()) || (!pending_.has_value())) {
         return;
     }
     auto const& row = listener_rows_[listener_cursor_];
@@ -1117,8 +1117,8 @@ void ControllerTuiApp::cancel_selection()
 }
 
 void ControllerTuiApp::disconnect_selected_connection()
-{
-    if (connections_.empty() || connection_cursor_ >= connections_.size()) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if (connections_.empty() || (connection_cursor_ >= connections_.size())) {
         set_status("No connection selected");
         return;
     }
@@ -1253,7 +1253,7 @@ void ControllerTuiApp::render_header(tui::TerminalTui& tui, int talker_width, in
 namespace {
 auto compute_scroll(size_t cursor, int list_rows) -> size_t
 {
-    if (list_rows > 0 && cursor >= static_cast<size_t>(list_rows)) {
+    if ((list_rows > 0) && (cursor >= static_cast<size_t>(list_rows))) {
         return cursor - static_cast<size_t>(list_rows) + 1;
     }
     return 0;
@@ -1279,10 +1279,10 @@ void render_stream_row(tui::TerminalTui& tui, StreamRow const& r, bool is_cursor
 
 auto ControllerTuiApp::is_pending_talker_row(StreamRow const& r) const noexcept -> bool
 {
-    if (!pending_.has_value() || r.kind != StreamRowKind::Talker) {
+    if ((!pending_.has_value()) || (r.kind != StreamRowKind::Talker)) {
         return false;
     }
-    return r.entity_id == pending_->talker_entity_id && r.stream_index == pending_->talker_unique_id;
+    return (r.entity_id == pending_->talker_entity_id) && (r.stream_index == pending_->talker_unique_id);
 }
 
 void ControllerTuiApp::render_talker_cell(tui::TerminalTui& tui, size_t row_abs_idx, int width) const
@@ -1491,7 +1491,7 @@ void ControllerTuiApp::render(tui::TerminalTui& tui) const
 {
     // A line typed from the detail view is typed over it.
     bool const detail =
-        mode_ == ControllerMode::EntityDetail || (entry_.has_value() && entry_->back == ControllerMode::EntityDetail);
+        (mode_ == ControllerMode::EntityDetail) || (entry_.has_value() && (entry_->back == ControllerMode::EntityDetail));
     if (detail) {
         render_entity_detail_layout(tui);
     } else {

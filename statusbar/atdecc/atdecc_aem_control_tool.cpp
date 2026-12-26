@@ -223,7 +223,7 @@ class AemControlHandler : public net::Pollable
         Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             auto const payload = std::span<uint8_t const>{payload_buf_.data(), static_cast<size_t>(*result)};
@@ -249,7 +249,7 @@ class AemControlHandler : public net::Pollable
         if (start_ns_ == 0) {
             start_ns_ = now_ns;
         }
-        if (!sent_read_ && controller_.find_entity(config_.target_entity_id) != nullptr) {
+        if ((!sent_read_) && (controller_.find_entity(config_.target_entity_id) != nullptr)) {
             sent_read_ = true;
             (void)controller_.read_descriptor(config_.target_entity_id, DESCRIPTOR_CONTROL, config_.descriptor_index, now);
         }
@@ -261,7 +261,7 @@ class AemControlHandler : public net::Pollable
             pending_cmd_ = 0;
             (void)controller_.send_aem_command(config_.target_entity_id, cmd, pending_payload_, {}, now);
         }
-        if (!done_ && (now_ns - start_ns_) > config_.timeout_ms * 1'000'000) {
+        if ((!done_) && ((now_ns - start_ns_) > (config_.timeout_ms * 1'000'000))) {
             std::print(stderr, "timed out ({} ms) — entity not discovered or no response\n", config_.timeout_ms);
             finish(EXIT_FAILURE);
         }
@@ -277,7 +277,7 @@ class AemControlHandler : public net::Pollable
         }
         if (cmd == AEM_COMMAND_READ_DESCRIPTOR) {
             on_descriptor(data);
-        } else if (cmd == AEM_COMMAND_GET_CONTROL || cmd == AEM_COMMAND_SET_CONTROL) {
+        } else if ((cmd == AEM_COMMAND_GET_CONTROL) || (cmd == AEM_COMMAND_SET_CONTROL)) {
             print_values(cmd, data);
         }
     }
@@ -290,7 +290,7 @@ class AemControlHandler : public net::Pollable
             return;
         }
         pending_payload_ = control_header();
-        if (config_.do_set && !append_set_values(pending_payload_)) {
+        if (config_.do_set && (!append_set_values(pending_payload_))) {
             finish(EXIT_FAILURE);
             return;
         }
@@ -303,7 +303,7 @@ class AemControlHandler : public net::Pollable
     /// not decode.
     [[nodiscard]] auto learn_control(std::span<uint8_t const> data) -> bool
     {
-        if (data.size() < 4 + DescriptorControl::LENGTH) {
+        if (data.size() < (4 + DescriptorControl::LENGTH)) {
             std::print(stderr, "short CONTROL descriptor ({} bytes)\n", data.size());
             return false;
         }
@@ -332,7 +332,7 @@ class AemControlHandler : public net::Pollable
     {
         auto const details = descriptor.subspan(std::min<size_t>(desc.values_offset.get(), descriptor.size()));
         scales_.assign(count_, 1.0);
-        for (size_t i = 0; i < count_ && !config_.raw; ++i) {
+        for (size_t i = 0; (i < count_) && (!config_.raw); ++i) {
             auto const units = control_value_units(value_type_, details, i);
             scales_[i] = units.has_value() ? units_scale(*units) : 1.0;
         }
@@ -340,7 +340,7 @@ class AemControlHandler : public net::Pollable
 
     [[nodiscard]] auto value_layout_supported() const -> bool
     {
-        if (element_size_ != 0 && count_ != 0) {
+        if ((element_size_ != 0) && (count_ != 0)) {
             return true;
         }
         std::print(
@@ -370,7 +370,7 @@ class AemControlHandler : public net::Pollable
     [[nodiscard]] auto append_set_values(std::vector<uint8_t>& payload) const -> bool
     {
         auto values = config_.set_values;
-        if (values.size() == 1 && count_ > 1) {
+        if ((values.size() == 1) && (count_ > 1)) {
             values.assign(count_, values[0]);
         }
         if (values.size() != count_) {
@@ -394,7 +394,7 @@ class AemControlHandler : public net::Pollable
         auto const values = data.size() > AemControlPayloadHeader::LENGTH ? data.subspan(AemControlPayloadHeader::LENGTH)
                                                                           : std::span<uint8_t const>{};
         std::string numbers;
-        for (size_t i = 0; i + element_size_ <= values.size() && i / element_size_ < count_; i += element_size_) {
+        for (size_t i = 0; ((i + element_size_) <= values.size()) && ((i / element_size_) < count_); i += element_size_) {
             double const shown = decode_element(value_type_, values.subspan(i)) * scales_[i / element_size_];
             std::format_to(std::back_inserter(numbers), "{}{:g}", i == 0 ? "" : " ", shown);
         }
@@ -492,7 +492,7 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
 }  // namespace
 
 auto main(int argc, char** argv) -> int
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     Config config;
     std::string set_text;
     auto specs = build_arg_specs(config, set_text);
@@ -505,7 +505,7 @@ auto main(int argc, char** argv) -> int
         config.do_set = true;
         config.set_values = parse_values(set_text);
     }
-    if (config.interface_name.empty() || !config.target_entity_id.is_set() || (config.do_set && config.set_values.empty())) {
+    if (config.interface_name.empty() || (!config.target_entity_id.is_set()) || (config.do_set && config.set_values.empty())) {
         std::print(stderr, "Error: --interface and --target-entity-id are required (--set needs values)\n\n");
         print_usage(argv[0], specs);
         return EXIT_FAILURE;

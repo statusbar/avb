@@ -127,7 +127,7 @@ TEST(model_slots, entries_are_made_in_place_in_the_room_taken_once)
         auto* const first = slots.emplace_back(&live, uint16_t{1});
         EXPECT_TRUE(slots.emplace_back(&live, uint16_t{2}) != nullptr);
         EXPECT_TRUE(slots.emplace_back(&live, uint16_t{3}) == nullptr);
-        EXPECT_TRUE(first == slots.data() && slots.back().index == 2);
+        EXPECT_TRUE((first == slots.data()) && (slots.back().index == 2));
         EXPECT_EQ(live, 2);
         slots.clear();
         EXPECT_EQ(live, 0);

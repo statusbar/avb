@@ -92,7 +92,7 @@ class MilanSink
     [[nodiscard]] auto is_bound() const noexcept -> bool { return ctx_.binding.has_value(); }
     [[nodiscard]] auto is_settled() const noexcept -> bool
     {
-        return state() == MilanSinkState::SettledNoRsv || state() == MilanSinkState::SettledRsvOk;
+        return (state() == MilanSinkState::SettledNoRsv) || (state() == MilanSinkState::SettledRsvOk);
     }
 
   private:

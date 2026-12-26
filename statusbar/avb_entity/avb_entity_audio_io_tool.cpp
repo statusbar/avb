@@ -429,7 +429,7 @@ void print_entity_tones(auto const& ecfg, Entity::ToneControlCounts const& contr
         ecfg.tone_freq_hz,
         ecfg.tone_amplitude,
         ecfg.tone_amplitude > 0.0F ? 20.0 * std::log10(static_cast<double>(ecfg.tone_amplitude)) : -120.0,
-        controls.frequency + controls.gain > 0 ? ", where the model has no control" : "");
+        (controls.frequency + controls.gain) > 0 ? ", where the model has no control" : "");
     std::print("Tone Controls:    {} frequency, {} gain, {} mute\n", controls.frequency, controls.gain, controls.mute);
     if (controls.unusable > 0) {
         std::print(
@@ -556,7 +556,7 @@ auto run_main_loop(net::MessageReactor& reactor, ptpclient::PtpAppContext& ctx, 
         });
     tx_kicker.set_lock_memory(ctx.lock_memory);
 
-    bool const tx_kick = entity.config().stream_tx_kicker && !kick_in_rx;
+    bool const tx_kick = entity.config().stream_tx_kicker && (!kick_in_rx);
     if (tx_kick) {
         if (auto const ks = tx_kicker.start(); !ks) {
             entity.kick_from_media_tick();
@@ -751,7 +751,7 @@ auto main(int argc, char** argv) -> int
 
     avb_entity::print_final_status(entity, loop_result, config.tool.dump_stats_on_exit);
     if (auto const* listener = entity.listener_streams();
-        listener != nullptr && !config.tool.stream_input_margin_csv_path.empty()) {
+        (listener != nullptr) && (!config.tool.stream_input_margin_csv_path.empty())) {
         (void)listener->write_margin_histogram_csvs(config.tool.stream_input_margin_csv_path);
     }
     return loop_result.exit_code;

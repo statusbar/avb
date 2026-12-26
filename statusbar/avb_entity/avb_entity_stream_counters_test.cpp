@@ -74,7 +74,7 @@ TEST(stream_counters, aaf_tv0_is_counted_as_not_valid)
     StreamInputCounters c;
     // 10 AAF packets, 2 of them with tv cleared (a real anomaly for AAF).
     for (uint8_t i = 0; i < 10; ++i) {
-        bool const tv = (i != 3 && i != 7);
+        bool const tv = ((i != 3) && (i != 7));
         feed(c, i, static_cast<uint32_t>(i) * 125'000U, tv, /*ts_sparse=*/false);
     }
 
@@ -180,7 +180,7 @@ TEST(stream_counters, jittered_step_does_not_lock)
     // Steps swinging well past the ±5 us tolerance never accumulate a locked run.
     uint32_t ts = 0;
     for (uint8_t i = 0; i < 20; ++i) {
-        ts += (i % 2 == 0) ? 125'000U : 250'000U;  // alternating step
+        ts += ((i % 2) == 0) ? 125'000U : 250'000U;  // alternating step
         feed(c, i, ts, /*tv=*/true, /*ts_sparse=*/false);
     }
     EXPECT_EQ(c.media_locked.load(), 0U);

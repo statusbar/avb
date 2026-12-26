@@ -174,7 +174,7 @@ TEST(atdecc_enumerator, counts_only_the_reads_it_issued)
     w.e.pump();
     EXPECT_EQ(w.issued.size(), 4U);
     EXPECT_EQ(w.e.outstanding(), 2);
-    EXPECT_TRUE(std::get<1>(w.issued[2]) == DESCRIPTOR_CONTROL && std::get<2>(w.issued[3]) == 1);
+    EXPECT_TRUE((std::get<1>(w.issued[2]) == DESCRIPTOR_CONTROL) && (std::get<2>(w.issued[3]) == 1));
     EXPECT_FALSE(w.e.finished(3));
 
     // One CONTROL read fails, the other times out: both release, and only then

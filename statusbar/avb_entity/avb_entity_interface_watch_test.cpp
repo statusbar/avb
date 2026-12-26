@@ -257,7 +257,7 @@ TEST(interface_watch, the_time_offset_as_a_duration_reaches_an_entity_and_its_an
     EXPECT_TRUE(takes.offset == Nanoseconds{-4'200});
     EXPECT_EQ(takes.bare_ns, int64_t{0});  // the duration went to the form that takes durations
     auto const refused = entity_set_interface_time_offset(takes, 1, Nanoseconds{2'000'000});
-    EXPECT_TRUE(!refused.has_value() && refused.error() == std::errc::result_out_of_range);
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::errc::result_out_of_range));
     EXPECT_TRUE(takes.offset == Nanoseconds{-4'200});
     entity_set_interface_time_offset(takes, 1, int64_t{77});
     EXPECT_EQ(takes.bare_ns, int64_t{77});

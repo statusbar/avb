@@ -69,8 +69,8 @@ TEST(udptun_tunnel_hold, a_kept_time_goes_on_at_raws_rate_until_one_is_measured)
     hold.keep(UP, vouched(T0, 3));
     EXPECT_TRUE(hold.holding());
     auto const later = hold.at(UP + (20 * SECOND));
-    EXPECT_TRUE(later.time == T0 + (20 * SECOND));
-    EXPECT_TRUE(later.accuracy == KNOWN_TO + Nanoseconds{2'000'000});  // 20 s at 100 ppm
+    EXPECT_TRUE(later.time == (T0 + (20 * SECOND)));
+    EXPECT_TRUE(later.accuracy == (KNOWN_TO + Nanoseconds{2'000'000}));  // 20 s at 100 ppm
     EXPECT_EQ(later.epoch, uint64_t{3});
     // At the instant kept it is the time kept, as well known as it was.
     EXPECT_TRUE(hold.at(UP).time == T0);
@@ -84,8 +84,8 @@ TEST(udptun_tunnel_hold, the_line_is_anchored_at_the_last_time_kept)
     hold.keep(UP, vouched(T0));
     hold.keep(UP + SECOND, vouched(T0 + SECOND + Nanoseconds{700}));
     auto const later = hold.at(UP + (3 * SECOND));
-    EXPECT_TRUE(later.time == T0 + (3 * SECOND) + Nanoseconds{700});
-    EXPECT_TRUE(later.accuracy == KNOWN_TO + Nanoseconds{200'000});  // 2 s at 100 ppm
+    EXPECT_TRUE(later.time == (T0 + (3 * SECOND) + Nanoseconds{700}));
+    EXPECT_TRUE(later.accuracy == (KNOWN_TO + Nanoseconds{200'000}));  // 2 s at 100 ppm
 }
 
 TEST(udptun_tunnel_hold, a_stretch_of_the_span_measures_the_rate)
@@ -98,8 +98,8 @@ TEST(udptun_tunnel_hold, a_stretch_of_the_span_measures_the_rate)
     // The held time then runs at that rate, rounded down in the rate's own steps, and its error
     // grows by what a measured rate may wander.
     auto const later = hold.at(UP + SPAN + (10 * SECOND));
-    EXPECT_TRUE(later.time == end + (10 * SECOND) + Nanoseconds{399'999});
-    EXPECT_TRUE(later.accuracy == KNOWN_TO + Nanoseconds{100'000});  // 10 s at 10 ppm
+    EXPECT_TRUE(later.time == (end + (10 * SECOND) + Nanoseconds{399'999}));
+    EXPECT_TRUE(later.accuracy == (KNOWN_TO + Nanoseconds{100'000}));  // 10 s at 10 ppm
 }
 
 TEST(udptun_tunnel_hold, a_clock_slow_of_raw_measures_a_rate_below_one)
@@ -109,7 +109,7 @@ TEST(udptun_tunnel_hold, a_clock_slow_of_raw_measures_a_rate_below_one)
     hold.keep(UP + SPAN, vouched(T0 + SPAN + gain(SPAN, -25'000)));
     EXPECT_TRUE(hold.rate_ppb() == int64_t{-25'000});
     auto const later = hold.at(UP + SPAN + (10 * SECOND));
-    EXPECT_TRUE(later.time == T0 + SPAN + gain(SPAN, -25'000) + (10 * SECOND) - Nanoseconds{250'000});
+    EXPECT_TRUE(later.time == (T0 + SPAN + gain(SPAN, -25'000) + (10 * SECOND) - Nanoseconds{250'000}));
 }
 
 TEST(udptun_tunnel_hold, a_stretch_a_nanosecond_short_of_the_span_measures_nothing)
@@ -152,7 +152,7 @@ TEST(udptun_tunnel_hold, a_new_timeline_starts_the_stretch_over_and_keeps_the_ra
     EXPECT_TRUE(hold.rate_ppb() == int64_t{40'000});
     // The held time goes on from the stepped one, at the rate held.
     auto const later = hold.at(UP + SPAN + (11 * SECOND));
-    EXPECT_TRUE(later.time == stepped + (10 * SECOND) + Nanoseconds{399'999});
+    EXPECT_TRUE(later.time == (stepped + (10 * SECOND) + Nanoseconds{399'999}));
     EXPECT_EQ(later.epoch, uint64_t{1});
     // A span after the old mark is not a span on the new timeline: nothing is measured.
     hold.keep(UP + (2 * SPAN), vouched(stepped + (SPAN - SECOND), 1));

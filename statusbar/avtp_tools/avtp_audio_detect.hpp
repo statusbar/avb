@@ -40,7 +40,7 @@ enum class StreamKind : uint8_t
 
 [[nodiscard]] inline auto payload_is_aaf(std::span<uint8_t const> payload) noexcept -> bool
 {
-    return payload.size() >= avtp::AafPdu::HEADER_LENGTH && payload[0] == avtp::AvtpSubtype::aaf;
+    return (payload.size() >= avtp::AafPdu::HEADER_LENGTH) && (payload[0] == avtp::AvtpSubtype::aaf);
 }
 
 /// True when the payload is an IEC 61883-6 AM824 audio AVTPDU. The subtype alone also
@@ -49,7 +49,7 @@ enum class StreamKind : uint8_t
 /// FMT 0x10, no SPH, FN 0) before anything decodes the payload as audio.
 [[nodiscard]] inline auto payload_is_am824(std::span<uint8_t const> payload) noexcept -> bool
 {
-    if (payload.size() < avtp::Am824Pdu::HEADER_LENGTH || payload[0] != avtp::AvtpSubtype::iec_61883_iidc) {
+    if ((payload.size() < avtp::Am824Pdu::HEADER_LENGTH) || (payload[0] != avtp::AvtpSubtype::iec_61883_iidc)) {
         return false;
     }
     avtp::Am824Pdu pdu;

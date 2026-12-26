@@ -103,7 +103,7 @@ struct AttributeRecord
     [[nodiscard]] auto registrar_is_registered() const noexcept -> bool
     {
         auto const s = registrar_sm.current_state();
-        return s == registrar_sm::Def::State::In || s == registrar_sm::Def::State::Lv;
+        return (s == registrar_sm::Def::State::In) || (s == registrar_sm::Def::State::Lv);
     }
 
     /// Whether the Registrar holds nothing: Mt, or Start, the state before
@@ -112,7 +112,7 @@ struct AttributeRecord
     [[nodiscard]] auto registrar_is_empty() const noexcept -> bool
     {
         auto const s = registrar_sm.current_state();
-        return s == registrar_sm::Def::State::Mt || s == registrar_sm::Def::State::Start;
+        return (s == registrar_sm::Def::State::Mt) || (s == registrar_sm::Def::State::Start);
     }
 
     /// Convenience: has this attribute fully decayed? Nothing declared
@@ -120,8 +120,8 @@ struct AttributeRecord
     /// declared, and no wait running that a new value would have to respect.
     [[nodiscard]] auto is_dead() const noexcept -> bool
     {
-        return applicant_sm.current_state() == applicant_sm::Def::State::Vo && registrar_is_empty() &&
-            !pending_first_value.has_value() && !pending_not_before.has_value();
+        return (applicant_sm.current_state() == applicant_sm::Def::State::Vo) && registrar_is_empty() &&
+            (!pending_first_value.has_value()) && (!pending_not_before.has_value());
     }
 };
 

@@ -64,7 +64,7 @@ inline constexpr std::string_view UNIT_WORD = "unit ";
     }
     line.remove_prefix(UNIT_WORD.size());
     bool const ok = listener_bindings_detail::take_number(line, saved.audio_unit, 10, false) &&
-        listener_bindings_detail::take_number(line, saved.rate_hz, 10, true) && saved.rate_hz != 0;
+        listener_bindings_detail::take_number(line, saved.rate_hz, 10, true) && (saved.rate_hz != 0);
     return ok ? std::optional{saved} : std::nullopt;
 }
 
@@ -73,7 +73,7 @@ inline constexpr std::string_view UNIT_WORD = "unit ";
 {
     auto const saved = parse_line(line);
     bool const again = saved.has_value() && std::ranges::contains(rates, saved->audio_unit, &SavedSamplingRate::audio_unit);
-    return saved.has_value() && !again && rates.try_push_back(*saved) != nullptr;
+    return saved.has_value() && (!again) && (rates.try_push_back(*saved) != nullptr);
 }
 
 }  // namespace sampling_rates_detail

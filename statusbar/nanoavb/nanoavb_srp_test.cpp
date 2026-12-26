@@ -261,10 +261,10 @@ TEST(nanoavb_srp_msrp, the_default_handler_takes_every_stream_of_an_entity)
 TEST(nanoavb_srp_msrp, the_tables_follow_the_entitys_stream_count)
 {
     constexpr size_t streams = statusbar::srp::MAX_ENTITY_STREAMS;
-    EXPECT_TRUE(statusbar::srp::msrp::DefaultMsrpLimits::max_talker_advertise >= streams + 16);
-    EXPECT_TRUE(statusbar::srp::msrp::DefaultMsrpLimits::max_listeners >= streams + 16);
-    EXPECT_TRUE(statusbar::srp::msrp::MsrpConfig{}.max_talker_advertise >= streams + 8);
-    EXPECT_TRUE(statusbar::srp::msrp::MsrpConfig{}.max_listeners >= streams + 8);
+    EXPECT_TRUE(statusbar::srp::msrp::DefaultMsrpLimits::max_talker_advertise >= (streams + 16));
+    EXPECT_TRUE(statusbar::srp::msrp::DefaultMsrpLimits::max_listeners >= (streams + 16));
+    EXPECT_TRUE(statusbar::srp::msrp::MsrpConfig{}.max_talker_advertise >= (streams + 8));
+    EXPECT_TRUE(statusbar::srp::msrp::MsrpConfig{}.max_listeners >= (streams + 8));
     EXPECT_TRUE(NanoAvbAcmpTalker::MAX_HELD_CONNECTS >= streams);
     EXPECT_TRUE(NanoAvbAcmpListener::MAX_FAST_CONNECT_GOALS >= streams);
     EXPECT_TRUE(NanoAvbMilanAcmpTalker::MAX_STREAMS >= streams);
@@ -422,7 +422,7 @@ TEST(nanoavb_srp_msrp, the_listener_state_hook_can_be_installed_alone)
         talker_out.clear();
     }
     EXPECT_EQ(told.size(), size_t{1});
-    EXPECT_TRUE(!told.empty() && told.front() == ListenerReservationState::Ready);
+    EXPECT_TRUE((!told.empty()) && (told.front() == ListenerReservationState::Ready));
     EXPECT_TRUE(sent > 0);  // the sender installed with the callbacks still sends
 }
 
@@ -611,7 +611,7 @@ TEST(nanoavb_srp_msrp, a_listener_attached_before_its_talker_declares_nothing_un
     ListenerLink link{};
 
     auto const attached = link.listener.listener_attach(link.sid, link.now);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Waiting);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Waiting));
     link.run(30);
     EXPECT_TRUE(link.take_sent().empty());
     EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1);
@@ -622,9 +622,9 @@ TEST(nanoavb_srp_msrp, a_listener_attached_before_its_talker_declares_nothing_un
     EXPECT_EQ(link.state(), ListenerReservationState::Ready);
     EXPECT_TRUE(link.states == std::vector<ListenerReservationState>{ListenerReservationState::Ready});
     auto const sent = link.take_sent();
-    EXPECT_TRUE(!sent.empty() && sent.front().event == AttributeEvent::New);
+    EXPECT_TRUE((!sent.empty()) && (sent.front().event == AttributeEvent::New));
     EXPECT_TRUE(std::ranges::all_of(sent, [](auto const& value) {
-        return value.declaration == ListenerDeclaration::Ready && value.event != AttributeEvent::Lv;
+        return (value.declaration == ListenerDeclaration::Ready) && (value.event != AttributeEvent::Lv);
     }));
 }
 
@@ -639,7 +639,7 @@ TEST(nanoavb_srp_msrp, a_listener_withdraws_when_its_talker_has_gone_and_declare
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     link.run(8);
     auto const attached = link.listener.listener_attach(link.sid, link.now);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Ready);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Ready));
     link.run(30);
     (void)link.take_sent();
 
@@ -648,14 +648,14 @@ TEST(nanoavb_srp_msrp, a_listener_withdraws_when_its_talker_has_gone_and_declare
     EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
     EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1);
     auto const gone = link.take_sent();
-    EXPECT_TRUE(!gone.empty() && gone.back().event == AttributeEvent::Lv);
+    EXPECT_TRUE((!gone.empty()) && (gone.back().event == AttributeEvent::Lv));
 
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     link.run(12);
     EXPECT_EQ(link.state(), ListenerReservationState::Ready);
     auto const back = link.take_sent();
-    EXPECT_TRUE(!back.empty() && back.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!back.empty() && back.front().declaration == ListenerDeclaration::Ready);
+    EXPECT_TRUE((!back.empty()) && (back.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!back.empty()) && (back.front().declaration == ListenerDeclaration::Ready));
     std::vector<ListenerReservationState> const expected{ListenerReservationState::Waiting, ListenerReservationState::Ready};
     EXPECT_TRUE(link.states == expected);
 }
@@ -672,11 +672,11 @@ TEST(nanoavb_srp_msrp, a_listener_of_a_failed_talker_asks_and_goes_ready_with_a_
     EXPECT_TRUE(link.talker.declare_talker_failed(link.failed(), link.now).has_value());
     link.run(8);
     auto const attached = link.listener.listener_attach(link.sid, link.now);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::AskingFailed);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::AskingFailed));
     link.run(30);
     auto const asking = link.take_sent();
-    EXPECT_TRUE(!asking.empty() && asking.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!asking.empty() && asking.front().declaration == ListenerDeclaration::AskingFailed);
+    EXPECT_TRUE((!asking.empty()) && (asking.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!asking.empty()) && (asking.front().declaration == ListenerDeclaration::AskingFailed));
 
     link.talker.withdraw_talker(link.sid, link.now);
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
@@ -688,7 +688,7 @@ TEST(nanoavb_srp_msrp, a_listener_of_a_failed_talker_asks_and_goes_ready_with_a_
         std::ranges::find_if(sent, [](auto const& value) { return value.declaration == ListenerDeclaration::Ready; });
     EXPECT_TRUE(first_ready != sent.end());
     EXPECT_TRUE(std::ranges::none_of(
-        sent, [](auto const& value) { return value.event == AttributeEvent::Lv || value.event == AttributeEvent::New; }));
+        sent, [](auto const& value) { return (value.event == AttributeEvent::Lv) || (value.event == AttributeEvent::New); }));
 }
 
 // set_listener_waits_for_talker(false): the listener declares Asking Failed
@@ -703,11 +703,11 @@ TEST(nanoavb_srp_msrp, a_listener_told_not_to_wait_declares_asking_failed_before
     link.listener.set_listener_waits_for_talker(false);
 
     auto const attached = link.listener.listener_attach(link.sid, link.now);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::AskingFailed);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::AskingFailed));
     link.run(30);
     auto const asking = link.take_sent();
-    EXPECT_TRUE(!asking.empty() && asking.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!asking.empty() && asking.front().declaration == ListenerDeclaration::AskingFailed);
+    EXPECT_TRUE((!asking.empty()) && (asking.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!asking.empty()) && (asking.front().declaration == ListenerDeclaration::AskingFailed));
 
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     link.run(30);
@@ -720,7 +720,7 @@ TEST(nanoavb_srp_msrp, a_listener_told_not_to_wait_declares_asking_failed_before
     auto const sent = link.take_sent();
     EXPECT_TRUE(std::ranges::any_of(sent, [](auto const& value) { return value.declaration == ListenerDeclaration::Ready; }));
     EXPECT_TRUE(std::ranges::none_of(
-        sent, [](auto const& value) { return value.event == AttributeEvent::Lv || value.event == AttributeEvent::New; }));
+        sent, [](auto const& value) { return (value.event == AttributeEvent::Lv) || (value.event == AttributeEvent::New); }));
 }
 
 // A listener told which Talker attribute to follow (the destination address
@@ -735,7 +735,7 @@ TEST(nanoavb_srp_msrp, a_listener_that_follows_one_talker_attribute_is_not_ready
     ListenerLink link{};
     TalkerMatch const probed{.dest_address = link.advertise().destination_address, .vlan_id = 2};
     auto const attached = link.listener.listener_attach(link.sid, link.now, probed);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Waiting);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Waiting));
     EXPECT_TRUE(link.listener.get_listener_stream(link.sid)->follows.has_value());
 
     // The attribute arrives on VLAN 3: registered, and not the one this listener follows.
@@ -754,8 +754,8 @@ TEST(nanoavb_srp_msrp, a_listener_that_follows_one_talker_attribute_is_not_ready
     EXPECT_EQ(link.state(), ListenerReservationState::Ready);
     EXPECT_TRUE(link.listener.registered_talker(link.sid, probed).has_value());
     auto const sent = link.take_sent();
-    EXPECT_TRUE(!sent.empty() && sent.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!sent.empty() && sent.front().declaration == ListenerDeclaration::Ready);
+    EXPECT_TRUE((!sent.empty()) && (sent.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!sent.empty()) && (sent.front().declaration == ListenerDeclaration::Ready));
 
     // Another destination address is another stream's too.
     TalkerMatch const other_address{.dest_address = Eui48{0x91, 0xe0, 0xf0, 0x00, 0x12, 0x35}, .vlan_id = 2};
@@ -776,15 +776,15 @@ TEST(nanoavb_srp_msrp, a_listener_follows_any_vlan_when_its_match_names_none_and
 
     TalkerMatch const no_vlan{.dest_address = on_vlan_3.destination_address, .vlan_id = 0};
     auto const attached = link.listener.listener_attach(link.sid, link.now, no_vlan);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Ready);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Ready));
     link.listener.listener_withdraw(link.sid, link.now);
     EXPECT_FALSE(link.listener.get_listener_stream(link.sid)->follows.has_value());  // gone with the last input
 
     TalkerMatch const vlan_2{.dest_address = on_vlan_3.destination_address, .vlan_id = 2};
     auto const strict = link.listener.listener_attach(link.sid, link.now, vlan_2);
-    EXPECT_TRUE(strict.has_value() && *strict == ListenerReservationState::Waiting);
+    EXPECT_TRUE(strict.has_value() && (*strict == ListenerReservationState::Waiting));
     auto const plain = link.listener.listener_attach(link.sid, link.now);
-    EXPECT_TRUE(plain.has_value() && *plain == ListenerReservationState::Ready);
+    EXPECT_TRUE(plain.has_value() && (*plain == ListenerReservationState::Ready));
     EXPECT_FALSE(link.listener.get_listener_stream(link.sid)->follows.has_value());
     EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 2);
 }
@@ -807,7 +807,7 @@ TEST(nanoavb_srp_msrp, an_attached_listener_told_to_follow_another_talker_attrib
     TalkerMatch const vlan_3{.dest_address = on_vlan_3.destination_address, .vlan_id = 3};
     TalkerMatch const vlan_2{.dest_address = on_vlan_3.destination_address, .vlan_id = 2};
     auto const attached = link.listener.listener_attach(link.sid, link.now, vlan_3);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Ready);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Ready));
     link.run(30);
     (void)link.take_sent();
 
@@ -816,14 +816,14 @@ TEST(nanoavb_srp_msrp, an_attached_listener_told_to_follow_another_talker_attrib
     link.run(4);
     auto const same = link.take_sent();
     EXPECT_TRUE(std::ranges::none_of(
-        same, [](auto const& value) { return value.event == AttributeEvent::Lv || value.event == AttributeEvent::New; }));
+        same, [](auto const& value) { return (value.event == AttributeEvent::Lv) || (value.event == AttributeEvent::New); }));
 
     // Another one, which the talker does not declare: the Ready goes.
     EXPECT_EQ(link.listener.listener_follow(link.sid, vlan_2, link.now), ListenerReservationState::Waiting);
     EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
     EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1);
     auto const follows = link.listener.get_listener_stream(link.sid)->follows;
-    EXPECT_TRUE(follows.has_value() && follows->vlan_id == 2);
+    EXPECT_TRUE(follows.has_value() && (follows->vlan_id == 2));
     link.run(30);
     auto const left = link.take_sent();
     EXPECT_TRUE(std::ranges::any_of(left, [](auto const& value) { return value.event == AttributeEvent::Lv; }));
@@ -832,8 +832,8 @@ TEST(nanoavb_srp_msrp, an_attached_listener_told_to_follow_another_talker_attrib
     EXPECT_EQ(link.listener.listener_follow(link.sid, vlan_3, link.now), ListenerReservationState::Ready);
     link.run(30);
     auto const again = link.take_sent();
-    EXPECT_TRUE(!again.empty() && again.front().event == AttributeEvent::New);
-    EXPECT_TRUE(!again.empty() && again.front().declaration == ListenerDeclaration::Ready);
+    EXPECT_TRUE((!again.empty()) && (again.front().event == AttributeEvent::New));
+    EXPECT_TRUE((!again.empty()) && (again.front().declaration == ListenerDeclaration::Ready));
 
     // No attribute named: any of the StreamID, as an IEEE 1722.1 connection follows.
     EXPECT_EQ(link.listener.listener_follow(link.sid, vlan_2, link.now), ListenerReservationState::Waiting);
@@ -1071,10 +1071,10 @@ TEST(nanoavb_srp_msrp, a_milan_handler_adopts_the_class_a_domain_registered_from
     EXPECT_TRUE(adopted.has_value());
     EXPECT_EQ(wire.device.domain().sr_class_priority, 5);
     EXPECT_EQ(wire.device.domain().sr_class_vid, 5);
-    EXPECT_TRUE(adopted.has_value() && adopted->sr_class_priority == 5 && adopted->sr_class_vid == 5);
+    EXPECT_TRUE(adopted.has_value() && (adopted->sr_class_priority == 5) && (adopted->sr_class_vid == 5));
     // Told the time of the receive that brought the peer's Domain, one of the rounds.
     auto const since_start = std::chrono::duration_cast<std::chrono::milliseconds>(adopted_at - TimePoint{std::chrono::seconds{1}});
-    EXPECT_TRUE(since_start.count() > 0 && since_start.count() % 120 == 0);
+    EXPECT_TRUE((since_start.count() > 0) && ((since_start.count() % 120) == 0));
 
     // The same Domain again changes nothing more.
     adopted.reset();
@@ -1114,7 +1114,7 @@ TEST(nanoavb_srp_msrp, a_domain_with_a_reserved_vid_or_an_impossible_priority_is
     (void)wire.bridge.declare_domain(wire.now);
     (void)wire.device.declare_domain(wire.now);
     wire.run(6);
-    EXPECT_TRUE(adopted.has_value() && adopted->sr_class_priority == 7 && adopted->sr_class_vid == 4094);
+    EXPECT_TRUE(adopted.has_value() && (adopted->sr_class_priority == 7) && (adopted->sr_class_vid == 4094));
 }
 
 TEST(nanoavb_srp_msrp, installing_the_sender_alone_keeps_the_hooks_installed_before_it)
@@ -1154,7 +1154,7 @@ TEST(nanoavb_srp_msrp, installing_the_sender_alone_keeps_the_hooks_installed_bef
         wire.device_out.clear();
     }
     EXPECT_TRUE(adopted.has_value());
-    EXPECT_TRUE(adopted.has_value() && adopted->sr_class_vid == 5 && adopted->sr_class_priority == 5);
+    EXPECT_TRUE(adopted.has_value() && (adopted->sr_class_vid == 5) && (adopted->sr_class_priority == 5));
     EXPECT_TRUE(sent > 0);  // the PDUs left through the sender installed on its own
 }
 
@@ -1183,7 +1183,7 @@ TEST(nanoavb_srp_msrp, a_link_up_returns_to_the_configured_domain_and_adopts_afr
     EXPECT_EQ(wire.device.domain().sr_class_vid, 2);
     EXPECT_EQ(changes.size(), 2U);
     DomainInfo const configured{.sr_class_id = 6, .sr_class_priority = 3, .sr_class_vid = 2};
-    EXPECT_TRUE(changes.size() == 2 && changes.back() == configured);
+    EXPECT_TRUE((changes.size() == 2) && (changes.back() == configured));
 
     // The bridge is still there, still declaring: adopted afresh.
     wire.run(12);
@@ -1590,7 +1590,7 @@ TEST(nanoavb_srp_mvrp, a_vlan_the_participant_refuses_is_not_declared_until_ther
 
     auto const refused = port.handler.register_vlan(VlanPort::OURS, port.now);
     EXPECT_FALSE(refused.has_value());
-    EXPECT_TRUE(!refused.has_value() && refused.error() == make_error_code(NanoAvbError::VlanTableFull));
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == make_error_code(NanoAvbError::VlanTableFull)));
     EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
     port.run(std::chrono::seconds{2});
     EXPECT_FALSE(port.handler.declares_vlan(VlanPort::OURS));
@@ -1984,7 +1984,7 @@ TEST(nanoavb_srp_msrp, an_address_in_conflict_withdraws_the_talker_and_its_repla
     EXPECT_EQ(link.state(), TalkerReservationState::Advertising);  // wanted, and held back by the participant
     EXPECT_FALSE(link.registered());
 
-    while (link.now - withdrawn_at < std::chrono::milliseconds{29'875}) {
+    while ((link.now - withdrawn_at) < std::chrono::milliseconds{29'875}) {
         link.run(1);
         EXPECT_FALSE(link.registered());
     }
@@ -2012,7 +2012,7 @@ TEST(nanoavb_srp_msrp, a_talker_restarted_with_another_address_holds_its_adverti
     EXPECT_TRUE(link.talker.talker_held(link.sid));                // and held back
     EXPECT_FALSE(link.registered());
 
-    while (link.now - started_at < std::chrono::milliseconds{29'875}) {
+    while ((link.now - started_at) < std::chrono::milliseconds{29'875}) {
         link.run(1);
         EXPECT_FALSE(link.registered());
     }
@@ -2067,13 +2067,13 @@ TEST(nanoavb_srp_msrp, the_handlers_deadline_is_no_later_than_a_probes_end)
     auto const probe_end =
         std::chrono::duration_cast<std::chrono::nanoseconds>((link.now + std::chrono::seconds{15}).time_since_epoch());
     auto const deadline = link.talker.next_deadline_ns();
-    EXPECT_TRUE(deadline.has_value() && *deadline <= probe_end.count());
+    EXPECT_TRUE(deadline.has_value() && (*deadline <= probe_end.count()));
 
     // With every probe run out, a deadline is never left standing in the past.
     link.run(20 * ROUNDS_PER_SECOND);
     auto const after = link.talker.next_deadline_ns();
     auto const now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(link.now.time_since_epoch()).count();
-    EXPECT_TRUE(!after.has_value() || *after > now_ns);
+    EXPECT_TRUE((!after.has_value()) || (*after > now_ns));
 }
 
 // A handler that does not wait (IEEE 1722.1's way, the default) is not
@@ -2115,7 +2115,7 @@ struct ListenerReports
 
     [[nodiscard]] auto count() const -> size_t { return ready.size(); }
     /// Whether the last thing told was that the stream may be sent; false when nothing was told.
-    [[nodiscard]] auto last_ready() const -> bool { return !ready.empty() && ready.back(); }
+    [[nodiscard]] auto last_ready() const -> bool { return (!ready.empty()) && ready.back(); }
     [[nodiscard]] auto last_at() const -> TimePoint { return at.empty() ? TimePoint{} : at.back(); }
 };
 
@@ -2264,20 +2264,20 @@ TEST(nanoavb_srp_msrp, a_link_restart_takes_a_listener_back_to_waiting_at_the_ti
     EXPECT_TRUE(link.talker.declare_talker_advertise(link.advertise(), link.now).has_value());
     link.run(8);
     auto const attached = link.listener.listener_attach(link.sid, link.now);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Ready);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Ready));
     link.run(8);
     EXPECT_TRUE(moves.empty());  // attached Ready: the attach said so, no move followed
 
     link.now += std::chrono::milliseconds{700};  // a time no tick() or packet came at
     link.listener.restart_port(link.now);
     EXPECT_EQ(moves.size(), 1U);
-    EXPECT_TRUE(!moves.empty() && moves.back().first == ListenerReservationState::Waiting);
-    EXPECT_TRUE(!moves.empty() && moves.back().second == link.now);
-    EXPECT_TRUE(!talker_told.empty() && talker_told.back() == link.now);
+    EXPECT_TRUE((!moves.empty()) && (moves.back().first == ListenerReservationState::Waiting));
+    EXPECT_TRUE((!moves.empty()) && (moves.back().second == link.now));
+    EXPECT_TRUE((!talker_told.empty()) && (talker_told.back() == link.now));
 
     link.run(16);
     EXPECT_EQ(link.state(), ListenerReservationState::Ready);
-    EXPECT_TRUE(moves.size() == 2 && moves.back().first == ListenerReservationState::Ready);
+    EXPECT_TRUE((moves.size() == 2) && (moves.back().first == ListenerReservationState::Ready));
     EXPECT_TRUE(link.talker.listener_registered(link.sid));
 }
 
@@ -2663,7 +2663,7 @@ TEST(nanoavb_srp_msrp, a_listener_attach_the_participant_refuses_waits_and_is_de
 
     auto const attached = link.listener.listener_attach(link.sid, link.now);
     EXPECT_TRUE(attached.has_value());
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::Waiting);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::Waiting));
     EXPECT_EQ(link.state(), ListenerReservationState::Waiting);
     EXPECT_EQ(link.listener.get_listener_stream(link.sid)->attached, 1U);
     EXPECT_TRUE(link.listener.listener_waits_for_room(link.sid));
@@ -2779,7 +2779,7 @@ TEST(nanoavb_srp_msrp, the_two_domains_are_declared_as_one_vector_of_two_values)
                           }}};
     TimePoint now{std::chrono::seconds{1}};
     EXPECT_TRUE(handler.declare_domain(now).has_value());
-    for (int round = 0; round < 8 && sent.empty(); ++round) {
+    for (int round = 0; (round < 8) && sent.empty(); ++round) {
         now += std::chrono::milliseconds{125};
         handler.tick(now);
     }
@@ -2790,13 +2790,14 @@ TEST(nanoavb_srp_msrp, the_two_domains_are_declared_as_one_vector_of_two_values)
     namespace support = statusbar::srp::msrp::test_support;
     auto const messages = support::messages_carried(sent.front());
     EXPECT_TRUE(
-        !messages.empty() && messages.front().attribute_type == static_cast<uint8_t>(statusbar::srp::msrp::AttributeType::Domain));
+        (!messages.empty()) &&
+        (messages.front().attribute_type == static_cast<uint8_t>(statusbar::srp::msrp::AttributeType::Domain)));
     EXPECT_TRUE(
-        !messages.empty() && messages.front().vectors.size() == 1 && messages.front().vectors.front().number_of_values == 2);
+        (!messages.empty()) && (messages.front().vectors.size() == 1) && (messages.front().vectors.front().number_of_values == 2));
     auto const domains =
         support::values_carried<statusbar::srp::msrp::DomainFirstValue>(sent.front(), statusbar::srp::msrp::AttributeType::Domain);
-    EXPECT_TRUE(!domains.empty() && domains.front().value.sr_class_id.get() == statusbar::srp::msrp::SR_CLASS_B);
-    EXPECT_TRUE(!domains.empty() && domains.front().value.sr_class_priority.get() == 2);
+    EXPECT_TRUE((!domains.empty()) && (domains.front().value.sr_class_id.get() == statusbar::srp::msrp::SR_CLASS_B));
+    EXPECT_TRUE((!domains.empty()) && (domains.front().value.sr_class_priority.get() == 2));
 }
 
 // An adoption follows a Class A Domain registered from the wire, whose record
@@ -2900,7 +2901,7 @@ TEST(nanoavb_srp_msrp, a_listener_of_the_fifth_failed_stream_of_the_network_asks
     link.run(ROUNDS_PER_SECOND);
 
     auto const attached = link.talker.listener_attach(other_stream(4), link.now);
-    EXPECT_TRUE(attached.has_value() && *attached == ListenerReservationState::AskingFailed);
+    EXPECT_TRUE(attached.has_value() && (*attached == ListenerReservationState::AskingFailed));
     auto const talker = link.talker.registered_talker(other_stream(4));
     EXPECT_TRUE(talker.has_value() && talker->failed);
 }
@@ -2948,7 +2949,7 @@ void declare_with_a_listener(TalkerLink& link, ListenerReports& reports)
 /// Rounds until @p hold has passed since @p since, the stream registered by the bridge in none of them.
 void run_unregistered_until(TalkerLink& link, TimePoint const since, std::chrono::milliseconds const hold)
 {
-    while (link.now - since < hold) {
+    while ((link.now - since) < hold) {
         link.run(1);
         EXPECT_FALSE(link.registered());
     }

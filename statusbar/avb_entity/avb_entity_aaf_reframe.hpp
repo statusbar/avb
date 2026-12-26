@@ -54,10 +54,10 @@ class AafReframer
     /// safety net; steady state never overflows).
     void push(std::span<float const> src, uint16_t frames, uint64_t first_index) noexcept
     {
-        if (frames == 0 || channels_ == 0) {
+        if ((frames == 0) || (channels_ == 0)) {
             return;
         }
-        if (frames_ + frames > cap_frames_) {
+        if ((frames_ + frames) > cap_frames_) {
             size_t const drop = std::min((frames_ + frames) - cap_frames_, frames_);
             pop_front(drop);
         }

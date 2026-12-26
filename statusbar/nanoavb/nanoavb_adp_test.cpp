@@ -219,16 +219,16 @@ TEST(nanoavb_adp_advertiser, an_entity_that_departed_advertises_again_from_avail
     advertiser.tick(t);
     t += std::chrono::seconds(65);
     advertiser.tick(t);
-    EXPECT_TRUE(available.size() >= 2 && available.back() + 1 == available.size());
+    EXPECT_TRUE((available.size() >= 2) && ((available.back() + 1) == available.size()));
     EXPECT_TRUE(advertiser.available_index() >= 2);
 
     advertiser.stop(t);
     EXPECT_EQ(advertiser.available_index(), 0U);
-    EXPECT_TRUE(!told.empty() && told.back() == 0U);
+    EXPECT_TRUE((!told.empty()) && (told.back() == 0U));
 
     size_t const before = available.size();
     (void)advertiser.start(t + std::chrono::seconds(1));
-    EXPECT_TRUE(available.size() > before && available[before] == 0U);
+    EXPECT_TRUE((available.size() > before) && (available[before] == 0U));
     EXPECT_EQ(advertiser.available_index(), 1U);
 }
 
@@ -808,7 +808,7 @@ TEST(nanoavb_adp, a_held_start_nothing_releases_sends_at_the_limit)
     advertiser.set_callbacks(callbacks);
     advertiser.hold(true, TimePoint{});
     (void)advertiser.start(TimePoint{});
-    for (; now <= ADP_HOLD_LIMIT + std::chrono::seconds{10}; now += std::chrono::milliseconds{10}) {
+    for (; now <= (ADP_HOLD_LIMIT + std::chrono::seconds{10}); now += std::chrono::milliseconds{10}) {
         advertiser.tick(TimePoint{} + now);
     }
     EXPECT_TRUE(sent == (std::vector<std::chrono::milliseconds>{ADP_HOLD_LIMIT, ADP_HOLD_LIMIT + std::chrono::seconds{10}}));
@@ -1046,12 +1046,12 @@ TEST(nanoavb_adp_milan, our_own_draws_stay_in_range_and_differ_between_entities)
     };
     auto const a = first_times(Eui64{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07});
     auto const b = first_times(Eui64{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x08});
-    EXPECT_TRUE(a.size() >= 6 && b.size() >= 6);
+    EXPECT_TRUE((a.size() >= 6) && (b.size() >= 6));
     EXPECT_TRUE(a.front() <= MILAN_ADP_STARTUP_DELAY_MAX);
     for (size_t i = 1; i < a.size(); ++i) {
         auto const gap = a[i] - a[i - 1];
         EXPECT_TRUE(gap >= MILAN_TMR_ADVERTISE);
-        EXPECT_TRUE(gap <= MILAN_TMR_ADVERTISE + MILAN_ADP_TMR_DELAY_MAX + milliseconds{20});
+        EXPECT_TRUE(gap <= (MILAN_TMR_ADVERTISE + MILAN_ADP_TMR_DELAY_MAX + milliseconds{20}));
     }
     EXPECT_TRUE(a != b);  // two entities do not advertise in step
 }

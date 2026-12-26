@@ -69,7 +69,7 @@ class SelfPacketTimeline
             return false;
         }
         // The distance from the timeline's first packet, as a signed number: behind it is negative.
-        return !first_.has_value() || (static_cast<int32_t>(sequence - *first_) >= 0);
+        return (!first_.has_value()) || (static_cast<int32_t>(sequence - *first_) >= 0);
     }
 
   private:

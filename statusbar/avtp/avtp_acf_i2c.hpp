@@ -151,8 +151,8 @@ struct AcfI2cMessage
             return false;
         }
         auto const octets = header.msg_length_octets();
-        return octets >= LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS) &&
-            octets <= LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS);
+        return (octets >= (LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS))) &&
+            (octets <= (LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS)));
     }
 
     auto operator<=>(AcfI2cMessage const& rhs) const noexcept -> std::strong_ordering = default;
@@ -293,7 +293,7 @@ constexpr uint8_t sequence_error = 0xDU;        ///< request out of line with th
         default:
             break;
     }
-    if (code >= AcfI2cException::user_first && code <= AcfI2cException::user_last) {
+    if ((code >= AcfI2cException::user_first) && (code <= AcfI2cException::user_last)) {
         return "USER";
     }
     return "RESERVED";

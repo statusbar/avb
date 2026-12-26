@@ -146,7 +146,7 @@ class MacAvbControllerService final : public ControllerService
         }
         NSString* name = [NSString stringWithUTF8String:interface_name.c_str()];
         interface_ = [[AVBEthernetInterface alloc] initWithInterfaceName:name];
-        if (interface_ == nil || interface_.entityDiscovery == nil || interface_.aecp == nil || interface_.acmp == nil) {
+        if ((interface_ == nil) || (interface_.entityDiscovery == nil) || (interface_.aecp == nil) || (interface_.acmp == nil)) {
             interface_ = nil;
             return;
         }
@@ -225,7 +225,7 @@ class MacAvbControllerService final : public ControllerService
         -> bool override
     {
         auto const it = entities_.find(target);
-        if (!valid_ || it == entities_.end()) {
+        if ((!valid_) || (it == entities_.end())) {
             // Unknown entity / dead framework session: the outcome still
             // arrives through the completion, exactly once.
             fail_send(target, command_code, payload, std::move(completion));
@@ -303,8 +303,8 @@ class MacAvbControllerService final : public ControllerService
     auto set_identify(Eui64 const& target, bool on, AemCommandCompletion completion) -> bool override
     {
         auto const* entity = find_entity(target);
-        if (entity == nullptr ||
-            !entity->adpdu.has_entity_capability(atdecc::entity_capabilities::AEM_IDENTIFY_CONTROL_INDEX_VALID)) {
+        if ((entity == nullptr) ||
+            (!entity->adpdu.has_entity_capability(atdecc::entity_capabilities::AEM_IDENTIFY_CONTROL_INDEX_VALID))) {
             return false;
         }
         uint16_t const control_index = entity->adpdu.identify_control_index.get();
@@ -649,7 +649,7 @@ auto make_macos_avb_controller_service(std::string const& interface_name, ieee::
     auto alive_copy = alive;
     auto marshal_copy = marshal;
     auto* svc = owner.load();
-    if (alive_copy == nullptr || marshal_copy == nullptr || svc == nullptr) {
+    if ((alive_copy == nullptr) || (marshal_copy == nullptr) || (svc == nullptr)) {
         return;
     }
     marshal_copy->post([alive_copy, svc, snap, removed]() {
@@ -724,7 +724,7 @@ auto make_macos_avb_controller_service(std::string const& interface_name, ieee::
     auto alive_copy = alive;
     auto marshal_copy = marshal;
     auto* svc = owner.load();
-    if (alive_copy == nullptr || marshal_copy == nullptr || svc == nullptr) {
+    if ((alive_copy == nullptr) || (marshal_copy == nullptr) || (svc == nullptr)) {
         return NO;
     }
     statusbar::atdecc_tools::AemOutcome outcome{};

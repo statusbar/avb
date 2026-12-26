@@ -154,7 +154,7 @@ struct GptpTimeBridge
     /// arrives.
     void update() noexcept
     {
-        if (!get_gptp_time_ns || !get_app_time_ns) {
+        if ((!get_gptp_time_ns) || (!get_app_time_ns)) {
             return;
         }
         // Read both clocks as close together as possible. The order
@@ -261,7 +261,7 @@ struct GptpTimeBridge
     /// the last sync-driven update.
     void refresh_offset() noexcept
     {
-        if (!get_gptp_time_ns || !get_app_time_ns) {
+        if ((!get_gptp_time_ns) || (!get_app_time_ns)) {
             return;
         }
         int64_t const app = get_app_time_ns();
@@ -525,7 +525,7 @@ struct GptpTimeBridge
     void publish_quality(int64_t const anchor_app_ns) noexcept
     {
         realtime::ClockQuality const unknown{.epoch = epoch_, .time_source = time_source};
-        bool const known = rate_fitted_ && anchor_count_ >= 2;
+        bool const known = rate_fitted_ && (anchor_count_ >= 2);
         realtime::ClockQuality const rated = known ? rated_quality(anchor_app_ns) : unknown;
         quality_.store(rated);
         offset_quality_.store(known ? offset_only(rated) : unknown);

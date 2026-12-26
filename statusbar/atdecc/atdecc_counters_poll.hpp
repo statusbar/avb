@@ -30,7 +30,7 @@ namespace statusbar::atdecc {
 [[nodiscard]] constexpr auto counters_answer_is_for(
     aem::AemCountersPayload const& answer, uint16_t const type, uint16_t const index) noexcept -> bool
 {
-    return answer.descriptor_type.get() == type && answer.descriptor_index.get() == index;
+    return (answer.descriptor_type.get() == type) && (answer.descriptor_index.get() == index);
 }
 
 }  // namespace statusbar::atdecc

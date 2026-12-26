@@ -366,7 +366,7 @@ void count_refusal(Result const& result, std::atomic<uint64_t>& count) noexcept
 template <net::EthernetPort Port>
 void end_tx_cycle(Port& port, net::TapBridge* const tap)
 {
-    if (tap != nullptr && tap->valid()) {
+    if ((tap != nullptr) && tap->valid()) {
         count_refusal(tap->drain_to_wire(port), cycle_refusals.tap_drain);
     }
     count_refusal(port.tx_flush(), cycle_refusals.tx_flush);

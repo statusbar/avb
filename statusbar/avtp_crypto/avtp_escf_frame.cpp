@@ -100,7 +100,7 @@ auto escf_signed_message(
     span<uint8_t> out) -> std::optional<span<uint8_t const>>
 {
     size_t const size = signed_prefix_size + encapsulated_avtpdu.size();
-    if (encapsulated_avtpdu.size() > escf_max_encapsulated_avtpdu_size || out.size() < size) {
+    if ((encapsulated_avtpdu.size() > escf_max_encapsulated_avtpdu_size) || (out.size() < size)) {
         return std::nullopt;
     }
     span_store(out.subspan(0, 8), key_id);
@@ -178,7 +178,7 @@ auto build_escf_frame(
     span<uint8_t const> encapsulated_avtpdu) -> std::optional<span<uint8_t const>>
 {
     size_t const frame_size = escf_payload_offset + encapsulated_avtpdu.size();
-    if (encapsulated_avtpdu.size() > escf_max_encapsulated_avtpdu_size || out.size() < frame_size) {
+    if ((encapsulated_avtpdu.size() > escf_max_encapsulated_avtpdu_size) || (out.size() < frame_size)) {
         return std::nullopt;
     }
     write_ethernet_header(out, dest_mac, src_mac);
@@ -243,7 +243,7 @@ auto parse_escf_frame(span<uint8_t const> frame) -> std::optional<ParsedEscfFram
 
     // Bound the AVTPDU by the declared length and reject a length past the frame
     // (a padded frame must not sign-check its padding; a consumer must not read past it).
-    if (escf_payload_offset + result.encapsulated_avtpdu_length > frame.size()) {
+    if ((escf_payload_offset + result.encapsulated_avtpdu_length) > frame.size()) {
         return std::nullopt;
     }
     result.encapsulated_avtpdu = frame.subspan(escf_payload_offset, result.encapsulated_avtpdu_length);
@@ -252,20 +252,20 @@ auto parse_escf_frame(span<uint8_t const> frame) -> std::optional<ParsedEscfFram
 
 auto escf_verify_frame(ParsedEscfFrame const& frame, P256PublicKey const& pk) -> bool
 {
-    return frame.sig == escf_sig_ecssa &&
+    return (frame.sig == escf_sig_ecssa) &&
         escf_ecssa_verify(pk, frame.key_id, frame.signing_timestamp, frame.encapsulated_avtpdu, frame.signature_value);
 }
 
 auto escf_verify_frame(ParsedEscfFrame const& frame, Ed25519PublicKey const& pk) -> bool
 {
-    return frame.sig == escf_sig_ed25519 &&
+    return (frame.sig == escf_sig_ed25519) &&
         escf_ed25519_verify(pk, frame.key_id, frame.signing_timestamp, frame.encapsulated_avtpdu, frame.signature_value);
 }
 
 auto EscfReplayGuard::find(statusbar::ieee::Eui64 const& key_id) const noexcept -> Signer const*
 {
     for (auto const& signer : signers_) {
-        if (signer.used && signer.key_id == key_id) {
+        if (signer.used && (signer.key_id == key_id)) {
             return &signer;
         }
     }
@@ -276,7 +276,7 @@ auto EscfReplayGuard::slot_for(statusbar::ieee::Eui64 const& key_id) noexcept ->
 {
     Signer* oldest = &signers_[0];
     for (auto& signer : signers_) {
-        if (!signer.used || signer.key_id == key_id) {
+        if ((!signer.used) || (signer.key_id == key_id)) {
             return signer;
         }
         if (signer.last_signing_timestamp < oldest->last_signing_timestamp) {
@@ -289,7 +289,7 @@ auto EscfReplayGuard::slot_for(statusbar::ieee::Eui64 const& key_id) noexcept ->
 auto EscfReplayGuard::is_replay(statusbar::ieee::Eui64 const& key_id, uint64_t const signing_timestamp) const noexcept -> bool
 {
     auto const* signer = find(key_id);
-    return signer != nullptr && signing_timestamp <= signer->last_signing_timestamp;
+    return (signer != nullptr) && (signing_timestamp <= signer->last_signing_timestamp);
 }
 
 void EscfReplayGuard::accept(statusbar::ieee::Eui64 const& key_id, uint64_t const signing_timestamp) noexcept

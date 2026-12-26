@@ -95,7 +95,7 @@ inline constexpr std::string_view DOMAIN_WORD = "domain ";
 /// "-" for none set. nullopt when malformed; the inner optional is the priority.
 [[nodiscard]] inline auto take_priority(std::string_view& rest) -> std::optional<std::optional<uint8_t>>
 {
-    if (rest.starts_with("- ") || rest == "-") {
+    if (rest.starts_with("- ") || (rest == "-")) {
         rest.remove_prefix(std::min<size_t>(2, rest.size()));
         return std::optional<uint8_t>{};
     }
@@ -125,7 +125,7 @@ inline constexpr std::string_view DOMAIN_WORD = "domain ";
     auto const saved = parse_domain(rest);
     bool const again =
         saved.has_value() && std::ranges::contains(settings.domains, saved->clock_domain, &SavedClockDomainSettings::clock_domain);
-    return saved.has_value() && !again && settings.domains.try_push_back(*saved) != nullptr;
+    return saved.has_value() && (!again) && (settings.domains.try_push_back(*saved) != nullptr);
 }
 
 /// One line after the magic into @p settings; false when it is neither kind or malformed.

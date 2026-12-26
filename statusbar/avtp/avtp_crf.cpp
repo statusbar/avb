@@ -46,7 +46,7 @@ auto crf_get_timestamp_data(std::span<uint8_t const> const payload) noexcept -> 
 auto crf_get_timestamp(std::span<uint8_t const> const timestamp_data, size_t const index) noexcept -> std::optional<uint64_t>
 {
     size_t const offset = index * CrfPdu::TIMESTAMP_SIZE;
-    if (offset + CrfPdu::TIMESTAMP_SIZE > timestamp_data.size()) {
+    if ((offset + CrfPdu::TIMESTAMP_SIZE) > timestamp_data.size()) {
         return std::nullopt;
     }
     // Timestamps are 64-bit big-endian values
@@ -58,7 +58,7 @@ auto crf_get_timestamp(std::span<uint8_t const> const timestamp_data, size_t con
 auto crf_set_timestamp(std::span<uint8_t> const timestamp_data, size_t const index, uint64_t const timestamp) noexcept -> bool
 {
     size_t const offset = index * CrfPdu::TIMESTAMP_SIZE;
-    if (offset + CrfPdu::TIMESTAMP_SIZE > timestamp_data.size()) {
+    if ((offset + CrfPdu::TIMESTAMP_SIZE) > timestamp_data.size()) {
         return false;
     }
     // Store as 64-bit big-endian

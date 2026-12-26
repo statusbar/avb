@@ -666,7 +666,7 @@ inline void apply_packet_profile(Config& cli) noexcept
     if (auto const named = ::statusbar::udptun::first_time_setting_out_of_range(settings); named.has_value()) {
         return named;
     }
-    bool const duration_too_long = (cli.duration_s > 0.0) && !run_duration(cli).has_value();
+    bool const duration_too_long = (cli.duration_s > 0.0) && (!run_duration(cli).has_value());
     return duration_too_long ? std::optional<std::string_view>{"duration-s"} : std::nullopt;
 }
 

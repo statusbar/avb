@@ -130,7 +130,7 @@ TEST(listener_streams, a_listener_has_room_for_the_inputs_it_was_made_for)
     EXPECT_TRUE(ls.open_stream(make_aaf_spec(0)).has_value());
     EXPECT_TRUE(ls.open_stream(make_aaf_spec(1)).has_value());
     auto const third = ls.open_stream(make_aaf_spec(2));
-    EXPECT_TRUE(!third.has_value() && third.error() == std::errc::result_out_of_range);
+    EXPECT_TRUE((!third.has_value()) && (third.error() == std::errc::result_out_of_range));
     ls.close_rx();
     EXPECT_TRUE(ls.open_stream(make_aaf_spec(0)).has_value());
     EXPECT_TRUE(ls.open_stream(make_aaf_spec(1)).has_value());
@@ -194,7 +194,8 @@ TEST(listener_connection, a_settled_sink_hands_what_it_probed_to_msrp_and_a_conn
     ls.on_listener_connected(0, STREAM_1, GROUP, sm::TimePoint{}, probed);
     EXPECT_TRUE(ls.slot_for(0)->connection.settled);
     EXPECT_TRUE(followed(STREAM_1).has_value());
-    EXPECT_TRUE(followed(STREAM_1).has_value() && followed(STREAM_1)->vlan_id == 2 && followed(STREAM_1)->dest_address == GROUP);
+    EXPECT_TRUE(
+        followed(STREAM_1).has_value() && (followed(STREAM_1)->vlan_id == 2) && (followed(STREAM_1)->dest_address == GROUP));
     ls.on_listener_disconnected(0, sm::TimePoint{}, StreamInputLoss::released);
     EXPECT_FALSE(ls.slot_for(0)->connection.settled);
 
@@ -222,12 +223,12 @@ TEST(listener_connection, a_slot_connected_again_to_its_stream_follows_the_talke
     constexpr ieee::Eui48 OTHER_GROUP{0x91, 0xE0, 0xF0, 0x00, 0x56, 0x78};
 
     ls.on_listener_connected(0, STREAM_1, GROUP, sm::TimePoint{}, nanoavb::TalkerMatch{.dest_address = GROUP, .vlan_id = 2});
-    EXPECT_TRUE(record(STREAM_1).follows.has_value() && record(STREAM_1).follows->dest_address == GROUP);
+    EXPECT_TRUE(record(STREAM_1).follows.has_value() && (record(STREAM_1).follows->dest_address == GROUP));
 
     ls.on_listener_connected(
         0, STREAM_1, OTHER_GROUP, sm::TimePoint{}, nanoavb::TalkerMatch{.dest_address = OTHER_GROUP, .vlan_id = 3});
     auto const moved = record(STREAM_1);
-    EXPECT_TRUE(moved.follows.has_value() && moved.follows->dest_address == OTHER_GROUP && moved.follows->vlan_id == 3);
+    EXPECT_TRUE(moved.follows.has_value() && (moved.follows->dest_address == OTHER_GROUP) && (moved.follows->vlan_id == 3));
     EXPECT_EQ(moved.attached, 1);
     EXPECT_TRUE(ls.slot_for(0)->connection.settled);
 
@@ -257,12 +258,12 @@ TEST(listener_connection, a_disconnect_withdraws_what_the_connect_declared)
     EXPECT_FALSE(ls.slot_for(0)->connection.group.has_value());
     auto const declared = srp_state_of(donor->components(), STREAM_1);
     EXPECT_TRUE(declared.has_value());
-    EXPECT_TRUE(declared.has_value() && *declared != nanoavb::ListenerReservationState::Idle);
+    EXPECT_TRUE(declared.has_value() && (*declared != nanoavb::ListenerReservationState::Idle));
 
     ls.on_listener_disconnected(0, sm::TimePoint{}, StreamInputLoss::released);
     EXPECT_FALSE(ls.slot_for(0)->connection.stream_id.is_set());
     auto const withdrawn = srp_state_of(donor->components(), STREAM_1);
-    EXPECT_TRUE(withdrawn.has_value() && *withdrawn == nanoavb::ListenerReservationState::Idle);
+    EXPECT_TRUE(withdrawn.has_value() && (*withdrawn == nanoavb::ListenerReservationState::Idle));
 }
 
 // One slot holds one connection: connecting it to another stream withdraws
@@ -279,8 +280,8 @@ TEST(listener_connection, a_second_connect_replaces_the_first_declaration)
     EXPECT_EQ(ls.slot_for(0)->connection.stream_id, STREAM_2);
     auto const first = srp_state_of(donor->components(), STREAM_1);
     auto const second = srp_state_of(donor->components(), STREAM_2);
-    EXPECT_TRUE(first.has_value() && *first == nanoavb::ListenerReservationState::Idle);
-    EXPECT_TRUE(second.has_value() && *second != nanoavb::ListenerReservationState::Idle);
+    EXPECT_TRUE(first.has_value() && (*first == nanoavb::ListenerReservationState::Idle));
+    EXPECT_TRUE(second.has_value() && (*second != nanoavb::ListenerReservationState::Idle));
     // No port in this test, so no group was joined -- the record says so
     // rather than claiming a membership nothing holds.
     EXPECT_FALSE(ls.slot_for(0)->connection.group.has_value());
@@ -299,11 +300,11 @@ TEST(listener_connection, the_same_stream_connected_twice_is_withdrawn_by_one_di
     ls.on_listener_connected(0, STREAM_1, GROUP, sm::TimePoint{});
     EXPECT_EQ(ls.slot_for(0)->connection.stream_id, STREAM_1);
     auto const held = srp_state_of(donor->components(), STREAM_1);
-    EXPECT_TRUE(held.has_value() && *held != nanoavb::ListenerReservationState::Idle);
+    EXPECT_TRUE(held.has_value() && (*held != nanoavb::ListenerReservationState::Idle));
 
     ls.on_listener_disconnected(0, sm::TimePoint{}, StreamInputLoss::released);
     auto const gone = srp_state_of(donor->components(), STREAM_1);
-    EXPECT_TRUE(gone.has_value() && *gone == nanoavb::ListenerReservationState::Idle);
+    EXPECT_TRUE(gone.has_value() && (*gone == nanoavb::ListenerReservationState::Idle));
     EXPECT_FALSE(ls.slot_for(0)->connection.stream_id.is_set());
 }
 
@@ -380,7 +381,7 @@ struct WiredSink
     [[nodiscard]] auto declared() -> bool
     {
         auto const state = srp_state_of(donor->components(), STREAM_1);
-        return state.has_value() && *state != nanoavb::ListenerReservationState::Idle;
+        return state.has_value() && (*state != nanoavb::ListenerReservationState::Idle);
     }
     /// Whether the input still holds a connection: a stream, or a group joined for it.
     [[nodiscard]] auto held() -> bool
@@ -724,7 +725,7 @@ TEST(listener_two_interfaces, an_input_on_interface_1_declares_joins_and_receive
     ls.on_listener_disconnected(1, sm::TimePoint{}, StreamInputLoss::released);
     EXPECT_FALSE(joined(port1, GROUP));
     auto const withdrawn = srp_state_on(components, 1, STREAM_2);
-    EXPECT_TRUE(withdrawn.has_value() && *withdrawn == nanoavb::ListenerReservationState::Idle);
+    EXPECT_TRUE(withdrawn.has_value() && (*withdrawn == nanoavb::ListenerReservationState::Idle));
     EXPECT_EQ(ls.slot_for(1)->connection.avb_interface, uint16_t{1});  // the input stays on its interface
 }
 
@@ -805,7 +806,7 @@ TEST(listener_two_interfaces, a_redundant_pair_renders_each_avtpdu_once_from_whi
     ls.set_interface_time_offset(nanoavb::MAX_AVB_INTERFACES, 5'000);  // no such interface: nothing
     ls.set_interface_time_offset(1, 3'000);                            // interface 1's gPTP time is 3 us ahead of interface 0's
     ls.on_stream_rx_frame(secondary_talker.packet(at(3) + avtp::Nanoseconds{3'000}), NOW + (PACKET * 3));
-    EXPECT_TRUE(rendered.size() == 4 && rendered.back() == at(3));
+    EXPECT_TRUE((rendered.size() == 4) && (rendered.back() == at(3)));
 
     // Two networks' grandmasters share no epoch. The secondary's 32-bit avtp_timestamp is widened around
     // its own interface's time, so an offset past the 2^31 ns a timestamp can tell apart moves nothing by
@@ -816,11 +817,11 @@ TEST(listener_two_interfaces, a_redundant_pair_renders_each_avtpdu_once_from_whi
     constexpr avtp::Nanoseconds AHEAD{10'000'000'000};
     ls.set_interface_time_offset(1, AHEAD.count());
     ls.on_stream_rx_frame(secondary_talker.packet(at(4) + AHEAD), NOW + (PACKET * 4));
-    EXPECT_TRUE(rendered.size() == 5 && rendered.back() == at(4));
+    EXPECT_TRUE((rendered.size() == 5) && (rendered.back() == at(4)));
     constexpr avtp::Nanoseconds BEHIND{-777'000'000'000'000};
     ls.set_interface_time_offset(1, BEHIND.count());
     ls.on_stream_rx_frame(secondary_talker.packet(at(5) + BEHIND), NOW + (PACKET * 5));
-    EXPECT_TRUE(rendered.size() == 6 && rendered.back() == at(5));
+    EXPECT_TRUE((rendered.size() == 6) && (rendered.back() == at(5)));
     EXPECT_EQ(secondary_counters.late_timestamp.load(), late);
     EXPECT_EQ(secondary_counters.early_timestamp.load(), early);
 
@@ -836,7 +837,7 @@ TEST(listener_two_interfaces, a_redundant_pair_renders_each_avtpdu_once_from_whi
     ls.on_stream_rx_frame(secondary_talker.packet(at(6) + BEHIND), NOW + (PACKET * 6));
     ls.on_stream_rx_frame(primary_talker.packet(at(6) + STEP), NOW + (PACKET * 6));  // the same AVTPDU: not rendered twice
     ls.on_stream_rx_frame(primary_talker.packet(at(7) + STEP), NOW + (PACKET * 7));
-    EXPECT_TRUE(rendered.size() == 8 && rendered.at(6) == at(6) && rendered.back() == at(7));
+    EXPECT_TRUE((rendered.size() == 8) && (rendered.at(6) == at(6)) && (rendered.back() == at(7)));
     EXPECT_EQ(primary_counters.late_timestamp.load(), primary_late);
     EXPECT_EQ(primary_counters.early_timestamp.load(), primary_early);
 
@@ -856,14 +857,14 @@ TEST(listener_two_interfaces, a_redundant_pair_renders_each_avtpdu_once_from_whi
     ls.on_stream_rx_frame(primary_talker.packet(at(8) + STEP), NOW + (PACKET * 8));
     ls.on_stream_rx_frame(secondary_talker.packet(at(9) + BEHIND + JUMP), NOW + (PACKET * 9));
     ls.on_stream_rx_frame(primary_talker.packet(at(9) + STEP), NOW + (PACKET * 9));
-    EXPECT_TRUE(rendered.size() == 10 && rendered.at(8) == at(8) && rendered.back() == at(9));
+    EXPECT_TRUE((rendered.size() == 10) && (rendered.at(8) == at(8)) && (rendered.back() == at(9)));
     EXPECT_EQ(secondary_own, own_before + 2);
 
     // The offset has caught up and the interface is usable again: the pair takes from either network.
     ls.set_interface_time_offset(1, (BEHIND + JUMP).count());
     ls.set_interface_usable(1, true);
     ls.on_stream_rx_frame(secondary_talker.packet(at(10) + BEHIND + JUMP), NOW + (PACKET * 10));
-    EXPECT_TRUE(rendered.size() == 11 && rendered.back() == at(10));
+    EXPECT_TRUE((rendered.size() == 11) && (rendered.back() == at(10)));
 }
 
 // A drain is told interface 0's gPTP time (GptpClock0). With interface 0 ahead of the stream timeline by an
@@ -908,7 +909,7 @@ TEST(listener_two_interfaces, a_drain_reads_each_port_on_its_own_time_whatever_i
     EXPECT_TRUE(port1.test_port()->inject_rx(wire).has_value());
     auto const interface_0_now = statusbar::realtime::GptpClock0::from_ns((TIMELINE + PRIMARY_AHEAD).count());
     EXPECT_EQ(ls.drain_rx(interface_0_now, net::RxTimePoint{}), 1U);
-    EXPECT_TRUE(heard.size() == 1 && heard.back() == presented);
+    EXPECT_TRUE((heard.size() == 1) && (heard.back() == presented));
     EXPECT_EQ(ls.slot_for(1)->counters.late_timestamp.load(), 0U);
     EXPECT_EQ(ls.slot_for(1)->counters.early_timestamp.load(), 0U);
 }
@@ -992,7 +993,7 @@ TEST(listener_two_interfaces, a_crf_pair_feeds_the_recovery_from_whichever_netwo
 
     ls.set_interface_time_offset(1, 3'000);  // interface 1's gPTP time is 3 us ahead of interface 0's
     ls.on_stream_rx_frame(crf_frame_at(STREAM_1, at(3) + 3'000), rx(3));
-    EXPECT_TRUE(fed.size() == 4 && fed.back() == at(3));
+    EXPECT_TRUE((fed.size() == 4) && (fed.back() == at(3)));
     // Each consumer's receive time is on the timeline of its timestamps: the pair's on interface 0's,
     // the secondary's own on interface 1's.
     EXPECT_EQ(fed_rx, rx(3).count());
@@ -1022,11 +1023,11 @@ TEST(listener_two_interfaces, a_crf_pair_feeds_the_recovery_from_whichever_netwo
     EXPECT_EQ(events(), before_hold);
     EXPECT_EQ(secondary_own, 7);
     ls.on_stream_rx_frame(crf_frame_at(STREAM_2, at(8)), rx(8));  // the primary's, the next in order
-    EXPECT_TRUE(fed.size() == 8 && fed.back() == at(8));
+    EXPECT_TRUE((fed.size() == 8) && (fed.back() == at(8)));
     EXPECT_EQ(events(), before_hold);
     ls.set_interface_usable(1, true);
     ls.on_stream_rx_frame(crf_frame_at(STREAM_1, at(9) + 1'200'000), rx(9));
-    EXPECT_TRUE(fed.size() == 9 && fed.back() == at(9));
+    EXPECT_TRUE((fed.size() == 9) && (fed.back() == at(9)));
 }
 
 // One AVTPDU with a wrong timestamp does not take a CRF pair with it: the pair takes nothing by it, counts
@@ -1065,7 +1066,7 @@ TEST(listener_two_interfaces, a_crf_pair_goes_on_after_a_stray_timestamp_and_fol
             ls.on_stream_rx_frame(crf_frame_at(STREAM_2, at(k) + offset), rx(k));
             ls.on_stream_rx_frame(crf_frame_at(STREAM_1, at(k)), rx(k));
         }
-        EXPECT_TRUE(fed.size() == 40 && fed.back() == at(39));
+        EXPECT_TRUE((fed.size() == 40) && (fed.back() == at(39)));
         EXPECT_EQ(events(), before);
 
         for (uint64_t k = 40; k < 50; ++k) {  // and then alone
@@ -1214,7 +1215,7 @@ TEST(listener_two_interfaces, an_audio_pair_goes_on_after_a_stray_presentation_t
         for (int64_t k = 3; k < 10; ++k) {
             ls.on_stream_rx_frame(one.packet(at(k) + stray), NOW + (PACKET * k));
         }
-        EXPECT_TRUE(rendered.size() == 8 && rendered.at(3) == at(5) + stray && rendered.back() == at(9) + stray);
+        EXPECT_TRUE((rendered.size() == 8) && (rendered.at(3) == (at(5) + stray)) && (rendered.back() == (at(9) + stray)));
     }
 }
 
@@ -1422,7 +1423,7 @@ TEST(listener_consume, a_timed_consumer_is_handed_the_same_times_as_nanoseconds)
     EXPECT_EQ(ls.slot_for(0)->rx_packets.load(), uint64_t{1});
     EXPECT_EQ(timed_calls, 8);     // once a channel
     EXPECT_EQ(unsigned_calls, 8);  // the other consumer is still served
-    EXPECT_TRUE(timed_pts == NOW + AHEAD);
+    EXPECT_TRUE(timed_pts == (NOW + AHEAD));
     EXPECT_TRUE(timed_period == avtp::Nanoseconds{10416});
     EXPECT_EQ(unsigned_pts, static_cast<uint64_t>((NOW + AHEAD).count()));
 
@@ -1593,7 +1594,7 @@ TEST(listener_consume, an_am824_frame_reaches_both_consumers_with_its_presentati
     EXPECT_EQ(ls.slot_for(0)->rx_bad.load(), uint64_t{0});
     EXPECT_EQ(timed_calls, 8);  // once a channel
     EXPECT_EQ(unsigned_calls, 8);
-    EXPECT_TRUE(timed_pts == NOW + AHEAD);
+    EXPECT_TRUE(timed_pts == (NOW + AHEAD));
     EXPECT_EQ(unsigned_pts, static_cast<uint64_t>((NOW + AHEAD).count()));
 
     // A frame cut short of its header is not a packet, and one for this
@@ -1705,7 +1706,7 @@ TEST(listener_media_timestamps, an_am824_inputs_timestamps_reach_its_consumer_wi
     EXPECT_EQ(seen.size(), before_tu);
     EXPECT_EQ(holds, 9);
     int64_t const past = 12 + (ListenerStreams::FREEWHEEL_AFTER_TU.count() / PACKET_NS);
-    for (int64_t k = past; k < past + 8; ++k) {  // at and past its end: timestamps flow again
+    for (int64_t k = past; k < (past + 8); ++k) {  // at and past its end: timestamps flow again
         receive(k, false);
     }
     EXPECT_TRUE(seen.size() > before_tu);
@@ -1743,7 +1744,7 @@ auto counting_consumer(int& calls) -> StreamMediaTimestampFn
 auto calls_its_consumer(ListenerStreams& ls) -> bool
 {
     auto* const slot = ls.slot_for(0);
-    if (slot == nullptr || !slot->on_media_timestamp) {
+    if ((slot == nullptr) || (!slot->on_media_timestamp)) {
         return false;
     }
     slot->on_media_timestamp(0, 0, 0, false, 1);
@@ -1837,7 +1838,7 @@ TEST(listener_clock_timestamps, an_input_of_another_kind_refuses_one_and_leaves_
     EXPECT_TRUE(t.ls.open_stream(make_aaf_spec(0)).has_value());
     EXPECT_TRUE(consumers_of(t.ls, 0).empty());
     auto const refused = t.ls.set_clock_timestamps(0, counting_clock_consumer(t.calls));
-    EXPECT_TRUE(!refused.has_value() && refused.error() == std::errc::not_supported);
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::errc::not_supported));
     t.ls.close_rx();
     EXPECT_TRUE(t.ls.open_stream(am824_input_spec()).has_value());
     EXPECT_TRUE(consumers_of(t.ls, 0) == "t");
@@ -1851,7 +1852,7 @@ TEST(listener_clock_timestamps, no_room_to_keep_another_is_an_error)
         EXPECT_TRUE(t.ls.set_clock_timestamps(index, counting_clock_consumer(t.calls)).has_value());
     }
     auto const refused = t.ls.set_clock_timestamps(MAX_ENTITY_STREAMS, counting_clock_consumer(t.calls));
-    EXPECT_TRUE(!refused.has_value() && refused.error() == std::errc::no_buffer_space);
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::errc::no_buffer_space));
     EXPECT_TRUE(t.ls.set_clock_timestamps(0, counting_clock_consumer(t.calls)).has_value());
 }
 
@@ -1871,7 +1872,7 @@ TEST(listener_clock_timestamps, the_last_consumer_set_is_the_input_s_only_one)
             auto const old_form = [&](ListenerStreams& ls) { is_crf ? crf(ls) : media(ls); };
             for (bool const typed_last : {false, true}) {
                 MediaTimestampListener t;
-                EXPECT_TRUE(!open_first || t.ls.open_stream(spec).has_value());
+                EXPECT_TRUE((!open_first) || t.ls.open_stream(spec).has_value());
                 typed_last ? old_form(t.ls) : typed(t.ls);
                 typed_last ? typed(t.ls) : old_form(t.ls);
                 EXPECT_TRUE(open_first || t.ls.open_stream(spec).has_value());
@@ -1975,7 +1976,7 @@ TEST(listener_clock_timestamps, an_am824_timestamp_is_told_as_set_media_timestam
     if (typed.size() > 8) {
         auto const lead = typed.back().event - typed.back().received;
         EXPECT_TRUE((lead > realtime::Nanoseconds{1'000'000}) && (lead < realtime::Nanoseconds{3'000'000}));
-        EXPECT_TRUE((typed.back().index > typed.front().index) && typed.back().mr && !typed.front().mr);
+        EXPECT_TRUE((typed.back().index > typed.front().index) && typed.back().mr && (!typed.front().mr));
     }
 }
 
@@ -2001,11 +2002,11 @@ TEST(listener_clock_timestamps, a_crf_pair_s_consumer_is_told_on_interface_0_s_t
     ls.on_stream_rx_frame(crf_frame_at(STREAM_2, at(0)), NOW);
     ls.on_stream_rx_frame(crf_frame_at(STREAM_1, at(0) + OFFSET), NOW);
     ls.on_stream_rx_frame(crf_frame_at(STREAM_1, at(1) + OFFSET), NOW + avtp::Nanoseconds{2'000'000});  // the second network alone
-    EXPECT_TRUE(pair.size() == 2 && own.size() == 2);
-    EXPECT_TRUE(!pair.empty() && (realtime::GptpClock0::to_ns(pair.back().event) == static_cast<int64_t>(at(1))));
-    EXPECT_TRUE(!pair.empty() && (realtime::GptpClock0::to_ns(pair.back().received) == NOW.count() + 2'000'000));
-    EXPECT_TRUE(!own.empty() && (realtime::GptpClock0::to_ns(own.back().event) == static_cast<int64_t>(at(1)) + OFFSET));
-    EXPECT_TRUE(!own.empty() && (realtime::GptpClock0::to_ns(own.back().received) == NOW.count() + 2'000'000 + OFFSET));
+    EXPECT_TRUE((pair.size() == 2) && (own.size() == 2));
+    EXPECT_TRUE((!pair.empty()) && (realtime::GptpClock0::to_ns(pair.back().event) == static_cast<int64_t>(at(1))));
+    EXPECT_TRUE((!pair.empty()) && (realtime::GptpClock0::to_ns(pair.back().received) == (NOW.count() + 2'000'000)));
+    EXPECT_TRUE((!own.empty()) && (realtime::GptpClock0::to_ns(own.back().event) == (static_cast<int64_t>(at(1)) + OFFSET)));
+    EXPECT_TRUE((!own.empty()) && (realtime::GptpClock0::to_ns(own.back().received) == (NOW.count() + 2'000'000 + OFFSET)));
 }
 
 // Milan v1.3 Table 5.6: the AM824 AVTPDU whose header the input refuses was the next of its stream all the same.
@@ -3505,7 +3506,7 @@ struct InputRecorder
         ls.set_on_input_changed([this, &ls](uint16_t const index, ListenerStreams::InputState const& state) {
             told.emplace_back(index, state);
             auto const now = ls.input_state(index).value_or(ListenerStreams::InputState{.stream_id = 1});
-            agreed = agreed && now.stream_id == state.stream_id;
+            agreed = agreed && (now.stream_id == state.stream_id);
         });
     }
     [[nodiscard]] auto last_is(uint16_t const index, uint64_t const stream_id, bool const stopped, uint64_t const format) const
@@ -3515,7 +3516,7 @@ struct InputRecorder
             return false;
         }
         auto const& [i, state] = told.back();
-        return i == index && state.stream_id == stream_id && state.stopped == stopped && state.format == format;
+        return (i == index) && (state.stream_id == stream_id) && (state.stopped == stopped) && (state.format == format);
     }
 };
 
@@ -3914,7 +3915,7 @@ TEST(listener_presentation_offset, an_offset_below_zero_is_refused_and_changes_n
     WiredSink sink;
     EXPECT_TRUE(sink.ls.set_presentation_offset(std::chrono::milliseconds{4}).has_value());
     auto const refused = sink.ls.set_presentation_offset(realtime::Nanoseconds{-1});
-    EXPECT_TRUE(!refused.has_value() && (refused.error() == std::errc::result_out_of_range));
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::errc::result_out_of_range));
     EXPECT_EQ(sink.ls.slot_for(0)->counters.margin_histogram.config().low_ns, int64_t{-2'000'000});
     EXPECT_TRUE(sink.ls.set_presentation_offset(realtime::Nanoseconds::zero()).has_value());
     EXPECT_EQ(sink.ls.slot_for(0)->counters.margin_histogram.config().low_ns, int64_t{0});

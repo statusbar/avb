@@ -531,7 +531,7 @@ struct TalkerStreams
     }
     [[nodiscard]] auto stream_stopped(uint16_t const stream_index) const noexcept -> bool
     {
-        return stream_index < stream_stopped_.size() && stream_stopped_[stream_index].load(std::memory_order_acquire);
+        return (stream_index < stream_stopped_.size()) && stream_stopped_[stream_index].load(std::memory_order_acquire);
     }
 
     /// The media clock's presentation time for @p sample_index, typed as the
@@ -934,10 +934,10 @@ struct CrfSchedule
     std::optional<uint64_t> due, uint64_t const live, uint32_t const samples, uint32_t const stride, uint64_t const span) noexcept
     -> CrfSchedule
 {
-    if (!due || *due + span <= live || live + span < *due) {
+    if ((!due) || ((*due + span) <= live) || ((live + span) < *due)) {
         due = crf_start_base(live, stride);
     }
-    if (span == 0 || *due >= live + samples) {
+    if ((span == 0) || (*due >= (live + samples))) {
         return {.send = std::nullopt, .due = due};
     }
     return {.send = *due, .due = *due + span};

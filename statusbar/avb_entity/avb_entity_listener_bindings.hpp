@@ -76,7 +76,7 @@ inline void append_line(std::string& out, char const* const line, int const leng
     auto const eol = text.find('\n');
     std::string_view line = text.substr(0, eol);
     text = (eol == std::string_view::npos) ? std::string_view{} : text.substr(eol + 1);
-    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+    while ((!line.empty()) && ((line.back() == '\r') || (line.back() == ' '))) {
         line.remove_suffix(1);
     }
     return line;
@@ -89,8 +89,8 @@ template <typename T>
 {
     char const* const end = rest.data() + rest.size();
     auto const parsed = std::from_chars(rest.data(), end, value, base);
-    bool const terminated = last ? parsed.ptr == end : (parsed.ptr != end && *parsed.ptr == ' ');
-    if (parsed.ec != std::errc{} || !terminated) {
+    bool const terminated = last ? parsed.ptr == end : ((parsed.ptr != end) && (*parsed.ptr == ' '));
+    if ((parsed.ec != std::errc{}) || (!terminated)) {
         return false;
     }
     rest.remove_prefix(static_cast<size_t>(parsed.ptr - rest.data()) + (last ? 0U : 1U));
@@ -102,7 +102,7 @@ template <typename T>
 {
     uint64_t controller = 0;
     unsigned wait = 0;
-    bool const ok = take_number(rest, controller, 16, false) && take_number(rest, wait, 10, true) && wait <= 1;
+    bool const ok = take_number(rest, controller, 16, false) && take_number(rest, wait, 10, true) && (wait <= 1);
     binding.controller_entity_id = ieee::Eui64{}.from_uint64(controller);
     binding.streaming_wait = wait == 1;
     return ok;
@@ -116,7 +116,7 @@ template <typename T>
     bool ok = take_number(line, binding.listener_unique_id, 10, false) && take_number(line, talker, 16, false) &&
         take_number(line, binding.talker_unique_id, 10, !v2);
     binding.talker_entity_id = ieee::Eui64{}.from_uint64(talker);
-    ok = ok && (!v2 || take_controller_and_wait(line, binding));
+    ok = ok && ((!v2) || take_controller_and_wait(line, binding));
     return ok ? std::optional{binding} : std::nullopt;
 }
 
@@ -189,7 +189,7 @@ template <typename T>
     if (!written.has_value()) {
         return failure(std::errc::permission_denied);
     }
-    if (!*written || std::rename(tmp.c_str(), path.c_str()) != 0) {
+    if ((!*written) || (std::rename(tmp.c_str(), path.c_str()) != 0)) {
         (void)std::remove(tmp.c_str());
         return failure(std::errc::io_error);
     }
@@ -247,7 +247,7 @@ template <typename T>
     std::optional<bool> v2{};
     while (!text.empty()) {
         auto const line = listener_bindings_detail::take_line(text);
-        bool const content = !line.empty() && line.front() != '#';
+        bool const content = (!line.empty()) && (line.front() != '#');
         auto const verdict = content ? listener_bindings_detail::take_content_line(line, v2, bindings) : std::errc{};
         if (verdict != std::errc{}) {
             return failure(verdict);

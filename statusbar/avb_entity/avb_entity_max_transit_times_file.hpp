@@ -68,7 +68,7 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
     }
     line.remove_prefix(OUTPUT_WORD.size());
     bool const ok = listener_bindings_detail::take_number(line, saved.stream_index, 10, false) &&
-        listener_bindings_detail::take_number(line, saved.offset_ns, 10, true) && saved.offset_ns <= MAX_PRESENTATION_OFFSET_NS;
+        listener_bindings_detail::take_number(line, saved.offset_ns, 10, true) && (saved.offset_ns <= MAX_PRESENTATION_OFFSET_NS);
     return ok ? std::optional{saved} : std::nullopt;
 }
 
@@ -77,7 +77,7 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
 {
     auto const saved = parse_line(line);
     bool const again = saved.has_value() && std::ranges::contains(times, saved->stream_index, &SavedMaxTransitTime::stream_index);
-    return saved.has_value() && !again && times.try_push_back(*saved) != nullptr;
+    return saved.has_value() && (!again) && (times.try_push_back(*saved) != nullptr);
 }
 
 }  // namespace max_transit_times_detail

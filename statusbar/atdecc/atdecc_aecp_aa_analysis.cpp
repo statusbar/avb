@@ -163,7 +163,7 @@ static void process_aa_tlv_read(
 
 static void process_aa_tlv_write_duplicate_check(ConversationStats& conv, uint64_t address, std::span<uint8_t const> data)
 {
-    if (address == conv.last_write_address && !data.empty() && data.size() == conv.last_write_data.size() &&
+    if ((address == conv.last_write_address) && (!data.empty()) && (data.size() == conv.last_write_data.size()) &&
         std::equal(data.begin(), data.end(), conv.last_write_data.begin())) {
         conv.duplicate_payloads++;
     }
@@ -181,11 +181,11 @@ static void process_aa_tlv_write_upload_tracking(
     uint16_t seq,
     uint64_t capture_us)
 {
-    for (auto& [skey, session] : state.upload_sessions) {
-        if (skey.controller != controller || skey.target != target) {
+    for (auto& [skey, session] : state.upload_sessions) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+        if ((skey.controller != controller) || (skey.target != target)) {
             continue;
         }
-        if (session.phase != UploadPhase::UploadAccepted && session.phase != UploadPhase::Transferring) {
+        if ((session.phase != UploadPhase::UploadAccepted) && (session.phase != UploadPhase::Transferring)) {
             continue;
         }
         if (session.phase == UploadPhase::UploadAccepted) {
@@ -291,7 +291,7 @@ void process_aa_command(
 static void check_near_timeout(AnalysisState& state, PendingCommand const& cmd, double rtt, uint64_t capture_us)
 {
     for (auto& [skey, session] : state.upload_sessions) {
-        if (skey.controller == cmd.controller && skey.target == cmd.target) {
+        if ((skey.controller == cmd.controller) && (skey.target == cmd.target)) {
             session.log_issue(
                 capture_us,
                 state.capture_start_us,
@@ -303,7 +303,7 @@ static void check_near_timeout(AnalysisState& state, PendingCommand const& cmd, 
 static void record_error_in_uploads(AnalysisState& state, PendingCommand const& cmd, uint8_t status, uint64_t capture_us)
 {
     for (auto& [skey, session] : state.upload_sessions) {
-        if (skey.controller == cmd.controller && skey.target == cmd.target) {
+        if ((skey.controller == cmd.controller) && (skey.target == cmd.target)) {
             session.log_issue(
                 capture_us, state.capture_start_us, std::format("ERROR: AA response status={}", aa_status_name(status)));
             session.phase = UploadPhase::Failed;
@@ -388,7 +388,7 @@ void process_aem_start_operation_command(AnalysisState& state, AemOperationField
 
     if (fields.op_type_or_pct == operation_type::UPLOAD) {
         handle_upload_command(state, skey, fields, capture_us);
-    } else if (fields.op_type_or_pct == operation_type::STORE || fields.op_type_or_pct == operation_type::STORE_AND_REBOOT) {
+    } else if ((fields.op_type_or_pct == operation_type::STORE) || (fields.op_type_or_pct == operation_type::STORE_AND_REBOOT)) {
         handle_store_command(state, skey, fields, capture_us);
     }
 }
@@ -453,7 +453,7 @@ void process_aem_start_operation_response(AnalysisState& state, AemOperationFiel
         } else {
             handle_upload_response_failure(it->second, fields.status, capture_us, state.capture_start_us);
         }
-    } else if (fields.op_type_or_pct == operation_type::STORE || fields.op_type_or_pct == operation_type::STORE_AND_REBOOT) {
+    } else if ((fields.op_type_or_pct == operation_type::STORE) || (fields.op_type_or_pct == operation_type::STORE_AND_REBOOT)) {
         if (fields.status == AEM_STATUS_SUCCESS) {
             handle_store_response_success(it->second, fields.op_id, fields.op_type_or_pct, capture_us, state.capture_start_us);
         } else {
@@ -490,7 +490,7 @@ void process_aem_operation_status(AnalysisState& state, AemOperationFields const
     double const pct = static_cast<double>(fields.op_type_or_pct) / 10.0;
 
     for (auto& [sk, session] : state.upload_sessions) {
-        if (session.store_operation_id != fields.op_id && session.upload_operation_id != fields.op_id) {
+        if ((session.store_operation_id != fields.op_id) && (session.upload_operation_id != fields.op_id)) {
             continue;
         }
         session.status_update_count++;

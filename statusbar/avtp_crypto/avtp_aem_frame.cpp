@@ -175,7 +175,7 @@ auto build_auth_add_key_nonce_response_frame(
 // Frame parser
 
 auto parse_aem_frame(span<uint8_t const> frame) -> std::optional<ParsedAemFrame>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (frame.size() < aem_payload_offset) {
         return std::nullopt;
     }
@@ -223,7 +223,7 @@ auto parse_aem_frame(span<uint8_t const> frame) -> std::optional<ParsedAemFrame>
         return std::nullopt;
     }
     size_t const payload_len = result.control_data_length - aem_data_length;
-    if (aem_payload_offset + payload_len > frame.size()) {
+    if ((aem_payload_offset + payload_len) > frame.size()) {
         return std::nullopt;
     }
     result.payload = frame.subspan(aem_payload_offset, payload_len);
@@ -245,7 +245,7 @@ auto extract_auth_get_nonce(ParsedAemFrame const& frame) -> std::optional<Nonce>
 
 auto extract_auth_get_nonce_response(ParsedAemFrame const& frame) -> std::optional<AuthGetNonceResponsePayload>
 {
-    if (frame.payload.size() < 2 * nonce_size) {
+    if (frame.payload.size() < (2 * nonce_size)) {
         return std::nullopt;
     }
     AuthGetNonceResponsePayload result{};
@@ -261,7 +261,7 @@ auto extract_auth_add_key_nonce_ciphertext(ParsedAemFrame const& frame) -> span<
 
 auto extract_auth_add_key_nonce_response(ParsedAemFrame const& frame) -> std::optional<AuthAddKeyNonceResponsePayload>
 {
-    if (frame.payload.size() < (2 * nonce_size) + key_id_size) {
+    if (frame.payload.size() < ((2 * nonce_size) + key_id_size)) {
         return std::nullopt;
     }
     AuthAddKeyNonceResponsePayload result{};
@@ -340,7 +340,7 @@ auto parse_eecf_frame(span<uint8_t const> frame) -> std::optional<ParsedEecfFram
     // extent, and reject a length that over-runs the frame -- otherwise padding is
     // decrypted as ciphertext, or a consumer trusting the declared length reads
     // past the buffer.
-    if (eecf_payload_offset + result.encrypted_payload_length > frame.size()) {
+    if ((eecf_payload_offset + result.encrypted_payload_length) > frame.size()) {
         return std::nullopt;
     }
     result.encrypted_payload = frame.subspan(eecf_payload_offset, result.encrypted_payload_length);
@@ -382,7 +382,7 @@ auto framed_plaintext(span<uint8_t> storage, uint64_t encryption_timestamp, span
 /// A decrypted 17.3.3 plaintext split into encryption_timestamp and encapsulated AVTPDU.
 auto split_plaintext(std::optional<span<uint8_t const>> const& plaintext) -> std::optional<EecfPlaintext>
 {
-    if (!plaintext || plaintext->size() < eecf_timestamp_size) {
+    if ((!plaintext) || (plaintext->size() < eecf_timestamp_size)) {
         return std::nullopt;
     }
     statusbar::ieee::octlet_t timestamp{};
@@ -399,7 +399,7 @@ auto eecf_ecc1_encrypt_payload(
     span<uint8_t const, p256_scalar_size> entropy) -> std::optional<span<uint8_t const>>
 {
     size_t const size = eecf_ecc1_encrypted_size(plaintext.size());
-    if (size > eecf_max_encrypted_payload_size || out.size() < size) {
+    if ((size > eecf_max_encrypted_payload_size) || (out.size() < size)) {
         return std::nullopt;
     }
 
@@ -415,7 +415,7 @@ auto eecf_ecc1_encrypt_payload(
 auto eecf_ecc1_decrypt_payload(P256PrivateKey const& sk, span<uint8_t const> encrypted_payload, span<uint8_t> plaintext_out)
     -> std::optional<span<uint8_t const>>
 {
-    if (!eecf_ecc1_payload_size_is_valid(encrypted_payload.size()) || plaintext_out.size() < encrypted_payload.size()) {
+    if ((!eecf_ecc1_payload_size_is_valid(encrypted_payload.size())) || (plaintext_out.size() < encrypted_payload.size())) {
         return std::nullopt;
     }
 
@@ -518,7 +518,7 @@ auto hpke_encrypt_payload(
     span<uint8_t const, hpke_min_ikm_size> ikm_e) -> std::optional<span<uint8_t const>>
 {
     size_t const size = plaintext.size() + S::overhead;
-    if (size > eecf_max_encrypted_payload_size || out.size() < size) {
+    if ((size > eecf_max_encrypted_payload_size) || (out.size() < size)) {
         return std::nullopt;
     }
     auto setup = hpke_setup_base_s(eecf_hpke_aead, recipient_pk, as_bytes(S::info), ikm_e);
@@ -534,14 +534,14 @@ auto hpke_decrypt_payload(
     typename S::Sk const& sk, span<uint8_t const> aad, span<uint8_t const> encrypted_payload, span<uint8_t> plaintext_out)
     -> std::optional<span<uint8_t const>>
 {
-    if (encrypted_payload.size() < S::overhead || encrypted_payload.size() > eecf_max_encrypted_payload_size ||
-        plaintext_out.size() < encrypted_payload.size() - S::overhead) {
+    if ((encrypted_payload.size() < S::overhead) || (encrypted_payload.size() > eecf_max_encrypted_payload_size) ||
+        (plaintext_out.size() < (encrypted_payload.size() - S::overhead))) {
         return std::nullopt;
     }
     auto context = hpke_setup_base_r(eecf_hpke_aead, encrypted_payload.template first<S::enc_size>(), sk, as_bytes(S::info));
     auto const plaintext = plaintext_out.first(encrypted_payload.size() - S::overhead);
     span_copy(plaintext, encrypted_payload.subspan(S::enc_size, plaintext.size()));
-    if (!context || !hpke_open(*context, aad, plaintext, encrypted_payload.template last<hpke_tag_size>())) {
+    if ((!context) || (!hpke_open(*context, aad, plaintext, encrypted_payload.template last<hpke_tag_size>()))) {
         return std::nullopt;
     }
     return plaintext;

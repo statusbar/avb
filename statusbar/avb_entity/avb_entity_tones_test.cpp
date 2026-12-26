@@ -155,7 +155,7 @@ TEST(tones_entity, a_wake_tells_the_kit_its_gptp_time)
         sm::TimePoint{std::chrono::seconds{1}}, realtime::MonotonicRawClock::time_point{std::chrono::seconds{1}});
     auto const told = (*entity)->kit().last_gptp_wake();
     auto const wake = MediaGptpClock::from_ns(1'000'000'000);
-    EXPECT_TRUE(told.has_value() && (*told >= wake) && (*told < wake + std::chrono::milliseconds{1}));
+    EXPECT_TRUE(told.has_value() && (*told >= wake) && (*told < (wake + std::chrono::milliseconds{1})));
 }
 
 /// The due times of @p blob's entity over 100 packets: see the test below.
@@ -175,7 +175,7 @@ void expect_packets_due_125_us_apart(std::vector<uint8_t> const& blob)
         EXPECT_TRUE(due.has_value());
         auto const step = (due.value_or(time) - time).count();
         int64_t const packets = k == 0 ? 2 : 1;
-        EXPECT_TRUE(step >= (packets * 125'000) - 1 && step <= (packets * 125'000) + 1);
+        EXPECT_TRUE((step >= ((packets * 125'000) - 1)) && (step <= ((packets * 125'000) + 1)));
         time = due.value_or(time);
     }
 }
@@ -196,7 +196,7 @@ TEST(tones_entity, the_sample_rate_and_a_packets_samples_come_from_the_model)
     auto const at_96k = AvbEntityTones::create(tones_config());
     auto const at_48k = AvbEntityTones::create(tones_config(tones_48k_blob()));
     EXPECT_TRUE(at_96k.has_value() && at_48k.has_value());
-    if (!at_96k.has_value() || !at_48k.has_value()) {
+    if ((!at_96k.has_value()) || (!at_48k.has_value())) {
         return;
     }
     EXPECT_EQ((*at_96k)->sample_rate_hz(), uint32_t{96'000});
@@ -222,8 +222,9 @@ TEST(tones_entity, the_plan_gives_every_stream_the_models_rate)
     EXPECT_EQ(plan->sample_rate_hz, uint32_t{48'000});
     for (auto const* const specs : {&plan->talker_specs, &plan->listener_specs}) {
         for (auto const& stream : *specs) {
-            EXPECT_TRUE(stream.format.kind != StreamKind::aaf || stream.format.sample_rate_hz == 48'000);
-            EXPECT_TRUE(stream.format.kind != StreamKind::crf || stream.format.crf_base_frequency_hz == AUDIO_CRF_BASE_FREQUENCY);
+            EXPECT_TRUE((stream.format.kind != StreamKind::aaf) || (stream.format.sample_rate_hz == 48'000));
+            EXPECT_TRUE(
+                (stream.format.kind != StreamKind::crf) || (stream.format.crf_base_frequency_hz == AUDIO_CRF_BASE_FREQUENCY));
         }
     }
 }
@@ -271,7 +272,7 @@ TEST(tones_entity, the_audio_entity_refuses_the_48k_model)
 {
     auto const entity = AvbEntityAudioIO::create(tones_config(tones_48k_blob()));
     EXPECT_FALSE(entity.has_value());
-    EXPECT_TRUE(!entity.has_value() && entity.error() == std::make_error_code(std::errc::invalid_argument));
+    EXPECT_TRUE((!entity.has_value()) && (entity.error() == std::make_error_code(std::errc::invalid_argument)));
 }
 
 // A tone at 48 kHz is the frequency asked for: f Hz crosses zero upward 10 f times, give or take
@@ -288,7 +289,7 @@ TEST(tones_entity, a_tone_at_48k_is_the_frequency_asked_for)
     for (int n = 0; n < 480'000; ++n) {
         store_tone_frame(bank(), now);
         for (size_t tone = 0; tone < ToneBank::TONES; ++tone) {
-            rising[tone] += last[tone] < 0.0F && now[tone] >= 0.0F ? 1U : 0U;
+            rising[tone] += (last[tone] < 0.0F) && (now[tone] >= 0.0F) ? 1U : 0U;
         }
         last = now;
     }
@@ -305,7 +306,7 @@ TEST(tones_entity, a_crf_cadence_no_stream_can_have_is_refused)
     c.crf_timestamps_per_packet = 0;
     auto const entity = AvbEntityTones::create(std::move(c));
     EXPECT_FALSE(entity.has_value());
-    EXPECT_TRUE(!entity.has_value() && entity.error() == std::make_error_code(std::errc::invalid_argument));
+    EXPECT_TRUE((!entity.has_value()) && (entity.error() == std::make_error_code(std::errc::invalid_argument)));
 }
 
 // The tones model's 24 tone controls are taken: a frequency, a gain and a mute for each of eight tones.

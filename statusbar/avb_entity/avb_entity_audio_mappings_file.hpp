@@ -76,7 +76,7 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
 [[nodiscard]] inline auto take_direction(std::string_view& rest) -> std::optional<uint16_t>
 {
     bool const input = rest.starts_with(INPUT_WORD);
-    if (!input && !rest.starts_with(OUTPUT_WORD)) {
+    if ((!input) && (!rest.starts_with(OUTPUT_WORD))) {
         return std::nullopt;
     }
     rest.remove_prefix(input ? INPUT_WORD.size() : OUTPUT_WORD.size());
@@ -98,9 +98,9 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
 {
     auto const port = take_port(rest, true);
     bool const again = port.has_value() && std::ranges::any_of(saved, [&port](SavedPortMappings const& have) {
-                           return have.port_type == port->port_type && have.port_index == port->port_index;
+                           return (have.port_type == port->port_type) && (have.port_index == port->port_index);
                        });
-    if (!port.has_value() || again || saved.size() >= MAX_SAVED_MAPPED_PORTS) {
+    if ((!port.has_value()) || again || (saved.size() >= MAX_SAVED_MAPPED_PORTS)) {
         return false;
     }
     saved.push_back(*port);
@@ -123,9 +123,9 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
 {
     auto const port = take_port(rest, false);
     auto const mapping = port.has_value() ? take_mapping(rest) : std::nullopt;
-    bool const of_last = mapping.has_value() && !saved.empty() && saved.back().port_type == port->port_type &&
-        saved.back().port_index == port->port_index;
-    if (!of_last || saved.back().mappings.size() >= MAX_SAVED_PORT_MAPPINGS) {
+    bool const of_last = mapping.has_value() && (!saved.empty()) && (saved.back().port_type == port->port_type) &&
+        (saved.back().port_index == port->port_index);
+    if ((!of_last) || (saved.back().mappings.size() >= MAX_SAVED_PORT_MAPPINGS)) {
         return false;
     }
     saved.back().mappings.push_back(*mapping);

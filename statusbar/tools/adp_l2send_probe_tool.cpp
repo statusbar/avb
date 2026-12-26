@@ -107,7 +107,7 @@ auto parse_mac(std::string_view s, std::array<uint8_t, 6>& out) -> bool
 }
 
 auto build_arg_specs(Config& c) -> statusbar::args::ArgumentSpecs
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     statusbar::args::ArgumentSpecs specs;
     specs.add_device("interface", "Network interface (e.g. eth0) [required]", "", [&](auto v) { c.interface = std::string{v}; });
     specs.add<int>("bypass", "Set PACKET_QDISC_BYPASS (0|1)", c.bypass, [&](auto v) { c.bypass = v; });
@@ -117,7 +117,7 @@ auto build_arg_specs(Config& c) -> statusbar::args::ArgumentSpecs
     specs.add<int>("pad", "Pad frame to 60 bytes / runt fix (0|1)", c.pad, [&](auto v) { c.pad = v; });
     specs.add<int>("payload-len", "ADPDU bytes to send (runt test)", c.payload_len, [&](auto v) { c.payload_len = v; });
     specs.add<std::string>("dest", "Destination MAC aa:bb:.. (default ATDECC mcast)", "", [&](auto v) {
-        if (!v.empty() && !parse_mac(v, c.dest)) {
+        if ((!v.empty()) && (!parse_mac(v, c.dest))) {
             statusbar::throw_or_abort(std::errc::invalid_argument, "invalid --dest MAC");
         }
     });
@@ -187,7 +187,7 @@ auto sample_tx(std::string const& iface) -> TxStats
 
 void print_tx_delta(TxStats const& before, TxStats const& after)
 {
-    auto d = [](long long a, long long b) { return (a < 0 || b < 0) ? -1 : (b - a); };
+    auto d = [](long long a, long long b) { return ((a < 0) || (b < 0)) ? -1 : (b - a); };
     std::printf(
         "  driver /sys counters delta: tx_packets=%+lld tx_bytes=%+lld tx_dropped=%+lld "
         "tx_errors=%+lld tx_carrier_errors=%+lld tx_fifo_errors=%+lld\n",
@@ -233,16 +233,16 @@ auto build_adpdu(std::array<uint8_t, 6> const& src_mac) -> std::array<uint8_t, A
 void hexdump(std::span<uint8_t const> b)
 {
     for (size_t i = 0; i < b.size(); ++i) {
-        std::printf("%02x%s", b[i], ((i + 1) % 16 == 0) ? "\n" : " ");
+        std::printf("%02x%s", b[i], (((i + 1) % 16) == 0) ? "\n" : " ");
     }
-    if (b.size() % 16 != 0) {
+    if ((b.size() % 16) != 0) {
         std::printf("\n");
     }
 }
 
 // One probe run with a specific bypass setting. Returns 0 on success.
 auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac, bool bypass) -> int
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     std::printf("\n=== run: PACKET_QDISC_BYPASS=%d bind=%d ===\n", bypass ? 1 : 0, cfg.bind_sock);
 
     int const fd = ::socket(AF_PACKET, SOCK_RAW, htons(cfg.ethertype));
@@ -296,7 +296,7 @@ auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac
     frame.insert(frame.end(), adpdu.begin(), adpdu.begin() + static_cast<long>(payload_len));
 
     bool const is_runt = frame.size() < MIN_ETH_PAYLOAD;
-    if (cfg.pad != 0 && is_runt) {
+    if ((cfg.pad != 0) && is_runt) {
         frame.resize(MIN_ETH_PAYLOAD, 0);
         std::printf("  padded runt frame up to %zu bytes\n", frame.size());
     }
@@ -323,7 +323,7 @@ auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac
             ++ok;
             std::printf("  [%d] sendto OK (%zd bytes)\n", i, n);
         }
-        if (i + 1 < cfg.count && cfg.interval_ms > 0) {
+        if (((i + 1) < cfg.count) && (cfg.interval_ms > 0)) {
             std::this_thread::sleep_for(std::chrono::milliseconds{cfg.interval_ms});
         }
     }
@@ -334,8 +334,8 @@ auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac
 
     std::printf("  sendto: %d ok, %d failed (of %d)\n", ok, fail, cfg.count);
     print_tx_delta(before, after);
-    long long const dpkts = (before.packets < 0 || after.packets < 0) ? -1 : (after.packets - before.packets);
-    if (dpkts >= 0 && ok > 0) {
+    long long const dpkts = ((before.packets < 0) || (after.packets < 0)) ? -1 : (after.packets - before.packets);
+    if ((dpkts >= 0) && (ok > 0)) {
         if (dpkts >= ok) {
             std::printf("  => driver counted >= our sends as TX'd. If tcpdump saw nothing, loss is past the counter "
                         "(offload/HW/switch).\n");
@@ -353,7 +353,7 @@ auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac
 // counting how many came from cfg.from (if set). Run on a host on the same
 // switch as the sender to confirm whether the sender's frames hit the wire.
 auto run_listen(Config const& cfg, int ifindex) -> int
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     int const fd = ::socket(AF_PACKET, SOCK_RAW, htons(cfg.ethertype));
     if (fd < 0) {
         std::printf("  socket() FAILED errno=%d (%s) — need CAP_NET_RAW?\n", errno, std::strerror(errno));
@@ -405,7 +405,7 @@ auto run_listen(Config const& cfg, int ifindex) -> int
             continue;  // timeout or runt
         }
         ++total;
-        bool const match = cfg.from_set && std::memcmp(&buf[6], cfg.from.data(), 6) == 0;
+        bool const match = cfg.from_set && (std::memcmp(&buf[6], cfg.from.data(), 6) == 0);
         if (match) {
             ++from_match;
         }

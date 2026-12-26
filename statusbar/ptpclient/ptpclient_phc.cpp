@@ -29,7 +29,7 @@ auto narrowest_bracket(std::span<PhcBracket const> const brackets) noexcept -> s
     std::optional<PhcReading> best;
     for (PhcBracket const& b : brackets) {
         int64_t const width = b.after_ns - b.before_ns;
-        if (width < 0 || (best && width >= best->width_ns)) {
+        if ((width < 0) || (best && (width >= best->width_ns))) {
             continue;
         }
         best = PhcReading{.raw_ns = b.before_ns + (width / 2), .phc_ns = b.phc_ns, .width_ns = width};
@@ -42,7 +42,7 @@ auto cross_timestamp(PhcReading const& first0, PhcReading const& phcd, PhcReadin
 {
     int64_t const span = second0.raw_ns - first0.raw_ns;
     int64_t const into = phcd.raw_ns - first0.raw_ns;
-    if (span <= 0 || into < 0 || into > span) {
+    if ((span <= 0) || (into < 0) || (into > span)) {
         return failure(std::errc::invalid_argument);
     }
     auto const advance = static_cast<__int128>(second0.phc_ns - first0.phc_ns) * into / span;
@@ -223,7 +223,7 @@ static_assert(sizeof(clockid_t) == sizeof(unsigned int));
 
 auto PhcDevice::open(std::string_view const path, PhcDeviceConfig const config) -> StatusValue<PhcDevice>
 {
-    if (path.empty() || config.samples < 1 || config.samples > MAX_SAMPLES) {
+    if (path.empty() || (config.samples < 1) || (config.samples > MAX_SAMPLES)) {
         return failure(std::errc::invalid_argument);
     }
     FileDescriptor fd{::open(std::string{path}.c_str(), (config.writable ? O_RDWR : O_RDONLY) | O_CLOEXEC)};
@@ -238,7 +238,7 @@ auto PhcDevice::open(std::string_view const path, PhcDeviceConfig const config) 
 void PhcDevice::probe_read_method() noexcept
 {
     ptp_clock_caps caps{};
-    bool const cross = ::ioctl(fd_.get(), PTP_CLOCK_GETCAPS, &caps) == 0 && caps.cross_timestamping != 0;
+    bool const cross = (::ioctl(fd_.get(), PTP_CLOCK_GETCAPS, &caps) == 0) && (caps.cross_timestamping != 0);
     extended_ = read_extended(fd_.get(), 1).has_value();
     if (config_.allow_precise && cross && read_precise(fd_.get())) {
         method_ = PhcReadMethod::precise;
@@ -255,7 +255,7 @@ auto PhcDevice::read() const noexcept -> StatusValue<PhcReading>
         }
     }
     if (extended_) {
-        if (auto reading = read_extended(fd_.get(), config_.samples); reading || method_ == PhcReadMethod::extended) {
+        if (auto reading = read_extended(fd_.get(), config_.samples); reading || (method_ == PhcReadMethod::extended)) {
             return reading;
         }
     }

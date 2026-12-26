@@ -59,7 +59,7 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
 [[nodiscard]] inline auto take_direction(std::string_view& line) -> std::optional<uint16_t>
 {
     bool const input = line.starts_with(INPUT_WORD);
-    if (!input && !line.starts_with(OUTPUT_WORD)) {
+    if ((!input) && (!line.starts_with(OUTPUT_WORD))) {
         return std::nullopt;
     }
     line.remove_prefix(input ? INPUT_WORD.size() : OUTPUT_WORD.size());
@@ -122,7 +122,7 @@ inline constexpr std::string_view OUTPUT_WORD = "output ";
     bool seen_magic = false;
     while (!text.empty()) {
         auto const line = listener_bindings_detail::take_line(text);
-        bool const content = !line.empty() && line.front() != '#';
+        bool const content = (!line.empty()) && (line.front() != '#');
         auto const verdict = content ? stream_formats_detail::take_content_line(line, seen_magic, formats) : std::errc{};
         if (verdict != std::errc{}) {
             return failure(verdict);

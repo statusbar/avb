@@ -336,7 +336,7 @@ TEST(aaf_sample_convert_32, rounded_matches_reference)
     uint64_t mismatches = 0;
     uint32_t first_bad_bits = 0;
     auto const check = [&](float const f) {
-        if (!std::isnan(f) && float_to_aaf_int32_rounded(f) != float_to_aaf_int32(f)) {
+        if ((!std::isnan(f)) && (float_to_aaf_int32_rounded(f) != float_to_aaf_int32(f))) {
             first_bad_bits = mismatches == 0 ? std::bit_cast<uint32_t>(f) : first_bad_bits;
             ++mismatches;
         }
@@ -1165,7 +1165,7 @@ TEST(aaf_codec_lanes, encode_writes_what_encode_aaf_sample_writes)
                 auto const lanes = codec_samples(channels * samples);
                 std::vector<uint8_t> batch(channels * samples * aaf_bytes_per_sample(format), 0xEE);
                 size_t const written = encode_aaf_lanes(lanes, static_cast<uint16_t>(channels), samples, format, batch);
-                wrong += written == batch.size() && batch == encoded_one_by_one(lanes, channels, samples, format) ? 0U : 1U;
+                wrong += (written == batch.size()) && (batch == encoded_one_by_one(lanes, channels, samples, format)) ? 0U : 1U;
             }
         }
     }

@@ -12,14 +12,14 @@ namespace {
 
 [[nodiscard]] constexpr auto is_listener_command(uint8_t const message_type) noexcept -> bool
 {
-    return message_type == ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND || message_type == ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND ||
-        message_type == ACMP_MESSAGE_TYPE_GET_RX_STATE_COMMAND;
+    return (message_type == ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND) || (message_type == ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND) ||
+        (message_type == ACMP_MESSAGE_TYPE_GET_RX_STATE_COMMAND);
 }
 
 /// The two commands BIND_STREAM and UNBIND_STREAM stand for (Milan v1.3 Table 5.22).
 [[nodiscard]] constexpr auto is_binding_command(uint8_t const message_type) noexcept -> bool
 {
-    return message_type == ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND || message_type == ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND;
+    return (message_type == ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND) || (message_type == ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND);
 }
 
 /// A seed no two entities share and that is never zero (xorshift's fixed point).
@@ -61,14 +61,14 @@ auto NanoAvbMilanAcmpTalker::source_for(uint16_t const stream_index) const -> at
     }
     return atdecc::MilanTalkerSource{
         .stream = stream,
-        .dest_mac_valid = !dest_mac_valid_ || dest_mac_valid_(stream_index),
+        .dest_mac_valid = (!dest_mac_valid_) || dest_mac_valid_(stream_index),
         .registering_failed = registering_failed_ && registering_failed_(stream_index)};
 }
 
 void NanoAvbMilanAcmpTalker::report_probe(AcmpCommandResponse const& cmd, TimePoint const event_time)
 {
     bool const is_probe = cmd.message_type() == ACMP_MESSAGE_TYPE_CONNECT_TX_COMMAND;
-    if (is_probe && callbacks_.on_probe && get_stream(cmd.talker_unique_id.get()) != nullptr) {
+    if (is_probe && callbacks_.on_probe && (get_stream(cmd.talker_unique_id.get()) != nullptr)) {
         callbacks_.on_probe(cmd.talker_unique_id.get(), event_time);
     }
 }
@@ -145,7 +145,7 @@ void NanoAvbMilanAcmpListener::note_sink_vlan(uint16_t const index, uint16_t con
     auto const before = sink_vlans(avb_interface);
     sink_vlan_[index] = vlan_id;
     auto const vlans = sink_vlans(avb_interface);
-    if (vlans != before && on_sink_vlans_changed_) {
+    if ((vlans != before) && on_sink_vlans_changed_) {
         on_sink_vlans_changed_(vlans, now, avb_interface);
     }
 }
@@ -156,7 +156,7 @@ auto NanoAvbMilanAcmpListener::sink_vlans(uint16_t const avb_interface) const ->
     for (uint16_t index = 0; index < sink_vlan_.size(); ++index) {
         uint16_t const vlan_id = sink_vlan_[index];
         bool const here = sink_interface(index) == avb_interface;
-        if (here && vlan_id != 0 && std::ranges::find(vlans, vlan_id) == vlans.end()) {
+        if (here && (vlan_id != 0) && (std::ranges::find(vlans, vlan_id) == vlans.end())) {
             vlans.push_back(vlan_id);
         }
     }
@@ -225,7 +225,7 @@ void NanoAvbMilanAcmpListener::restart(TimePoint const now)
 auto NanoAvbMilanAcmpListener::receive_controller_command(
     AcmpCommandResponse const& cmd, TimePoint const event_time, std::optional<atdecc::MilanHeardAdvertisement> const& heard) -> bool
 {
-    if (cmd.listener_entity_id != env_.my_id || !is_listener_command(cmd.message_type())) {
+    if ((cmd.listener_entity_id != env_.my_id) || (!is_listener_command(cmd.message_type()))) {
         return false;
     }
     treat_controller_command(cmd, event_time, heard);
@@ -238,7 +238,7 @@ auto NanoAvbMilanAcmpListener::receive_mvu_binding_command(
     Respond const& respond,
     std::optional<atdecc::MilanHeardAdvertisement> const& heard) -> bool
 {
-    if (cmd.listener_entity_id != env_.my_id || !is_binding_command(cmd.message_type())) {
+    if ((cmd.listener_entity_id != env_.my_id) || (!is_binding_command(cmd.message_type()))) {
         return false;
     }
     mvu_respond_ = &respond;
@@ -257,7 +257,7 @@ void NanoAvbMilanAcmpListener::treat_controller_command(
         return;
     }
     found->on_command(cmd, is_locked_out(cmd.controller_entity_id), event_time);
-    if (heard.has_value() && cmd.message_type() == ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND) {
+    if (heard.has_value() && (cmd.message_type() == ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND)) {
         auto const own = gptp_state_ ? gptp_state_(sink_interface(cmd.listener_unique_id.get())) : atdecc::MilanGptpState{};
         found->on_advertisement_heard_earlier(heard->adp, own, heard->valid_until, event_time);
     }
@@ -265,7 +265,7 @@ void NanoAvbMilanAcmpListener::treat_controller_command(
 
 auto NanoAvbMilanAcmpListener::receive_talker_response(AcmpCommandResponse const& resp, TimePoint const event_time) -> bool
 {
-    if (resp.message_type() != ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE || resp.listener_entity_id != env_.my_id) {
+    if ((resp.message_type() != ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE) || (resp.listener_entity_id != env_.my_id)) {
         return false;
     }
     auto* found = mutable_sink(resp.listener_unique_id.get());
@@ -309,7 +309,7 @@ void NanoAvbMilanAcmpListener::on_srp_changed(TimePoint const now)
 auto NanoAvbMilanAcmpListener::set_streaming_wait(uint16_t const stream_index, bool const wait) -> bool
 {
     auto* const found = mutable_sink(stream_index);
-    return found != nullptr && found->set_streaming_wait(wait);
+    return (found != nullptr) && found->set_streaming_wait(wait);
 }
 
 void NanoAvbMilanAcmpListener::tick(TimePoint const now)
@@ -334,7 +334,7 @@ auto NanoAvbMilanAcmpListener::next_deadline() const noexcept -> std::optional<T
     std::optional<TimePoint> earliest{};
     for (auto const& each : sinks_) {
         auto const next = each.next_deadline();
-        if (next.has_value() && (!earliest.has_value() || *next < *earliest)) {
+        if (next.has_value() && ((!earliest.has_value()) || (*next < *earliest))) {
             earliest = next;
         }
     }

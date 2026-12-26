@@ -77,7 +77,7 @@ auto served_entity(AvbEntityAm824IO& entity) -> atdecc::aem::DescriptorEntity
     auto const resp = entity.components().aem_handler.handle_command(header, cmd, buf);
     atdecc::aem::DescriptorEntity desc{};
     constexpr size_t hdr = atdecc::aem::AemReadDescriptorResponsePayload::LENGTH;
-    if (resp.status == atdecc::AEM_STATUS_SUCCESS && resp.size > hdr) {
+    if ((resp.status == atdecc::AEM_STATUS_SUCCESS) && (resp.size > hdr)) {
         span_load_padded(desc, std::span<uint8_t const>{buf.data() + hdr, resp.size - hdr});
     }
     return desc;
@@ -240,7 +240,7 @@ TEST(am824_io_sm, link_down_after_up)
     auto state_after_up = (*result)->state_string();
     (*result)->on_link_down(now);
     auto state_after_down = (*result)->state_string();
-    EXPECT_TRUE(state_after_down != state_after_up || state_after_down == "Down");
+    EXPECT_TRUE((state_after_down != state_after_up) || (state_after_down == "Down"));
 }
 
 TEST(am824_io_sm, timeout_does_not_crash)
@@ -470,7 +470,7 @@ TEST(am824_io_audio, callback_receives_filtered_data)
     EXPECT_EQ(captured_samples.size(), AvbEntityAm824IO::SAMPLES_PER_PACKET * 8U);
     float max_abs = 0.0f;
     for (auto s : captured_samples) {
-        EXPECT_TRUE(s >= -1.0f && s <= 1.0f);  // bounded
+        EXPECT_TRUE((s >= -1.0f) && (s <= 1.0f));  // bounded
         max_abs = std::max(max_abs, std::abs(s));
     }
     EXPECT_TRUE(max_abs > 0.0f);  // not silence

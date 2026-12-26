@@ -136,7 +136,7 @@ class MvuSender : public net::Pollable
         Eui48 dest_mac{};
         while (true) {
             auto const result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             dispatch_frame(now_ns, src_mac, {payload_buf_.data(), static_cast<size_t>(*result)});
@@ -199,7 +199,7 @@ class MvuSender : public net::Pollable
 
     void receive_aecp(std::span<uint8_t const> const payload)
     {
-        auto const answer = sends_ > 0 && !done_ ? mvu_answer_to(request_, payload) : std::nullopt;
+        auto const answer = (sends_ > 0) && (!done_) ? mvu_answer_to(request_, payload) : std::nullopt;
         if (!answer) {
             return;
         }
@@ -213,7 +213,7 @@ class MvuSender : public net::Pollable
             send(now_ns);
             return;
         }
-        if (now_ns - start_ns_ > DISCOVERY_TIMEOUT_NS) {
+        if ((now_ns - start_ns_) > DISCOVERY_TIMEOUT_NS) {
             std::print("[mvu] no ADP from {}: nothing sent\n", to_string(config_.target_entity_id).view());
             finish(EXIT_NO_ANSWER);
         }
@@ -348,10 +348,10 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
 /// What @p config lacks to be sent, empty when nothing.
 auto missing(Config const& config) -> std::string_view
 {
-    if (config.interface_name.empty() || !config.target_entity_id.is_set()) {
+    if (config.interface_name.empty() || (!config.target_entity_id.is_set())) {
         return "--interface and --target-entity-id are required";
     }
-    if (config.command == "bind" && !config.talker_entity_id.is_set()) {
+    if ((config.command == "bind") && (!config.talker_entity_id.is_set())) {
         return "--command=bind needs --talker-entity-id";
     }
     return {};

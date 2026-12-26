@@ -78,7 +78,7 @@ class PortAnnounceReceive
     /// if this Announce introduced a new grandmaster identity (useful
     /// for firing an on_grandmaster_change observer callback).
     auto on_announce(AnnounceMessage const& msg) noexcept -> bool
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (state_ == State::Discard) {
             return false;
         }
@@ -96,7 +96,7 @@ class PortAnnounceReceive
         info.source_port_identity = msg.header.source_port_identity;
         info.log_message_interval = static_cast<int8_t>(msg.header.log_message_interval);
 
-        bool const gm_changed = !had_previous || !(info.identity == previous_id);
+        bool const gm_changed = (!had_previous) || (!(info.identity == previous_id));
         latched_ = info;
         state_ = State::Latched;
         return gm_changed;

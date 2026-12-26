@@ -44,7 +44,7 @@ void TimerScheduler::start_leave(TimePoint now) noexcept
 
 void TimerScheduler::start_leave_at(TimePoint deadline) noexcept
 {
-    if (!leave_.has_value() || deadline < *leave_) {
+    if ((!leave_.has_value()) || (deadline < *leave_)) {
         leave_ = deadline;
     }
 }
@@ -92,10 +92,10 @@ void TimerScheduler::arm_periodic(TimePoint now) noexcept
 //
 
 auto TimerScheduler::next_deadline() const noexcept -> TimePoint
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto earliest = TimePoint::max();
     auto consider = [&earliest](std::optional<TimePoint> const& t) {
-        if (t.has_value() && *t < earliest) {
+        if (t.has_value() && (*t < earliest)) {
             earliest = *t;
         }
     };
@@ -109,19 +109,19 @@ auto TimerScheduler::next_deadline() const noexcept -> TimePoint
 auto TimerScheduler::tick(TimePoint now) noexcept -> Expired
 {
     Expired e{};
-    if (join_.has_value() && *join_ <= now) {
+    if (join_.has_value() && (*join_ <= now)) {
         e.join = true;
         join_.reset();
     }
-    if (leave_.has_value() && *leave_ <= now) {
+    if (leave_.has_value() && (*leave_ <= now)) {
         e.leave = true;
         leave_.reset();
     }
-    if (leaveall_.has_value() && *leaveall_ <= now) {
+    if (leaveall_.has_value() && (*leaveall_ <= now)) {
         e.leaveall = true;
         leaveall_.reset();
     }
-    if (periodic_.has_value() && *periodic_ <= now) {
+    if (periodic_.has_value() && (*periodic_ <= now)) {
         e.periodic = true;
         periodic_.reset();
     }

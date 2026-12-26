@@ -68,13 +68,13 @@ class Model final : public AemEntityHandler
     }
     auto on_get_stream_port(DescriptorId id, DescriptorStreamPort& desc) -> bool override
     {
-        if (id.ref.descriptor_type == DESCRIPTOR_STREAM_PORT_OUTPUT && id.ref.descriptor_index == 0) {
+        if ((id.ref.descriptor_type == DESCRIPTOR_STREAM_PORT_OUTPUT) && (id.ref.descriptor_index == 0)) {
             desc.number_of_clusters = uint16_t{2};
             desc.base_cluster = uint16_t{6};
             desc.port_flags = output_flags;
             return true;
         }
-        if (id.ref.descriptor_type != DESCRIPTOR_STREAM_PORT_INPUT || id.ref.descriptor_index > 2) {
+        if ((id.ref.descriptor_type != DESCRIPTOR_STREAM_PORT_INPUT) || (id.ref.descriptor_index > 2)) {
             return false;
         }
         std::array<uint16_t, 3> const base{0, 4, 5};
@@ -90,7 +90,7 @@ class Model final : public AemEntityHandler
             return false;
         }
         bool const wide = id.ref.descriptor_index == 4;
-        bool const second = id.ref.configuration_index == 1 && second_configuration_wide != 0;
+        bool const second = (id.ref.configuration_index == 1) && (second_configuration_wide != 0);
         desc.channel_count = static_cast<uint16_t>(wide ? (second ? second_configuration_wide : 200) : 1);
         return true;
     }
@@ -98,14 +98,14 @@ class Model final : public AemEntityHandler
     {
         bool const output = id.ref.descriptor_type == DESCRIPTOR_STREAM_OUTPUT;
         auto const& formats = output ? output_formats : input_formats;
-        if ((!output && id.ref.descriptor_type != DESCRIPTOR_STREAM_INPUT) || id.ref.descriptor_index >= formats.size()) {
+        if (((!output) && (id.ref.descriptor_type != DESCRIPTOR_STREAM_INPUT)) || (id.ref.descriptor_index >= formats.size())) {
             return false;
         }
         desc.current_format.from_uint64(formats.at(id.ref.descriptor_index));
-        if (!output && input_peers && id.ref.descriptor_index < 2) {
+        if ((!output) && input_peers && (id.ref.descriptor_index < 2)) {
             (void)desc.push_redundant_stream(static_cast<uint16_t>(1 - id.ref.descriptor_index));
         }
-        if (output && id.ref.descriptor_index == 0) {
+        if (output && (id.ref.descriptor_index == 0)) {
             (void)desc.push_stream_format(Eui64{}.from_uint64(AAF_4CH_48K));
             (void)desc.push_stream_format(Eui64{}.from_uint64(AAF_8CH_96K));
         }
@@ -116,18 +116,18 @@ class Model final : public AemEntityHandler
     /// change of its own.
     auto on_set_descriptor_value(uint16_t const command_type, DescriptorId id, std::span<uint8_t const> value) -> uint8_t override
     {
-        if (command_type == AEM_COMMAND_SET_STREAM_FORMAT && value.size() >= 8) {
+        if ((command_type == AEM_COMMAND_SET_STREAM_FORMAT) && (value.size() >= 8)) {
             ieee::octlet_t word{};
             span_load(word, value.first(8));
             auto& formats = id.ref.descriptor_type == DESCRIPTOR_STREAM_OUTPUT ? output_formats : input_formats;
             formats.at(id.ref.descriptor_index) = word.get();
         }
-        if (command_type == AEM_COMMAND_SET_SAMPLING_RATE && value.size() >= 4) {
+        if ((command_type == AEM_COMMAND_SET_SAMPLING_RATE) && (value.size() >= 4)) {
             ieee::quadlet_t rate{};
             span_load(rate, value.first(4));
             unit_rate = rate.get();
         }
-        if (aem != nullptr && !added_on_set.empty()) {
+        if ((aem != nullptr) && (!added_on_set.empty())) {
             (void)aem->apply_local_audio_mappings(DESCRIPTOR_STREAM_PORT_INPUT, 0, added_on_set, {});
         }
         return AEM_STATUS_SUCCESS;
@@ -275,7 +275,7 @@ struct Bench
     {
         int n = 0;
         for (auto const& s : sent) {
-            n += (s.header.is_unsolicited() && s.header.command_code() == type && s.dest == dest) ? 1 : 0;
+            n += (s.header.is_unsolicited() && (s.header.command_code() == type) && (s.dest == dest)) ? 1 : 0;
         }
         return n;
     }
@@ -376,8 +376,8 @@ TEST(nanoavb_audio_map, partitions_of_176_cluster_channels)
     EXPECT_EQ(p0.number_of_maps, uint16_t{2});
     EXPECT_EQ(p0.mappings.size(), size_t{176});
     EXPECT_EQ(p1.mappings.size(), size_t{24});
-    EXPECT_TRUE(p0.mappings.front() == m(0, 0, 0, 0) && p0.mappings.back() == m(0, 175 % 4, 0, 175));
-    EXPECT_TRUE(p1.mappings.front() == m(0, 176 % 4, 0, 176) && p1.mappings.back() == m(0, 199 % 4, 0, 199));
+    EXPECT_TRUE((p0.mappings.front() == m(0, 0, 0, 0)) && (p0.mappings.back() == m(0, 175 % 4, 0, 175)));
+    EXPECT_TRUE((p1.mappings.front() == m(0, 176 % 4, 0, 176)) && (p1.mappings.back() == m(0, 199 % 4, 0, 199)));
     EXPECT_TRUE(b.get_map(0, 0).mappings.empty());  // port 0 is a port of its own
 }
 
@@ -391,7 +391,7 @@ TEST(nanoavb_audio_map, a_classic_partition_fits_an_aecpdu)
     auto const p0 = b.get_map(1, 0);
     EXPECT_EQ(p0.number_of_maps, uint16_t{4});
     EXPECT_EQ(p0.mappings.size(), AemCommandHandler::AUDIO_MAP_MAPPINGS);
-    EXPECT_EQ(AemAudioMapResponseHeader::LENGTH + (p0.mappings.size() * AemAudioMapping::LENGTH) <= MAX_AEM_BODY, true);
+    EXPECT_EQ((AemAudioMapResponseHeader::LENGTH + (p0.mappings.size() * AemAudioMapping::LENGTH)) <= MAX_AEM_BODY, true);
     auto const p3 = b.get_map(1, 3);
     EXPECT_EQ(p3.mappings.size(), size_t{14});
     EXPECT_TRUE(p3.mappings.back() == m(0, 199 % 4, 0, 199));
@@ -589,7 +589,7 @@ TEST(nanoavb_audio_map, an_add_past_the_stores_capacity_is_refused)
     Bench b;
     std::vector<DynamicAudioMapping> others;
     others.reserve(ROOMY.total - 1);
-    for (uint16_t i = 0; i < ROOMY.total - 1; ++i) {
+    for (uint16_t i = 0; i < (ROOMY.total - 1); ++i) {
         others.push_back(m(0, 0, 0, i));
     }
     EXPECT_TRUE(b.maps->replace(DESCRIPTOR_STREAM_PORT_INPUT, 9, others));  // a port the entity seeded
@@ -684,7 +684,7 @@ TEST(nanoavb_audio_map, seeded_mappings_are_kept_untold)
     EXPECT_EQ(b.aem.seed_audio_mappings(DESCRIPTOR_STREAM_PORT_OUTPUT, 0, merged), AEM_STATUS_BAD_ARGUMENTS);
     EXPECT_TRUE(b.get_map(0, 0, DESCRIPTOR_STREAM_PORT_OUTPUT).mappings == out);
     EXPECT_TRUE(b.applied.empty());
-    EXPECT_TRUE(b.sent.size() == 4 && std::ranges::none_of(b.sent, [](Sent const& s) { return s.header.is_unsolicited(); }));
+    EXPECT_TRUE((b.sent.size() == 4) && std::ranges::none_of(b.sent, [](Sent const& s) { return s.header.is_unsolicited(); }));
 }
 
 // apply_local_audio_mappings: a REMOVE then an ADD by the entity, one data plane call,
@@ -851,7 +851,7 @@ TEST(nanoavb_audio_map, a_ports_cluster_sizes_are_told_in_cluster_order)
     auto const wide = b.aem.port_cluster_channels(DESCRIPTOR_STREAM_PORT_INPUT, 1);
     EXPECT_TRUE(wide.has_value() && std::ranges::equal(*wide, std::array<uint16_t, 1>{200}));
     auto const out = b.aem.port_cluster_channels(DESCRIPTOR_STREAM_PORT_OUTPUT, 0);
-    EXPECT_TRUE(out.has_value() && out->size() == 2);
+    EXPECT_TRUE(out.has_value() && (out->size() == 2));
     // A port the model has not, and a descriptor that is no stream port.
     EXPECT_FALSE(b.aem.port_cluster_channels(DESCRIPTOR_STREAM_PORT_INPUT, 3).has_value());
     EXPECT_FALSE(b.aem.port_cluster_channels(DESCRIPTOR_AUDIO_UNIT, 0).has_value());

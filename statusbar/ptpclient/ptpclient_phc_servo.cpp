@@ -31,10 +31,10 @@ PhcServo::PhcServo(PhcServoParams const& params, double const initial_frequency_
 
 auto PhcServo::create(PhcServoParams const& params, double const initial_frequency_ppb) -> StatusValue<PhcServo>
 {
-    if (params.interval_ns <= 0 || !(params.max_frequency_ppb > 0.0) || params.first_step_threshold_ns < 0 ||
-        params.lock_threshold_ns <= 0 || params.unlock_threshold_ns < params.lock_threshold_ns || params.lock_count < 1 ||
-        params.unlock_count < 1 || !(params.kp_scale > 0.0) || !(params.ki_scale > 0.0) || !(params.kp_norm_max > 0.0) ||
-        !(params.ki_norm_max > 0.0) || !std::isfinite(initial_frequency_ppb)) {
+    if ((params.interval_ns <= 0) || (!(params.max_frequency_ppb > 0.0)) || (params.first_step_threshold_ns < 0) ||
+        (params.lock_threshold_ns <= 0) || (params.unlock_threshold_ns < params.lock_threshold_ns) || (params.lock_count < 1) ||
+        (params.unlock_count < 1) || (!(params.kp_scale > 0.0)) || (!(params.ki_scale > 0.0)) || (!(params.kp_norm_max > 0.0)) ||
+        (!(params.ki_norm_max > 0.0)) || (!std::isfinite(initial_frequency_ppb))) {
         return failure(std::errc::invalid_argument);
     }
     return PhcServo{params, initial_frequency_ppb};
@@ -78,7 +78,7 @@ auto PhcServo::sample(int64_t const error_ns, int64_t const local_ns, double con
     if (frozen_) {
         return hold;
     }
-    if (count_ == 0 || (count_ == 1 && local_ns <= first_local_ns_)) {
+    if ((count_ == 0) || ((count_ == 1) && (local_ns <= first_local_ns_))) {
         first_error_ns_ = error_ns;
         first_local_ns_ = local_ns;
         count_ = 1;
@@ -96,11 +96,12 @@ auto PhcServo::estimate_drift(int64_t const error_ns, int64_t const local_ns, do
 {
     auto const elapsed = static_cast<double>(local_ns - first_local_ns_);
     double const wait_s = std::min(FREQ_EST_KI / ki_, FREQ_EST_MAX_S);
-    if (elapsed * (1.0 + FREQ_EST_MARGIN) / NS_PER_SECOND < wait_s) {
+    if ((elapsed * (1.0 + FREQ_EST_MARGIN) / NS_PER_SECOND) < wait_s) {
         return PhcServoAction{.frequency_ppb = frequency_ppb_};
     }
     cancel_drift(error_ns, elapsed, feed_forward_ppb);
-    bool const step = !ever_locked_ && params_.first_step_threshold_ns > 0 && std::abs(error_ns) > params_.first_step_threshold_ns;
+    bool const step =
+        (!ever_locked_) && (params_.first_step_threshold_ns > 0) && (std::abs(error_ns) > params_.first_step_threshold_ns);
     return PhcServoAction{.frequency_ppb = frequency_ppb_, .step_ns = step ? std::optional<int64_t>{-error_ns} : std::nullopt};
 }
 

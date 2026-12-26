@@ -117,7 +117,7 @@ inline constexpr std::string_view STREAM_WORD = "stream ";
     SavedTalkerAdvertise saved{};
     bool const ok = listener_bindings_detail::take_number(line, saved.stream_id, 16, false) &&
         listener_bindings_detail::take_number(line, saved.dest_address, 16, false) && take_tspec(line, saved);
-    return ok && saved.dest_address <= 0xFFFF'FFFF'FFFFULL ? std::optional{saved} : std::nullopt;
+    return ok && (saved.dest_address <= 0xFFFF'FFFF'FFFFULL) ? std::optional{saved} : std::nullopt;
 }
 
 /// Take one line that is neither blank nor a comment: the magic first
@@ -169,7 +169,7 @@ inline constexpr std::string_view STREAM_WORD = "stream ";
     bool seen_magic = false;
     while (!text.empty()) {
         auto const line = listener_bindings_detail::take_line(text);
-        bool const content = !line.empty() && line.front() != '#';
+        bool const content = (!line.empty()) && (line.front() != '#');
         auto const verdict = content ? talker_advertises_detail::take_content_line(line, seen_magic, streams) : std::errc{};
         if (verdict != std::errc{}) {
             return failure(verdict);

@@ -126,7 +126,7 @@ auto acmp_address(Entity& entity) -> uint64_t
 void defend(avtp::MaapHandler& handler, int64_t const from_ns)
 {
     handler.port_operational(from_ns);
-    for (int k = 1; k <= 12 && !handler.is_acquired(); ++k) {
+    for (int k = 1; (k <= 12) && (!handler.is_acquired()); ++k) {
         handler.tick(from_ns + (k * SEC));
     }
 }
@@ -182,7 +182,7 @@ void expect_the_talker_waits_for_its_maap_block(Entity& entity)
     EXPECT_FALSE(entity.host().adp_owed());
     auto const declared = entity.components().msrp_handler.talker_streams();
     EXPECT_EQ(declared.size(), size_t{1});
-    EXPECT_TRUE(!declared.empty() && declared.front().dest_address.to_uint64() >> 16U == uint64_t{0x91E0F000});
+    EXPECT_TRUE((!declared.empty()) && ((declared.front().dest_address.to_uint64() >> 16U) == uint64_t{0x91E0F000}));
     talker.tick(asked + std::chrono::milliseconds{100});
     EXPECT_EQ(talker.held_connects(), size_t{0});
     EXPECT_EQ(talker.connection_count(0), size_t{1});
@@ -220,7 +220,7 @@ void expect_maap_without_a_socket_refused(Entity& entity)
     Reactor r;
     auto const started = entity.start(r.reactor, sm::TimePoint{std::chrono::seconds{1}});
     EXPECT_FALSE(started.has_value());
-    EXPECT_TRUE(!started.has_value() && started.error() == std::make_error_code(std::errc::address_not_available));
+    EXPECT_TRUE((!started.has_value()) && (started.error() == std::make_error_code(std::errc::address_not_available)));
 }
 
 /// A mode that is neither maap nor static is refused at start().
@@ -230,7 +230,7 @@ void expect_an_unknown_mode_refused(Entity& entity)
     Reactor r;
     auto const started = entity.start(r.reactor, sm::TimePoint{std::chrono::seconds{1}});
     EXPECT_FALSE(started.has_value());
-    EXPECT_TRUE(!started.has_value() && started.error() == std::make_error_code(std::errc::invalid_argument));
+    EXPECT_TRUE((!started.has_value()) && (started.error() == std::make_error_code(std::errc::invalid_argument)));
 }
 
 }  // namespace

@@ -131,7 +131,7 @@ TEST(talker_presentation, a_stream_given_a_shift_presents_that_much_later_and_th
 
     talker.set_presentation_shift(3, -500'000);
     EXPECT_EQ(talker.presentation_shift(3), -500'000);
-    EXPECT_TRUE(talker.presentation_for(three, index) == talker.presentation_for(index) - realtime::Nanoseconds{500'000});
+    EXPECT_TRUE(talker.presentation_for(three, index) == (talker.presentation_for(index) - realtime::Nanoseconds{500'000}));
     EXPECT_TRUE(talker.presentation_for(four, index) == talker.presentation_for(index));
 
     // No such stream: nothing kept.
@@ -160,7 +160,7 @@ TEST(talker_presentation, a_shift_and_an_offset_are_taken_and_given_as_durations
     EXPECT_EQ(talker.presentation_shift(3), -500'000);
     EXPECT_EQ(talker.interface_time_offset(0), 7'000);
     EXPECT_TRUE(talker.stream_shift(4) == Nanoseconds{0});
-    EXPECT_TRUE(talker.presentation_for(three, index) == talker.presentation_for(index) - Nanoseconds{493'000});
+    EXPECT_TRUE(talker.presentation_for(three, index) == (talker.presentation_for(index) - Nanoseconds{493'000}));
 
     // What the bare forms are given reads back as a duration.
     talker.set_presentation_shift(3, 250);
@@ -185,8 +185,8 @@ TEST(talker_presentation, a_shift_or_an_offset_past_its_limit_is_refused_and_cha
         EXPECT_TRUE(talker.set_interface_time_offset(0, most_offset).has_value());
         auto const shift = talker.set_presentation_shift(3, most_shift + Nanoseconds{sign});
         auto const offset = talker.set_interface_time_offset(0, most_offset + Nanoseconds{sign});
-        EXPECT_TRUE(!shift.has_value() && shift.error() == std::errc::result_out_of_range);
-        EXPECT_TRUE(!offset.has_value() && offset.error() == std::errc::result_out_of_range);
+        EXPECT_TRUE((!shift.has_value()) && (shift.error() == std::errc::result_out_of_range));
+        EXPECT_TRUE((!offset.has_value()) && (offset.error() == std::errc::result_out_of_range));
         talker.set_presentation_shift(3, (most_shift + Nanoseconds{sign}).count());
         talker.set_interface_time_offset(0, (most_offset + Nanoseconds{sign}).count());
         EXPECT_TRUE(talker.stream_shift(3) == most_shift);
@@ -197,8 +197,8 @@ TEST(talker_presentation, a_shift_or_an_offset_past_its_limit_is_refused_and_cha
 
     auto const no_stream = talker.set_presentation_shift(static_cast<uint16_t>(avb_entity::MAX_ENTITY_STREAMS), Nanoseconds{7});
     auto const no_interface = talker.set_interface_time_offset(nanoavb::MAX_AVB_INTERFACES, Nanoseconds{7});
-    EXPECT_TRUE(!no_stream.has_value() && no_stream.error() == std::errc::invalid_argument);
-    EXPECT_TRUE(!no_interface.has_value() && no_interface.error() == std::errc::invalid_argument);
+    EXPECT_TRUE((!no_stream.has_value()) && (no_stream.error() == std::errc::invalid_argument));
+    EXPECT_TRUE((!no_interface.has_value()) && (no_interface.error() == std::errc::invalid_argument));
     EXPECT_TRUE(talker.stream_shift(static_cast<uint16_t>(avb_entity::MAX_ENTITY_STREAMS)) == Nanoseconds{0});
     EXPECT_TRUE(talker.interface_offset(nanoavb::MAX_AVB_INTERFACES) == Nanoseconds{0});
 
@@ -318,20 +318,20 @@ TEST(crf_schedule, the_first_pdu_after_the_gate_opens_is_sent_by_the_wake_that_c
     constexpr uint32_t stride = 192;
     constexpr uint64_t span = 192;
     constexpr uint32_t samples = 12;
-    for (uint64_t opened = 9600; opened < 9600 + (2 * span); ++opened) {
+    for (uint64_t opened = 9600; opened < (9600 + (2 * span)); ++opened) {
         std::optional<uint64_t> due{};
         std::optional<uint64_t> first{};
         int sent = 0;
-        for (uint64_t live = opened; live < opened + (4 * span); live += samples) {
+        for (uint64_t live = opened; live < (opened + (4 * span)); live += samples) {
             auto const plan = crf_schedule(due, live, samples, stride, span);
             due = plan.due;
             if (plan.send) {
-                EXPECT_TRUE(*plan.send >= live && *plan.send < live + samples);
+                EXPECT_TRUE((*plan.send >= live) && (*plan.send < (live + samples)));
                 first = first ? first : plan.send;
                 ++sent;
             }
         }
-        EXPECT_TRUE(first.has_value() && *first >= opened && *first < opened + span);
+        EXPECT_TRUE(first.has_value() && (*first >= opened) && (*first < (opened + span)));
         EXPECT_EQ(sent, 4);
     }
 }
@@ -489,7 +489,7 @@ TEST(talker_streams, each_interface_has_its_port_and_a_flush_reaches_every_one)
         auto const secondary_before = talker.presentation_for(*slot, 0);
         talker.set_interface_time_offset(0, 5'000);
         EXPECT_EQ(talker.interface_time_offset(0), 5'000);
-        EXPECT_TRUE(talker.presentation_for(*primary_slot, 0) - primary_before == statusbar::realtime::Nanoseconds{5'000});
+        EXPECT_TRUE((talker.presentation_for(*primary_slot, 0) - primary_before) == statusbar::realtime::Nanoseconds{5'000});
         EXPECT_TRUE(talker.presentation_for(*slot, 0) == secondary_before);
         talker.set_interface_time_offset(0, 0);
     }
@@ -501,8 +501,8 @@ TEST(talker_streams, each_interface_has_its_port_and_a_flush_reaches_every_one)
     EXPECT_EQ(talker.vlan_id(0), uint16_t{0});                  // the configured one, still
     talker.transmit_aaf(*slot, talker.presentation_for(*slot, 0), slot->aaf_samples, audio);
     auto const tagged = port1.test_port()->pop_tx();
-    EXPECT_TRUE(tagged.has_value() && tagged->frame.size() > 15);
-    if (tagged.has_value() && tagged->frame.size() > 15) {
+    EXPECT_TRUE(tagged.has_value() && (tagged->frame.size() > 15));
+    if (tagged.has_value() && (tagged->frame.size() > 15)) {
         EXPECT_EQ(tagged->frame[14], uint8_t{0x80});  // PCP 4, VID 0x0AB
         EXPECT_EQ(tagged->frame[15], uint8_t{0xAB});
     }
@@ -1554,7 +1554,7 @@ TEST(stream_frame_template, each_change_of_a_stream_s_frames_is_told_and_nothing
     talker.set_vlan_on(1, 0x0AB, 4);
     EXPECT_TRUE(told == std::vector<uint16_t>{5});
     auto const tmpl_1 = talker.frame_template(5, {});
-    EXPECT_TRUE(tmpl_1.has_value() && tmpl_1->bytes[14] == 0x80 && tmpl_1->bytes[15] == 0xAB);
+    EXPECT_TRUE(tmpl_1.has_value() && (tmpl_1->bytes[14] == 0x80) && (tmpl_1->bytes[15] == 0xAB));
     talker.set_vlan(0x124, 5);
     EXPECT_TRUE((told == std::vector<uint16_t>{5, 0, 4}));
 
@@ -1622,10 +1622,10 @@ TEST(talker_streams, the_frames_of_a_wake_are_spread_across_it_per_interface)
     talker.tell_wake_time(wake);
     EXPECT_TRUE(talker.next_departure(0) == wake);  // three slots on interface 0: two streams and a spare
     EXPECT_TRUE(talker.next_departure(1) == wake);  // two on interface 1
-    EXPECT_TRUE(talker.next_departure(0) == wake + nanoseconds{41'666});
-    EXPECT_TRUE(talker.next_departure(1) == wake + nanoseconds{62'500});
-    EXPECT_TRUE(talker.next_departure(0) == wake + nanoseconds{83'333});  // the spare
-    EXPECT_TRUE(talker.next_departure(0) == wake + nanoseconds{83'333});  // past the last slot: at it
+    EXPECT_TRUE(talker.next_departure(0) == (wake + nanoseconds{41'666}));
+    EXPECT_TRUE(talker.next_departure(1) == (wake + nanoseconds{62'500}));
+    EXPECT_TRUE(talker.next_departure(0) == (wake + nanoseconds{83'333}));  // the spare
+    EXPECT_TRUE(talker.next_departure(0) == (wake + nanoseconds{83'333}));  // past the last slot: at it
 
     RawTimePoint const next{wake + nanoseconds{125'000}};
     talker.tell_wake_time(next);
@@ -1635,7 +1635,7 @@ TEST(talker_streams, the_frames_of_a_wake_are_spread_across_it_per_interface)
     talker.set_tx_spreading(250'000);
     talker.tell_wake_time(wake);
     EXPECT_TRUE(talker.next_departure(1) == wake);
-    EXPECT_TRUE(talker.next_departure(1) == wake + nanoseconds{83'333});  // 250 us over two AVTPDUs and a spare
+    EXPECT_TRUE(talker.next_departure(1) == (wake + nanoseconds{83'333}));  // 250 us over two AVTPDUs and a spare
 }
 
 // A spread frame is held until a kick at or after its departure sends it, never before. A late kick finds
@@ -1654,8 +1654,8 @@ TEST(talker_streams, a_spread_frame_is_held_until_a_kick_at_its_departure)
     EXPECT_TRUE(talker.open_tx(port).has_value());
     auto* const first = open_aaf_on(talker, 0, 0);
     auto* const second = open_aaf_on(talker, 1, 0);
-    EXPECT_TRUE(first != nullptr && second != nullptr);
-    if (first == nullptr || second == nullptr) {
+    EXPECT_TRUE((first != nullptr) && (second != nullptr));
+    if ((first == nullptr) || (second == nullptr)) {
         return;
     }
     auto const sent = [&port] {
@@ -1781,7 +1781,7 @@ TEST(talker_streams, a_frame_is_built_in_the_room_the_configuration_gives)
             std::pmr::get_default_resource()};
         auto const avtpdus = one_aaf_transmit(talker);
         EXPECT_EQ(avtpdus.size(), room < length ? size_t{0} : size_t{1});
-        EXPECT_TRUE(avtpdus.empty() || avtpdus.front().size() == length);
+        EXPECT_TRUE(avtpdus.empty() || (avtpdus.front().size() == length));
     }
 }
 
@@ -1815,7 +1815,7 @@ TEST(talker_streams, a_frame_dropped_late_is_made_but_neither_sent_nor_counted_a
     EXPECT_EQ(talker.late_drops(), uint64_t{1});
     auto const* const counts = talker.tx_counters(0);
     EXPECT_EQ(counts != nullptr ? counts->pdus.load() : 0U, 2U);
-    bool const both = !first.empty() && !after.empty();
+    bool const both = (!first.empty()) && (!after.empty());
     EXPECT_EQ(both ? static_cast<uint8_t>(after.front()[2] - first.front()[2]) : uint8_t{0}, uint8_t{2});  // sequence_num
 }
 

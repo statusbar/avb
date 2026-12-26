@@ -120,7 +120,7 @@ struct ListenerRecord
     [[nodiscard]] auto registrar_is_registered() const noexcept -> bool
     {
         auto const s = registrar_sm.current_state();
-        return s == registrar_sm::Def::State::In || s == registrar_sm::Def::State::Lv;
+        return (s == registrar_sm::Def::State::In) || (s == registrar_sm::Def::State::Lv);
     }
 
     /// Whether the Registrar holds nothing: Mt, or Start, the state before
@@ -129,12 +129,12 @@ struct ListenerRecord
     [[nodiscard]] auto registrar_is_empty() const noexcept -> bool
     {
         auto const s = registrar_sm.current_state();
-        return s == registrar_sm::Def::State::Mt || s == registrar_sm::Def::State::Start;
+        return (s == registrar_sm::Def::State::Mt) || (s == registrar_sm::Def::State::Start);
     }
 
     [[nodiscard]] auto is_dead() const noexcept -> bool
     {
-        return applicant_sm.current_state() == applicant_sm::Def::State::Vo && registrar_is_empty();
+        return (applicant_sm.current_state() == applicant_sm::Def::State::Vo) && registrar_is_empty();
     }
 };
 
@@ -208,7 +208,7 @@ struct MsrpConfig
     /// self-consistent, otherwise a tsn::TsnError.
     [[nodiscard]] auto validate() const noexcept -> Status
     {
-        if (max_interesting_stream_ids > max_talker_advertise || !timers.valid()) {
+        if ((max_interesting_stream_ids > max_talker_advertise) || (!timers.valid())) {
             return failure(make_error_code(tsn::TsnError::invalid_configuration));
         }
         return success();
@@ -920,7 +920,7 @@ class MsrpParticipantT
             return;
         }
         auto* rec_ptr = find_rec(fv);
-        if (rec_ptr == nullptr || leaves_another_talker_attribute(*rec_ptr, fv, registrar_event)) {
+        if ((rec_ptr == nullptr) || leaves_another_talker_attribute(*rec_ptr, fv, registrar_event)) {
             return;  // peer attribute, table full -- silently drop; or an Lv of another attribute
         }
         settle_peer_rx(*rec_ptr, fv, applicant_event, registrar_event, now, notify_register, notify_leave);
@@ -964,7 +964,7 @@ class MsrpParticipantT
     {
         bool const differs = !(rec.first_value == fv);
         PeerRxBefore const before{
-            .was_registered = rec.registrar_is_registered(), .value_changed = rec.operation == Operation::Register && differs};
+            .was_registered = rec.registrar_is_registered(), .value_changed = (rec.operation == Operation::Register) && differs};
         if (rec.operation == Operation::Register) {
             rec.first_value = fv;
         } else if (differs) {
@@ -992,11 +992,11 @@ class MsrpParticipantT
         NotifyLeave notify_leave)
     {
         bool const registered = rec.registrar_is_registered();
-        bool const conflict = rec.operation == Operation::Declare && rec.registrar_ctx.notify != registrar_sm::Notify::None &&
-            !(rec.first_value == fv);
-        if (registered && (!before.was_registered || before.value_changed || conflict)) {
+        bool const conflict = (rec.operation == Operation::Declare) && (rec.registrar_ctx.notify != registrar_sm::Notify::None) &&
+            (!(rec.first_value == fv));
+        if (registered && ((!before.was_registered) || before.value_changed || conflict)) {
             notify_register(fv);
-        } else if (!registered && before.was_registered) {
+        } else if ((!registered) && before.was_registered) {
             notify_leave(rec.first_value);
         }
     }
@@ -1012,11 +1012,11 @@ class MsrpParticipantT
         Table& other, tsn::StreamId const& stream_id, registrar_sm::Def::Event const event, StreamOf stream_of)
     {
         using E = registrar_sm::Def::Event;
-        if (event != E::RNew && event != E::RJoinIn && event != E::RJoinMt) {
+        if ((event != E::RNew) && (event != E::RJoinIn) && (event != E::RJoinMt)) {
             return;
         }
         for (auto& rec : other) {
-            if (stream_of(rec) == stream_id && rec.registrar_is_registered()) {
+            if ((stream_of(rec) == stream_id) && rec.registrar_is_registered()) {
                 rec.registrar_sm.reset();
                 rec.registrar_ctx.clear_outputs();
                 rec.leave_deadline.reset();
@@ -1033,7 +1033,7 @@ class MsrpParticipantT
     {
         mrp::dispatch_registrar(rec, event, now, port_.timers());
         bool const left_in =
-            event == registrar_sm::Def::Event::RLeave && rec.registrar_sm.current_state() == registrar_sm::Def::State::Lv;
+            (event == registrar_sm::Def::Event::RLeave) && (rec.registrar_sm.current_state() == registrar_sm::Def::State::Lv);
         if (instant_leave_ && left_in) {
             mrp::dispatch_registrar(rec, registrar_sm::Def::Event::LvTimer, now, port_.timers());
         }
@@ -1207,8 +1207,8 @@ class MsrpParticipantT
     template <class Record>
     [[nodiscard]] static auto first_declare_event(Record const& rec) noexcept -> applicant_sm::Def::Event
     {
-        bool const idle = rec.applicant_sm.current_state() == applicant_sm::Def::State::Start ||
-            rec.applicant_sm.current_state() == applicant_sm::Def::State::Vo;
+        bool const idle = (rec.applicant_sm.current_state() == applicant_sm::Def::State::Start) ||
+            (rec.applicant_sm.current_state() == applicant_sm::Def::State::Vo);
         return idle ? applicant_sm::Def::Event::New : applicant_sm::Def::Event::Join;
     }
 
@@ -1237,7 +1237,7 @@ class MsrpParticipantT
     void notify_all(Member Observer::* member, Args const&... args)
     {
         for (auto const& slot : observers_) {
-            if (slot.id != 0 && (slot.obs.*member)) {
+            if ((slot.id != 0) && (slot.obs.*member)) {
                 (slot.obs.*member)(args...);
             }
         }
@@ -1264,15 +1264,15 @@ class MsrpParticipantT
     [[nodiscard]] static auto leaves_another_talker_attribute(
         Record const& rec, TalkerAdvertiseFirstValue const& fv, registrar_sm::Def::Event const event) noexcept -> bool
     {
-        return leaving(event) && rec.operation == Operation::Register && rec.registrar_is_registered() &&
-            !same_stream(rec.first_value, fv);
+        return leaving(event) && (rec.operation == Operation::Register) && rec.registrar_is_registered() &&
+            (!same_stream(rec.first_value, fv));
     }
     template <class Record>
     [[nodiscard]] static auto leaves_another_talker_attribute(
         Record const& rec, TalkerFailedFirstValue const& fv, registrar_sm::Def::Event const event) noexcept -> bool
     {
-        return leaving(event) && rec.operation == Operation::Register && rec.registrar_is_registered() &&
-            !same_stream(rec.first_value.advertise, fv.advertise);
+        return leaving(event) && (rec.operation == Operation::Register) && rec.registrar_is_registered() &&
+            (!same_stream(rec.first_value.advertise, fv.advertise));
     }
     /// Any other attribute (a Domain): never.
     template <class Record, class FirstValue>
@@ -1287,7 +1287,7 @@ class MsrpParticipantT
     }
     [[nodiscard]] static auto same_stream(TalkerAdvertiseFirstValue const& a, TalkerAdvertiseFirstValue const& b) noexcept -> bool
     {
-        return a.destination_address == b.destination_address && a.vlan_identifier.get() == b.vlan_identifier.get();
+        return (a.destination_address == b.destination_address) && (a.vlan_identifier.get() == b.vlan_identifier.get());
     }
     void notify_listener(tsn::StreamId const& id, ListenerDeclaration decl, Operation op);
     void notify_listener_leave(tsn::StreamId const& id);

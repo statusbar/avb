@@ -120,7 +120,7 @@ class MemoryMap
     {
         size_t inside = 0;
         for (auto const& other : parts_) {
-            inside += !other.heap && is_child(part.path, other.path) ? other.bytes : 0;
+            inside += (!other.heap) && is_child(part.path, other.path) ? other.bytes : 0;
         }
         return part.bytes > inside ? part.bytes - inside : 0;
     }
@@ -128,8 +128,8 @@ class MemoryMap
     /// Whether @p path is a direct part of @p owner.
     [[nodiscard]] static auto is_child(std::string_view const owner, std::string_view const path) noexcept -> bool
     {
-        return path.size() > owner.size() + 1 && path.starts_with(owner) && path[owner.size()] == '/' &&
-            path.find('/', owner.size() + 1) == std::string_view::npos;
+        return (path.size() > (owner.size() + 1)) && path.starts_with(owner) && (path[owner.size()] == '/') &&
+            (path.find('/', owner.size() + 1) == std::string_view::npos);
     }
 
   private:

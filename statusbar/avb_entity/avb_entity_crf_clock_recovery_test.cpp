@@ -201,7 +201,7 @@ struct Followed
 
     void feed_due()
     {
-        while (crf_running && static_cast<int64_t>(remote_event(sent)) - LEAD_NS <= now) {
+        while (crf_running && ((static_cast<int64_t>(remote_event(sent)) - LEAD_NS) <= now)) {
             jitter = (jitter * 1664525U) + 1013904223U;
             int64_t const late = rx_jitter_ns != 0 ? static_cast<int64_t>((jitter >> 8U) % rx_jitter_ns) : 0;
             recovery.on_crf_timestamp(remote_event(sent), static_cast<int64_t>(remote_event(sent)) - LEAD_NS + late);
@@ -329,7 +329,7 @@ TEST(crf_recovery, a_stray_timestamp_is_as_if_it_had_not_come)
         int64_t rx = 1'795'000'000'000'000'000;
         for (int i = 0; i < 2000; ++i, rx += kRxStep) {
             auto const event = static_cast<uint64_t>(rx + 1'000'000 + ((rx % 1'000'000'000) / 20'000));
-            if (i % 100 == 50 || i % 100 == 51) {
+            if (((i % 100) == 50) || ((i % 100) == 51)) {
                 with.on_crf_timestamp(event + offset, rx);
                 EXPECT_TRUE(same_estimate(with.estimate(), without.estimate()));
                 continue;
@@ -421,7 +421,7 @@ TEST(crf_recovery, a_hold_free_wheels_at_the_rate_recovered_and_goes_on_without_
     f.tick();
     auto const after = f.recovery.estimate();
     EXPECT_TRUE(after.locked);
-    EXPECT_TRUE(after.samples == before.samples + 1);
+    EXPECT_TRUE(after.samples == (before.samples + 1));
     EXPECT_TRUE(after.r == before.r);  // the time between is left out of the rate
     f.run(1.0);
     EXPECT_TRUE(f.recovery.estimate().locked);
@@ -545,7 +545,7 @@ TEST(crf_phase, a_followed_clock_settles_on_the_remote_clocks_events_wherever_it
                 worst = std::max(worst, std::abs(f.error_ns()));
             }
             EXPECT_TRUE(worst < 5.0);
-            EXPECT_TRUE(f.follower.phase_error_ns().has_value() && std::abs(*f.follower.phase_error_ns()) < 5.0);
+            EXPECT_TRUE(f.follower.phase_error_ns().has_value() && (std::abs(*f.follower.phase_error_ns()) < 5.0));
         }
     }
 }
@@ -574,7 +574,7 @@ TEST(crf_phase, the_rate_is_never_trimmed_past_its_bound)
     Followed f{.ratio = 1.0 + 20e-6, .now = Followed::REMOTE_T0 + 10'400};
     f.run(10.0);
     EXPECT_TRUE(f.largest_trim > 1e-6);
-    EXPECT_TRUE(f.largest_trim <= CrfPhaseFollower::MAX_TRIM * 1.000001);
+    EXPECT_TRUE(f.largest_trim <= (CrfPhaseFollower::MAX_TRIM * 1.000001));
 }
 
 TEST(crf_phase, a_crf_stream_that_stops_leaves_the_clock_on_the_rate_alone_until_it_is_back)
@@ -628,7 +628,7 @@ struct CountedTalker
     void send(CrfClockRecovery& rec, uint64_t const n, int64_t const jitter_ns = 0, uint64_t const run = 32)
     {
         for (uint64_t i = 0; i < n; ++i, ++sent) {
-            int64_t const jitter = ((sent / run) % 2 == 0) ? jitter_ns : -jitter_ns;
+            int64_t const jitter = (((sent / run) % 2) == 0) ? jitter_ns : -jitter_ns;
             auto const [ts, index] = timestamp(sent, jitter);
             rec.on_counted_timestamp(ts, index, static_cast<int64_t>(ts) - LEAD_NS);
         }

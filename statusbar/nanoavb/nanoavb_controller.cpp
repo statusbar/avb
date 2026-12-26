@@ -394,7 +394,7 @@ void NanoAvbAemController::receive_aecp(std::span<uint8_t const> payload, TimePo
     span_load(header, payload);
 
     // Only process responses targeted at us
-    if (!header.is_response() || header.controller_entity_id != controller_entity_id_) {
+    if ((!header.is_response()) || (header.controller_entity_id != controller_entity_id_)) {
         return;
     }
 

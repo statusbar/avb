@@ -64,7 +64,7 @@ class IdentifyLed
     {
         auto const open = triggers.find('[');
         auto const close = triggers.find(']', open == std::string_view::npos ? 0 : open);
-        if (open == std::string_view::npos || close == std::string_view::npos || close <= open + 1) {
+        if ((open == std::string_view::npos) || (close == std::string_view::npos) || (close <= (open + 1))) {
             return std::nullopt;
         }
         return std::string{triggers.substr(open + 1, close - open - 1)};

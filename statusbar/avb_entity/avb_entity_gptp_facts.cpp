@@ -31,11 +31,11 @@ auto interface_runtime_with(nanoavb::AvbInterfaceRuntime const& nic, std::option
 
 auto link_change_is_notified(GptpLink const& told, GptpLink const& now) noexcept -> bool
 {
-    if (told.as_capable != now.as_capable || told.propagation_delay_ns.has_value() != now.propagation_delay_ns.has_value()) {
+    if ((told.as_capable != now.as_capable) || (told.propagation_delay_ns.has_value() != now.propagation_delay_ns.has_value())) {
         return true;
     }
     int64_t const moved = int64_t{now.propagation_delay_ns.value_or(0)} - int64_t{told.propagation_delay_ns.value_or(0)};
-    return moved >= int64_t{LINK_DELAY_NOTIFY_NS} || moved <= -int64_t{LINK_DELAY_NOTIFY_NS};
+    return (moved >= int64_t{LINK_DELAY_NOTIFY_NS}) || (moved <= -int64_t{LINK_DELAY_NOTIFY_NS});
 }
 
 }  // namespace statusbar::avb_entity

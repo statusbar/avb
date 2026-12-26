@@ -104,7 +104,7 @@ namespace {
 [[nodiscard]] auto write_response_pair_attrs(std::span<uint8_t> buf, size_t& cursor, RegisterResponseSuccess const& resp)
     -> std::error_code
 {
-    if (!resp.peer_eui64.has_value() || !resp.peer_xor_mapped_address.has_value()) {
+    if ((!resp.peer_eui64.has_value()) || (!resp.peer_xor_mapped_address.has_value())) {
         return {};
     }
     if (auto ec = write_eui64(buf, cursor, AttributeType::PeerEui64, *resp.peer_eui64); ec) {
@@ -248,7 +248,7 @@ struct ParsedRegisterRequest
 
 auto decode_register_request(std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, RegisterRequest& out)
     -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     size_t inner_end = 0;
     if (auto ec = verify_mic(datagram, key, inner_end); ec) {
         return ec;
@@ -284,7 +284,7 @@ auto decode_register_request(std::span<uint8_t const> datagram, statusbar::crypt
         }
     }
 
-    if (!parsed.have_session_id || !parsed.have_client_eui64) {
+    if ((!parsed.have_session_id) || (!parsed.have_client_eui64)) {
         return make_error_code(StunError::MissingRequiredAttribute);
     }
 
@@ -450,7 +450,7 @@ auto decode_register_response(
     bool& is_success_out,
     RegisterResponseSuccess& success_out,
     RegisterResponseError& error_out) -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     size_t inner_end = 0;
     if (auto ec = verify_mic(datagram, key, inner_end); ec) {
         return ec;
@@ -465,12 +465,12 @@ auto decode_register_response(
     }
 
     auto const body = datagram.subspan(HEADER_SIZE, inner_end - HEADER_SIZE);
-    if (hdr.klass == Class::SuccessResponse) {
+    if (hdr.klass == Class::SuccessResponse) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         ParsedRegisterResponseSuccess parsed{};
         if (auto ec = walk_response_body(body, hdr.transaction_id, parsed); ec) {
             return ec;
         }
-        if (!parsed.have_session_id || !parsed.have_xor_mapped_address || !parsed.have_session_state) {
+        if ((!parsed.have_session_id) || (!parsed.have_xor_mapped_address) || (!parsed.have_session_state)) {
             return make_error_code(StunError::MissingRequiredAttribute);
         }
         success_out.transaction_id = hdr.transaction_id;

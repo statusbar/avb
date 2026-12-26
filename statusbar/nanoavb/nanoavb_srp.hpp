@@ -148,7 +148,7 @@ struct TalkerMatch
 
     [[nodiscard]] constexpr auto admits(RegisteredTalker const& talker) const noexcept -> bool
     {
-        return talker.dest_address == dest_address && (vlan_id == 0 || talker.vlan_id == vlan_id);
+        return (talker.dest_address == dest_address) && ((vlan_id == 0) || (talker.vlan_id == vlan_id));
     }
 };
 
@@ -378,7 +378,7 @@ class MvrpHandler
     [[nodiscard]] auto next_deadline_ns() const noexcept -> std::optional<int64_t>
     {
         auto const next = participant_.next_deadline();
-        if (!started_ || next == TimePoint::max()) {
+        if ((!started_) || (next == TimePoint::max())) {
             return std::nullopt;
         }
         return std::chrono::duration_cast<std::chrono::nanoseconds>(next.time_since_epoch()).count();
@@ -891,7 +891,7 @@ class MsrpHandler
     /// lacks: Class B has none yet and the table has room for one more only.
     [[nodiscard]] auto class_a_takes_the_last_record() const noexcept -> bool
     {
-        return participant_.domain_records_free() < 2 && participant_.find_domain(statusbar::srp::msrp::SR_CLASS_B) == nullptr;
+        return (participant_.domain_records_free() < 2) && (participant_.find_domain(statusbar::srp::msrp::SR_CLASS_B) == nullptr);
     }
 
     /// Declare one SR class Domain on the handler's VLAN.
@@ -949,7 +949,7 @@ class MsrpHandler
     void listener_withdraw(StreamId const& stream_id, TimePoint now)
     {
         size_t const idx = listener_index(stream_id);
-        if (idx == listener_streams_.size() || listener_streams_[idx].attached == 0) {
+        if ((idx == listener_streams_.size()) || (listener_streams_[idx].attached == 0)) {
             return;
         }
         if (--listener_streams_[idx].attached > 0) {
@@ -993,7 +993,7 @@ class MsrpHandler
         // The MRP timers, or sooner the moment a probe stops holding a
         // stream's Talker attribute up (set_talker_waits_for_listener).
         auto const next = std::min(participant_.next_deadline(), next_talker_probe_expiry());
-        if (!started_ || next == TimePoint::max()) {
+        if ((!started_) || (next == TimePoint::max())) {
             return std::nullopt;
         }
         return std::chrono::duration_cast<std::chrono::nanoseconds>(next.time_since_epoch()).count();
@@ -1024,11 +1024,11 @@ class MsrpHandler
         -> std::optional<RegisteredTalker>
     {
         auto const* failed = participant_.find_registered_talker_failed(stream_id);
-        if (failed != nullptr && admitted(only, registered_talker_from(failed->advertise, true))) {
+        if ((failed != nullptr) && admitted(only, registered_talker_from(failed->advertise, true))) {
             return registered_failed_talker_from(*failed);
         }
         auto const* advertise = participant_.find_registered_talker_advertise(stream_id);
-        if (advertise != nullptr && admitted(only, registered_talker_from(*advertise, false))) {
+        if ((advertise != nullptr) && admitted(only, registered_talker_from(*advertise, false))) {
             return registered_talker_from(*advertise, false);
         }
         return std::nullopt;
@@ -1041,9 +1041,9 @@ class MsrpHandler
     {
         auto const* talker = get_talker_stream(stream_id);
         auto const* listener = participant_.find_listener(stream_id);
-        return talker != nullptr && talker_is_declared(talker->state) && listener != nullptr &&
-            listener->operation == statusbar::srp::msrp::Operation::Register && listener->registrar_is_registered() &&
-            listener->substate == statusbar::srp::msrp::ListenerDeclaration::AskingFailed;
+        return (talker != nullptr) && talker_is_declared(talker->state) && (listener != nullptr) &&
+            (listener->operation == statusbar::srp::msrp::Operation::Register) && listener->registrar_is_registered() &&
+            (listener->substate == statusbar::srp::msrp::ListenerDeclaration::AskingFailed);
     }
 
     /// The declaration and registration state of this port's talker stream
@@ -1053,10 +1053,10 @@ class MsrpHandler
     {
         auto const* talker = get_talker_stream(stream_id);
         auto const* listener = participant_.find_listener(stream_id);
-        bool const registered = talker != nullptr && listener != nullptr &&
-            listener->operation == statusbar::srp::msrp::Operation::Register && listener->registrar_is_registered();
+        bool const registered = (talker != nullptr) && (listener != nullptr) &&
+            (listener->operation == statusbar::srp::msrp::Operation::Register) && listener->registrar_is_registered();
         return TalkerRegistration{
-            .declared = talker != nullptr && talker_is_declared(talker->state),
+            .declared = (talker != nullptr) && talker_is_declared(talker->state),
             .listener = registered ? std::optional{listener->substate} : std::nullopt};
     }
 
@@ -1149,8 +1149,8 @@ class MsrpHandler
     [[nodiscard]] auto listener_waits_for_room(StreamId const& stream_id) const noexcept -> bool
     {
         auto const* const stream = get_listener_stream(stream_id);
-        return stream != nullptr && stream->state == ListenerReservationState::Waiting &&
-            listener_state_wanted(stream_id, stream->follows) != ListenerReservationState::Waiting;
+        return (stream != nullptr) && (stream->state == ListenerReservationState::Waiting) &&
+            (listener_state_wanted(stream_id, stream->follows) != ListenerReservationState::Waiting);
     }
 
     /// An attached stream follows @p only from @p now on, with no input
@@ -1168,7 +1168,7 @@ class MsrpHandler
         -> ListenerReservationState
     {
         size_t const idx = listener_index(stream_id);
-        if (idx == listener_streams_.size() || !listener_is_attached(listener_streams_[idx].state)) {
+        if ((idx == listener_streams_.size()) || (!listener_is_attached(listener_streams_[idx].state))) {
             return ListenerReservationState::Idle;
         }
         auto& stream = listener_streams_[idx];
@@ -1297,9 +1297,9 @@ class MsrpHandler
         bool const failed = stream.state == TalkerReservationState::Failed;
         stream.state = fails ? TalkerReservationState::Failed : TalkerReservationState::Advertising;
         stream.failure_code = fails ? LATENCY_HAS_CHANGED : uint8_t{0};
-        if (fails && !failed && callbacks_.on_talker_listener) {
+        if (fails && (!failed) && callbacks_.on_talker_listener) {
             callbacks_.on_talker_listener(stream.stream_id, false, now);
-        } else if (failed && !fails) {
+        } else if (failed && (!fails)) {
             tell_of_registered_listener(stream.stream_id, now);
         }
     }
@@ -1369,7 +1369,7 @@ class MsrpHandler
         } else if (Status const declared = declare_talker(stream, now); !declared) {
             return declared;
         }
-        if (!had && stream.state != TalkerReservationState::Failed) {
+        if ((!had) && (stream.state != TalkerReservationState::Failed)) {
             tell_of_registered_listener(stream.stream_id, now);
         }
         return success();
@@ -1419,7 +1419,7 @@ class MsrpHandler
     [[nodiscard]] auto talker_probed_recently(StreamId const& stream_id, TimePoint const now) const noexcept -> bool
     {
         for (auto const& probe : talker_probes_) {
-            if (probe.stream_id == stream_id && now - probe.at < TALKER_PROBE_VALIDITY) {
+            if ((probe.stream_id == stream_id) && ((now - probe.at) < TALKER_PROBE_VALIDITY)) {
                 return true;
             }
         }
@@ -1443,7 +1443,7 @@ class MsrpHandler
             if (probe.stream_id == stream_id) {
                 return &probe;
             }
-            oldest = (oldest == nullptr || probe.at < oldest->at) ? &probe : oldest;
+            oldest = ((oldest == nullptr) || (probe.at < oldest->at)) ? &probe : oldest;
         }
         auto* fresh = talker_probes_.try_push_back(TalkerProbe{});
         return fresh != nullptr ? fresh : oldest;
@@ -1460,18 +1460,18 @@ class MsrpHandler
         for (auto& stream : talker_streams_) {
             follow_talker_demand_for(stream, now);
         }
-        auto const run_out = [now](TalkerProbe const& probe) { return now - probe.at >= TALKER_PROBE_VALIDITY; };
+        auto const run_out = [now](TalkerProbe const& probe) { return (now - probe.at) >= TALKER_PROBE_VALIDITY; };
         talker_probes_.erase(std::remove_if(talker_probes_.begin(), talker_probes_.end(), run_out), talker_probes_.end());
     }
 
     void follow_talker_demand_for(TalkerStreamSrpInfo& stream, TimePoint const now)
     {
         bool const wanted = talker_wanted(stream.stream_id, now);
-        if (stream.state == TalkerReservationState::Waiting && wanted) {
+        if ((stream.state == TalkerReservationState::Waiting) && wanted) {
             // Refused (the participant's attribute table is full): the stream
             // stays Waiting, and this runs again at every tick() while it is wanted.
             (void)declare_talker(stream, now);
-        } else if (talker_is_declared(stream.state) && !wanted) {
+        } else if (talker_is_declared(stream.state) && (!wanted)) {
             stand_talker_down(stream, now);
         }
     }
@@ -1520,8 +1520,8 @@ class MsrpHandler
     [[nodiscard]] auto attach_listener_record(StreamId const& stream_id, ListenerReservationState state) -> StatusValue<size_t>
     {
         size_t const idx = listener_index(stream_id);
-        if (idx == listener_streams_.size() &&
-            listener_streams_.try_push_back({.stream_id = stream_id, .state = state}) == nullptr) {
+        if ((idx == listener_streams_.size()) &&
+            (listener_streams_.try_push_back({.stream_id = stream_id, .state = state}) == nullptr)) {
             // Reject rather than throw when the reservation table is full (reactor path).
             return failure(make_error_code(NanoAvbError::SrpRegistrationFailed));
         }
@@ -1622,9 +1622,9 @@ class MsrpHandler
     void notify_talker_listener(tsn::StreamId const& sid)
     {
         auto const* const stream = get_talker_stream(sid);
-        if (stream != nullptr && callbacks_.on_talker_listener) {
+        if ((stream != nullptr) && callbacks_.on_talker_listener) {
             bool const failed = stream->state == TalkerReservationState::Failed;
-            callbacks_.on_talker_listener(sid, !failed && participant_.listener_permits_transmit(sid), last_event_time_);
+            callbacks_.on_talker_listener(sid, (!failed) && participant_.listener_permits_transmit(sid), last_event_time_);
         }
     }
 
@@ -1635,7 +1635,7 @@ class MsrpHandler
     [[nodiscard]] static constexpr auto adoptable(statusbar::srp::msrp::DomainFirstValue const& fv) noexcept -> bool
     {
         uint16_t const vid = fv.sr_class_vid.get();
-        return vid >= 1 && vid <= 4094 && fv.sr_class_priority.get() <= 7;
+        return (vid >= 1) && (vid <= 4094) && (fv.sr_class_priority.get() <= 7);
     }
 
     /// A Domain registered from the wire. Under adoption, a Class A Domain
@@ -1646,8 +1646,9 @@ class MsrpHandler
     void on_remote_domain(statusbar::srp::msrp::DomainFirstValue const& fv, statusbar::srp::msrp::Operation const op)
     {
         bool const class_a = fv.sr_class_id.get() == statusbar::srp::msrp::SR_CLASS_A;
-        bool const same = fv.sr_class_priority.get() == domain_.sr_class_priority && fv.sr_class_vid.get() == domain_.sr_class_vid;
-        if (!adopt_domain_ || op != statusbar::srp::msrp::Operation::Register || !class_a || same || !adoptable(fv)) {
+        bool const same =
+            (fv.sr_class_priority.get() == domain_.sr_class_priority) && (fv.sr_class_vid.get() == domain_.sr_class_vid);
+        if ((!adopt_domain_) || (op != statusbar::srp::msrp::Operation::Register) || (!class_a) || same || (!adoptable(fv))) {
             return;
         }
         take_domain(
@@ -1698,7 +1699,7 @@ class MsrpHandler
     [[nodiscard]] static constexpr auto admitted(std::optional<TalkerMatch> const& only, RegisteredTalker const& talker) noexcept
         -> bool
     {
-        return !only.has_value() || only->admits(talker);
+        return (!only.has_value()) || only->admits(talker);
     }
 
     [[nodiscard]] static auto registered_talker_from(
@@ -1723,8 +1724,8 @@ class MsrpHandler
     /// A talker stream whose attribute is on the wire.
     [[nodiscard]] static constexpr auto talker_is_declared(TalkerReservationState const state) noexcept -> bool
     {
-        return state == TalkerReservationState::Advertising || state == TalkerReservationState::Ready ||
-            state == TalkerReservationState::Failed;
+        return (state == TalkerReservationState::Advertising) || (state == TalkerReservationState::Ready) ||
+            (state == TalkerReservationState::Failed);
     }
 
     /// One more input attached to @p stream_id in @p state: declared Ready or
@@ -1746,14 +1747,14 @@ class MsrpHandler
     /// Idle and the unused Ready Failed).
     [[nodiscard]] static constexpr auto listener_is_attached(ListenerReservationState const state) noexcept -> bool
     {
-        return state == ListenerReservationState::Ready || state == ListenerReservationState::AskingFailed ||
-            state == ListenerReservationState::Waiting;
+        return (state == ListenerReservationState::Ready) || (state == ListenerReservationState::AskingFailed) ||
+            (state == ListenerReservationState::Waiting);
     }
 
     /// Whether a stream in @p state has a Listener declaration on the wire.
     [[nodiscard]] static constexpr auto listener_is_declared(ListenerReservationState const state) noexcept -> bool
     {
-        return state == ListenerReservationState::Ready || state == ListenerReservationState::AskingFailed;
+        return (state == ListenerReservationState::Ready) || (state == ListenerReservationState::AskingFailed);
     }
 
     /// Take an attached stream to @p want: declared (a first declaration is
@@ -1801,7 +1802,7 @@ class MsrpHandler
     void redeclare_attached_listener(ListenerStreamSrpInfo& stream)
     {
         ListenerReservationState const want = listener_state_wanted(stream.stream_id, stream.follows);
-        if (!listener_is_attached(stream.state) || stream.state == want) {
+        if ((!listener_is_attached(stream.state)) || (stream.state == want)) {
             return;
         }
         if (move_attached_listener(stream, want) && callbacks_.on_listener_state_change) {

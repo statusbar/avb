@@ -100,7 +100,7 @@ class GptpSlaveReference final : public TimeReference
     /// the window until the window finds it stable.
     void follow_warm_up() noexcept
     {
-        if (warmed_up_ || !slave_.synced()) {
+        if (warmed_up_ || (!slave_.synced())) {
             return;
         }
         auto const& bridge = slave_.bridge();

@@ -255,7 +255,7 @@ auto octets(T const& descriptor) -> std::vector<uint8_t>
 auto was_read(FakeControllerService& fake, uint16_t const type, uint16_t const index) -> bool
 {
     return std::ranges::any_of(fake.calls(), [&](auto const& c) {
-        return c.op == "read_descriptor" && c.target == ENTITY_A && c.a == type && c.b == index;
+        return (c.op == "read_descriptor") && (c.target == ENTITY_A) && (c.a == type) && (c.b == index);
     });
 }
 
@@ -297,7 +297,7 @@ TEST(controller_service_seam, entity_added_seeds_descriptor_crawl)
     auto& calls = h.fake->calls();
     bool found = false;
     for (auto const& c : calls) {
-        if (c.op == "read_descriptor" && c.target == ENTITY_A && c.a == aem::DESCRIPTOR_ENTITY && c.b == 0) {
+        if ((c.op == "read_descriptor") && (c.target == ENTITY_A) && (c.a == aem::DESCRIPTOR_ENTITY) && (c.b == 0)) {
             found = true;
         }
     }
@@ -318,7 +318,7 @@ TEST(controller_service_seam, acmp_observation_produces_connection_events)
     bool removed = false;
     for (auto const& ev : events) {
         if (auto const* a = std::get_if<ConnectionAddedEvent>(&ev)) {
-            added = a->connection.talker_entity_id == ENTITY_A && a->connection.listener_unique_id == 1;
+            added = (a->connection.talker_entity_id == ENTITY_A) && (a->connection.listener_unique_id == 1);
         }
         if (auto const* r = std::get_if<ConnectionRemovedEvent>(&ev)) {
             removed = r->listener_entity_id == ENTITY_B;
@@ -371,8 +371,8 @@ TEST(controller_service_seam, dispatched_command_completes_as_typed_event)
     bool completed = false;
     for (auto const& ev : h.ctrl->drain_events()) {
         if (auto const* c = std::get_if<CommandCompletedEvent>(&ev)) {
-            completed = c->ok() && c->command_type == AEM_COMMAND_SET_SIGNAL_SELECTOR && c->entity_id == ENTITY_A &&
-                c->response.size() == response.size();
+            completed = c->ok() && (c->command_type == AEM_COMMAND_SET_SIGNAL_SELECTOR) && (c->entity_id == ENTITY_A) &&
+                (c->response.size() == response.size());
         }
     }
     EXPECT_TRUE(completed);
@@ -400,15 +400,15 @@ TEST(controller_service_seam, get_and_set_control_actions)
     FakeControllerService::AemCall* get_call = nullptr;
     FakeControllerService::AemCall* set_call = nullptr;
     for (auto& c : h.fake->calls()) {
-        if (c.op == "send" && c.a == AEM_COMMAND_GET_CONTROL) {
+        if ((c.op == "send") && (c.a == AEM_COMMAND_GET_CONTROL)) {
             get_call = &c;
         }
-        if (c.op == "send" && c.a == AEM_COMMAND_SET_CONTROL) {
+        if ((c.op == "send") && (c.a == AEM_COMMAND_SET_CONTROL)) {
             set_call = &c;
         }
     }
-    EXPECT_TRUE(get_call != nullptr && set_call != nullptr);
-    if (get_call == nullptr || set_call == nullptr) {
+    EXPECT_TRUE((get_call != nullptr) && (set_call != nullptr));
+    if ((get_call == nullptr) || (set_call == nullptr)) {
         return;
     }
     // GET: just the 4-byte control header (type CONTROL, index 3).
@@ -431,7 +431,7 @@ TEST(controller_service_seam, get_and_set_control_actions)
     bool completed = false;
     for (auto const& ev : h.ctrl->drain_events()) {
         if (auto const* c = std::get_if<CommandCompletedEvent>(&ev)) {
-            completed = c->ok() && c->command_type == AEM_COMMAND_SET_CONTROL && c->response.size() == response.size();
+            completed = c->ok() && (c->command_type == AEM_COMMAND_SET_CONTROL) && (c->response.size() == response.size());
         }
     }
     EXPECT_TRUE(completed);
@@ -443,7 +443,7 @@ namespace {
 auto sent_payload(Harness& h, uint16_t const code) -> std::vector<uint8_t>
 {
     for (auto const& c : h.fake->calls()) {
-        if (c.op == "send" && c.a == code) {
+        if ((c.op == "send") && (c.a == code)) {
             return c.payload;
         }
     }
@@ -508,7 +508,7 @@ TEST(controller_service_seam, a_group_name_is_set_as_name_one_and_a_long_name_is
     h.ctrl->dispatch(set, 0);
     auto const sent = sent_payload(h, AEM_COMMAND_SET_NAME);
     EXPECT_EQ(sent.size(), aem::AemNamePayload::LENGTH);
-    EXPECT_TRUE(sent.size() == aem::AemNamePayload::LENGTH && sent[5] == 1 && sent[8] == 'x' && sent[71] == 'x');
+    EXPECT_TRUE((sent.size() == aem::AemNamePayload::LENGTH) && (sent[5] == 1) && (sent[8] == 'x') && (sent[71] == 'x'));
 }
 
 // SET_MAX_TRANSIT_TIME and GET_MAX_TRANSIT_TIME (Clauses 7.4.77, 7.4.78) of a STREAM_OUTPUT.
@@ -547,21 +547,21 @@ TEST(controller_service_seam, the_status_line_carries_the_time_and_the_name_the_
     sink.on_aem_response(ENTITY_A, AEM_COMMAND_SET_MAX_TRANSIT_TIME, AEM_STATUS_STREAM_IS_RUNNING, {}, time);
     auto lines = drain_status_lines(h);
     EXPECT_EQ(lines.size(), size_t{1});
-    EXPECT_TRUE(!lines.empty() && lines[0].find("stream_output=1 max_transit_time=2000000 ns") != std::string::npos);
-    EXPECT_TRUE(!lines.empty() && lines[0].find(aem_status_name(AEM_STATUS_STREAM_IS_RUNNING)) != std::string::npos);
+    EXPECT_TRUE((!lines.empty()) && (lines[0].find("stream_output=1 max_transit_time=2000000 ns") != std::string::npos));
+    EXPECT_TRUE((!lines.empty()) && (lines[0].find(aem_status_name(AEM_STATUS_STREAM_IS_RUNNING)) != std::string::npos));
 
     std::vector<uint8_t> named{0x00, 0x05, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 'K', 'e', 'y', 's'};
     named.resize(aem::AemNamePayload::LENGTH, 0);
     sink.on_aem_response(ENTITY_A, AEM_COMMAND_GET_NAME, AEM_STATUS_SUCCESS, {}, named);
     lines = drain_status_lines(h);
     EXPECT_EQ(lines.size(), size_t{1});
-    EXPECT_TRUE(!lines.empty() && lines[0].find("3 name_index=0 name='Keys'") != std::string::npos);
+    EXPECT_TRUE((!lines.empty()) && (lines[0].find("3 name_index=0 name='Keys'") != std::string::npos));
 
     // A response too short to carry either is said as any other command's.
     std::array<uint8_t, 4> const cut{0x00, 0x06, 0x00, 0x01};
     sink.on_aem_response(ENTITY_A, AEM_COMMAND_SET_MAX_TRANSIT_TIME, AEM_STATUS_NOT_IMPLEMENTED, {}, cut);
     lines = drain_status_lines(h);
-    EXPECT_TRUE(lines.size() == 1 && lines[0].find("max_transit_time=") == std::string::npos);
+    EXPECT_TRUE((lines.size() == 1) && (lines[0].find("max_transit_time=") == std::string::npos));
 }
 
 // GET_AUDIO_MAP, ADD_AUDIO_MAPPINGS and REMOVE_AUDIO_MAPPINGS (Clauses 7.4.44 to 7.4.46) of a stream port.
@@ -599,7 +599,7 @@ TEST(controller_service_seam, audio_mapping_actions_name_the_stream_port_and_car
     h.ctrl->dispatch(remove, 0);
     auto const removed = sent_payload(h, AEM_COMMAND_REMOVE_AUDIO_MAPPINGS);
     EXPECT_EQ(removed.size(), size_t{16});
-    EXPECT_TRUE(removed.size() == 16 && removed[1] == 0x0f && removed[5] == 1);  // an output port, one mapping
+    EXPECT_TRUE((removed.size() == 16) && (removed[1] == 0x0f) && (removed[5] == 1));  // an output port, one mapping
 }
 
 TEST(controller_service_seam, mappings_that_are_not_whole_or_do_not_fit_one_command_are_not_sent)
@@ -615,7 +615,7 @@ TEST(controller_service_seam, mappings_that_are_not_whole_or_do_not_fit_one_comm
     h.ctrl->dispatch(add, 0);
     EXPECT_TRUE(sent_payload(h, AEM_COMMAND_ADD_AUDIO_MAPPINGS).empty());
     auto const lines = drain_status_lines(h);
-    EXPECT_TRUE(lines.size() == 1 && lines[0].find("Audio mappings not sent") != std::string::npos);
+    EXPECT_TRUE((lines.size() == 1) && (lines[0].find("Audio mappings not sent") != std::string::npos));
 
     // 63 mappings fill the command; the service takes that and no more.
     std::vector<uint8_t> const full(size_t{63} * 8, uint8_t{0});
@@ -642,20 +642,21 @@ TEST(controller_service_seam, the_status_line_carries_the_mappings_the_entity_an
     sink.on_aem_response(ENTITY_A, AEM_COMMAND_GET_AUDIO_MAP, AEM_STATUS_SUCCESS, {}, map);
     auto lines = drain_status_lines(h);
     EXPECT_EQ(lines.size(), size_t{1});
-    EXPECT_TRUE(!lines.empty() && lines[0].find("STREAM_PORT_INPUT 1 map 0 of 1 mappings=1:1:0:0,1:0:1:0") != std::string::npos);
+    EXPECT_TRUE(
+        (!lines.empty()) && (lines[0].find("STREAM_PORT_INPUT 1 map 0 of 1 mappings=1:1:0:0,1:0:1:0") != std::string::npos));
 
     std::vector<uint8_t> const added{0x00, 0x0e, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0, 0, 0, 3, 0, 2, 0, 0};
     sink.on_aem_response(ENTITY_A, AEM_COMMAND_ADD_AUDIO_MAPPINGS, AEM_STATUS_BAD_ARGUMENTS, {}, added);
     lines = drain_status_lines(h);
     EXPECT_EQ(lines.size(), size_t{1});
-    EXPECT_TRUE(!lines.empty() && lines[0].find("STREAM_PORT_INPUT 1 mappings=0:3:2:0") != std::string::npos);
-    EXPECT_TRUE(!lines.empty() && lines[0].find(aem_status_name(AEM_STATUS_BAD_ARGUMENTS)) != std::string::npos);
+    EXPECT_TRUE((!lines.empty()) && (lines[0].find("STREAM_PORT_INPUT 1 mappings=0:3:2:0") != std::string::npos));
+    EXPECT_TRUE((!lines.empty()) && (lines[0].find(aem_status_name(AEM_STATUS_BAD_ARGUMENTS)) != std::string::npos));
 
     // A GET the entity refused has no map to say: it is said as any other command's.
     sink.on_aem_response(ENTITY_A, AEM_COMMAND_GET_AUDIO_MAP, AEM_STATUS_NOT_SUPPORTED, {}, map);
     lines = drain_status_lines(h);
-    EXPECT_TRUE(lines.size() == 1 && lines[0].find("mappings=") == std::string::npos);
-    EXPECT_TRUE(lines.size() == 1 && lines[0].find(aem_status_name(AEM_STATUS_NOT_SUPPORTED)) != std::string::npos);
+    EXPECT_TRUE((lines.size() == 1) && (lines[0].find("mappings=") == std::string::npos));
+    EXPECT_TRUE((lines.size() == 1) && (lines[0].find(aem_status_name(AEM_STATUS_NOT_SUPPORTED)) != std::string::npos));
 }
 
 TEST(controller_service_seam, matrix_actions_pass_region_payloads_through)
@@ -685,23 +686,23 @@ TEST(controller_service_seam, matrix_actions_pass_region_payloads_through)
     FakeControllerService::AemCall* get_call = nullptr;
     FakeControllerService::AemCall* set_call = nullptr;
     for (auto& c : h.fake->calls()) {
-        if (c.op == "send" && c.a == AEM_COMMAND_GET_MATRIX) {
+        if ((c.op == "send") && (c.a == AEM_COMMAND_GET_MATRIX)) {
             get_call = &c;
         }
-        if (c.op == "send" && c.a == AEM_COMMAND_SET_MATRIX) {
+        if ((c.op == "send") && (c.a == AEM_COMMAND_SET_MATRIX)) {
             set_call = &c;
         }
     }
-    EXPECT_TRUE(get_call != nullptr && set_call != nullptr);
-    if (get_call == nullptr || set_call == nullptr) {
+    EXPECT_TRUE((get_call != nullptr) && (set_call != nullptr));
+    if ((get_call == nullptr) || (set_call == nullptr)) {
         return;
     }
     // MATRIX descriptor type 0x001d in the header, region verbatim after.
     std::vector<uint8_t> const get_head{0x00, 0x1D, 0x00, 0x02};
-    EXPECT_TRUE(get_call->payload.size() == 16 && std::equal(get_head.begin(), get_head.end(), get_call->payload.begin()));
+    EXPECT_TRUE((get_call->payload.size() == 16) && std::equal(get_head.begin(), get_head.end(), get_call->payload.begin()));
     std::vector<uint8_t> const set_head{0x00, 0x1D, 0x00, 0x00};
-    EXPECT_TRUE(set_call->payload.size() == 20 && std::equal(set_head.begin(), set_head.end(), set_call->payload.begin()));
-    EXPECT_TRUE(set_call->payload.back() == 0x00 && set_call->payload[16] == 0xC0);
+    EXPECT_TRUE((set_call->payload.size() == 20) && std::equal(set_head.begin(), set_head.end(), set_call->payload.begin()));
+    EXPECT_TRUE((set_call->payload.back() == 0x00) && (set_call->payload[16] == 0xC0));
     EXPECT_TRUE(static_cast<bool>(get_call->completion) && static_cast<bool>(set_call->completion));
 }
 
@@ -718,7 +719,7 @@ TEST(controller_service_seam, unsolicited_responses_surface_as_events)
     h.ctrl->dispatch(reg, 0);
     bool registered = false;
     for (auto const& c : h.fake->calls()) {
-        registered = registered || (c.op == "register_unsolicited" && c.target == ENTITY_A);
+        registered = registered || ((c.op == "register_unsolicited") && (c.target == ENTITY_A));
     }
     EXPECT_TRUE(registered);
 
@@ -731,8 +732,8 @@ TEST(controller_service_seam, unsolicited_responses_surface_as_events)
     bool surfaced = false;
     for (auto const& ev : h.ctrl->drain_events()) {
         if (auto const* u = std::get_if<UnsolicitedEvent>(&ev)) {
-            surfaced = u->entity_id == ENTITY_A && u->command_type == AEM_COMMAND_SET_CONTROL &&
-                u->aem_status == AEM_STATUS_SUCCESS && u->response.size() == body.size() && u->response[4] == 0xAB;
+            surfaced = (u->entity_id == ENTITY_A) && (u->command_type == AEM_COMMAND_SET_CONTROL) &&
+                (u->aem_status == AEM_STATUS_SUCCESS) && (u->response.size() == body.size()) && (u->response[4] == 0xAB);
         }
     }
     EXPECT_TRUE(surfaced);
@@ -845,7 +846,7 @@ TEST(controller_service_seam, stream_format_queries_leave_the_same_room)
     EXPECT_EQ(h.ctrl->pending_stream_format_queries(), 1U);
     auto const queries = [&h] {
         return std::ranges::count_if(h.fake->calls(), [](FakeControllerService::AemCall const& c) {
-            return c.op == "send" && c.a == AEM_COMMAND_GET_STREAM_FORMAT;
+            return (c.op == "send") && (c.a == AEM_COMMAND_GET_STREAM_FORMAT);
         });
     };
     // The table is as full as the controller's own commands may make it: the query waits.
@@ -976,7 +977,7 @@ TEST(controller_service_seam, an_error_stream_format_response_with_zeroed_echo_c
     auto count_format_sends = [&] {
         size_t n = 0;
         for (auto const& c : h.fake->calls()) {
-            n += (c.op == "send" && c.a == AEM_COMMAND_GET_STREAM_FORMAT) ? 1 : 0;
+            n += ((c.op == "send") && (c.a == AEM_COMMAND_GET_STREAM_FORMAT)) ? 1 : 0;
         }
         return n;
     };
@@ -984,7 +985,7 @@ TEST(controller_service_seam, an_error_stream_format_response_with_zeroed_echo_c
     EXPECT_EQ(count_format_sends(), 1U);
     std::vector<uint8_t> request;
     for (auto const& c : h.fake->calls()) {
-        if (c.op == "send" && c.a == AEM_COMMAND_GET_STREAM_FORMAT) {
+        if ((c.op == "send") && (c.a == AEM_COMMAND_GET_STREAM_FORMAT)) {
             request = c.payload;
         }
     }
@@ -1002,7 +1003,7 @@ TEST(controller_service_seam, an_error_stream_format_response_with_zeroed_echo_c
     for (auto const& e : h.ctrl->get_display_entities()) {
         if (e.entity_id == ENTITY_A) {
             EXPECT_EQ(e.listener_stream_formats.size(), 1U);
-            EXPECT_TRUE(!e.listener_stream_formats.empty() && e.listener_stream_formats[0] == "(Not Supported)");
+            EXPECT_TRUE((!e.listener_stream_formats.empty()) && (e.listener_stream_formats[0] == "(Not Supported)"));
         }
     }
 }

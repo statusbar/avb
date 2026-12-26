@@ -667,8 +667,9 @@ inline constexpr uint16_t MAX_CRF_TIMESTAMP_INTERVAL = 0x0FFF;
 [[nodiscard]] constexpr auto crf_cadence_fits(AvbEntityAudioIOConfig const& config) noexcept -> bool
 {
     bool const timestamps_fit =
-        config.crf_timestamps_per_packet >= 1 && config.crf_timestamps_per_packet <= MAX_CRF_TIMESTAMPS_PER_PACKET;
-    bool const interval_fits = config.crf_timestamp_interval >= 1 && config.crf_timestamp_interval <= MAX_CRF_TIMESTAMP_INTERVAL;
+        (config.crf_timestamps_per_packet >= 1) && (config.crf_timestamps_per_packet <= MAX_CRF_TIMESTAMPS_PER_PACKET);
+    bool const interval_fits =
+        (config.crf_timestamp_interval >= 1) && (config.crf_timestamp_interval <= MAX_CRF_TIMESTAMP_INTERVAL);
     return timestamps_fit && interval_fits;
 }
 
@@ -682,7 +683,7 @@ inline constexpr std::string_view PROFILE_MILAN13_SHARED_ACQUIRE{"milan13-shared
 /// when that is empty, by the model being a Milan one.
 [[nodiscard]] inline auto is_milan_profile(AvbEntityAudioIOConfig const& config) noexcept -> bool
 {
-    bool const named = config.atdecc_profile == PROFILE_MILAN13 || config.atdecc_profile == PROFILE_MILAN13_SHARED_ACQUIRE;
+    bool const named = (config.atdecc_profile == PROFILE_MILAN13) || (config.atdecc_profile == PROFILE_MILAN13_SHARED_ACQUIRE);
     return config.atdecc_profile.empty() ? config.milan : named;
 }
 

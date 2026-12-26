@@ -110,7 +110,7 @@ void aaf_v1_stream_deserialize(
     }
 
     uint16_t const samples = static_cast<uint16_t>(payload.size() / (bps * channels));
-    if (samples == 0 || samples > MaxSamples) {
+    if ((samples == 0) || (samples > MaxSamples)) {
         return;
     }
 

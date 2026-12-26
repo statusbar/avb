@@ -27,7 +27,7 @@ static void fill_stream_info_and_send(AcmpCommandResponse& resp, TalkerStreamInf
 }
 
 void handle_connect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto& cmd = ctx.rcvd_cmd_resp;
     auto& resp = ctx.response;
 
@@ -46,7 +46,7 @@ void handle_connect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
     }
 
     // Authorization check
-    if (ctx.is_authorized && !ctx.is_authorized(cmd.controller_entity_id)) {
+    if (ctx.is_authorized && (!ctx.is_authorized(cmd.controller_entity_id))) {
         resp.set_status(ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED);
         if (static_cast<bool>(ctx.tx_response)) {
             ctx.tx_response(resp);
@@ -72,7 +72,7 @@ void handle_connect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
 }
 
 void handle_disconnect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto& cmd = ctx.rcvd_cmd_resp;
     auto& resp = ctx.response;
 
@@ -91,7 +91,7 @@ void handle_disconnect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
     }
 
     // Authorization check
-    if (ctx.is_authorized && !ctx.is_authorized(cmd.controller_entity_id)) {
+    if (ctx.is_authorized && (!ctx.is_authorized(cmd.controller_entity_id))) {
         resp.set_status(ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED);
         if (static_cast<bool>(ctx.tx_response)) {
             ctx.tx_response(resp);

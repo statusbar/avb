@@ -207,7 +207,7 @@ TEST(ptp_bridge_health, every_read_is_counted_in_the_class_of_its_bracket)
     static_assert(bracket_class(30'001) == 4);
     static_assert(bracket_class(500'000) == 6);
     static_assert(bracket_class(500'001) == 7);
-    static_assert(bracket_class(INT64_MAX) == BRACKET_CLASSES - 1);
+    static_assert(bracket_class(INT64_MAX) == (BRACKET_CLASSES - 1));
 
     PtpTimeBridge bridge;
     auto state = bridge.begin_told_sampling(told_params());
@@ -381,7 +381,7 @@ TEST(ptp_bridge_quality, a_fit_is_bounded_by_its_worst_residual_and_half_its_lon
     // Readings that lie on a line, each taken in 400 ns: known to 200 ns.
     auto quality = bridge.quality();
     EXPECT_TRUE(quality.is_bounded());
-    EXPECT_TRUE(quality.bound_at_sync >= Nanoseconds{200} && quality.bound_at_sync <= Nanoseconds{202});
+    EXPECT_TRUE((quality.bound_at_sync >= Nanoseconds{200}) && (quality.bound_at_sync <= Nanoseconds{202}));
     // As of the newest sample, on this timeline, from a PTP clock.
     EXPECT_EQ(MonotonicRawClock::to_ns(quality.synced_at), phc.last_sample_raw_ns());
     EXPECT_EQ(quality.epoch, bridge.epoch());
@@ -396,7 +396,7 @@ TEST(ptp_bridge_quality, a_fit_is_bounded_by_its_worst_residual_and_half_its_lon
         (void)bridge.observe(state, phc.next(SCATTER_NS[i % 4]));
     }
     quality = bridge.quality();
-    EXPECT_TRUE(quality.bound_at_sync >= Nanoseconds{3'200} && quality.bound_at_sync <= Nanoseconds{3'210});
+    EXPECT_TRUE((quality.bound_at_sync >= Nanoseconds{3'200}) && (quality.bound_at_sync <= Nanoseconds{3'210}));
 
     // And slower reads by half their length: 2 us brackets, 800 ns more.
     phc.bracket_ns = 2'000;
@@ -404,7 +404,7 @@ TEST(ptp_bridge_quality, a_fit_is_bounded_by_its_worst_residual_and_half_its_lon
         (void)bridge.observe(state, phc.next(SCATTER_NS[i % 4]));
     }
     quality = bridge.quality();
-    EXPECT_TRUE(quality.bound_at_sync >= Nanoseconds{4'000} && quality.bound_at_sync <= Nanoseconds{4'010});
+    EXPECT_TRUE((quality.bound_at_sync >= Nanoseconds{4'000}) && (quality.bound_at_sync <= Nanoseconds{4'010}));
 }
 
 TEST(ptp_bridge_quality, the_hardwares_own_error_is_added_to_every_bound)
@@ -654,9 +654,9 @@ TEST(ptp_bridge_sleep, the_coarse_sleep_ends_a_guard_before_the_deadline)
     // CLOCK_MONOTONIC at rate one against RAW: only the wakeup guard.
     auto const plan = bridge.prepare_sleep(ptp(phc.phc_ns + 10'000'000LL));
     EXPECT_TRUE(plan.has_value());
-    EXPECT_TRUE(bridge.early_wake_monotonic(*plan, raw(phc.raw_ns)) == plan->mono_deadline - 50us);
+    EXPECT_TRUE(bridge.early_wake_monotonic(*plan, raw(phc.raw_ns)) == (plan->mono_deadline - 50us));
     // Told a RAW time already past the deadline, the slew term is nothing.
-    EXPECT_TRUE(bridge.early_wake_monotonic(*plan, plan->raw_deadline + 1ns) == plan->mono_deadline - 50us);
+    EXPECT_TRUE(bridge.early_wake_monotonic(*plan, plan->raw_deadline + 1ns) == (plan->mono_deadline - 50us));
 }
 
 TEST(ptp_bridge_sleep, a_slewed_monotonic_clock_widens_the_guard_by_what_the_sleep_could_accrue)
@@ -673,7 +673,7 @@ TEST(ptp_bridge_sleep, a_slewed_monotonic_clock_widens_the_guard_by_what_the_sle
     EXPECT_TRUE(std::abs(plan->mono_per_raw_slope - 1.001) < 1e-6);
     // 10 ms of sleep at 1000 ppm could diverge by 10 us: that much earlier.
     int64_t const guard = (plan->mono_deadline - bridge.early_wake_monotonic(*plan, raw(phc.raw_ns))).count();
-    EXPECT_TRUE(guard >= 50'000 + 9'950 && guard <= 50'000 + 10'050);
+    EXPECT_TRUE((guard >= (50'000 + 9'950)) && (guard <= (50'000 + 10'050)));
 }
 
 TEST(ptp_bridge_sleep, the_wake_is_told_in_ptp_through_the_mapping_it_slept_under)
@@ -776,7 +776,7 @@ TEST(ptp_bridge_sleep, a_shorter_spin_window_moves_the_early_wake_and_the_headro
     plan->spin_window = PtpTimeBridge::spin_window_within(plan->spin_window, 25us);
 
     auto const mono_wake = bridge.early_wake_monotonic(*plan, raw(phc.raw_ns));
-    EXPECT_TRUE(mono_wake == plan->mono_deadline - 25us);
+    EXPECT_TRUE(mono_wake == (plan->mono_deadline - 25us));
     auto const on_time = plan->raw_deadline - 25us;
     EXPECT_TRUE(bridge.spin_headroom(*plan, mono_wake, on_time) == 25us);
     EXPECT_TRUE(bridge.spin_headroom(*plan, mono_wake, on_time + 10us) == 15us);
@@ -887,7 +887,7 @@ TEST(ptp_bridge_spin, no_yield_in_the_last_10_us_before_the_deadline)
 {
     auto const yields = spin_yields(45'000, 100, 1'000);  // an interval that yields every 1 us
     EXPECT_EQ(yields.size(), size_t{31});                 // every 1.1 us to 34.1 us, 10.9 us before the end
-    EXPECT_TRUE(std::ranges::all_of(yields, [](int64_t const at) { return 45'000 - at > 10'000; }));
+    EXPECT_TRUE(std::ranges::all_of(yields, [](int64_t const at) { return (45'000 - at) > 10'000; }));
     EXPECT_FALSE(spin_yields_now(30us, 10us, 20us));
     EXPECT_TRUE(spin_yields_now(30us, 10'001ns, 20us));
 }
@@ -930,8 +930,8 @@ TEST(ptp_bridge_steps, each_step_of_the_phc_is_reported_with_its_size_and_instan
         EXPECT_EQ(::poll(&ready, 1, 0), 1);
         auto const steps = steps_of_bridge(bridge);
         EXPECT_EQ(steps.size(), size_t{1});
-        EXPECT_TRUE(!steps.empty() && std::abs(steps[0].step_ns - step) < 100);
-        EXPECT_TRUE(!steps.empty() && steps[0].at_ns == at);
+        EXPECT_TRUE((!steps.empty()) && (std::abs(steps[0].step_ns - step) < 100));
+        EXPECT_TRUE((!steps.empty()) && (steps[0].at_ns == at));
         EXPECT_TRUE(steps_of_bridge(bridge).empty());
         EXPECT_EQ(::poll(&ready, 1, 0), 0);  // read, the steps leave step_fd() quiet
     }
@@ -956,8 +956,8 @@ TEST(ptp_bridge_steps, a_flap_is_two_steps_and_a_bad_read_is_none)
     feed(bridge, state, phc, 5);
     auto const steps = steps_of_bridge(bridge);
     EXPECT_EQ(steps.size(), size_t{2});
-    EXPECT_TRUE(steps.size() == 2 && std::abs(steps[0].step_ns - 400'000'000) < 100);
-    EXPECT_TRUE(steps.size() == 2 && std::abs(steps[1].step_ns + 400'000'000) < 100 && steps[1].at_ns == back_at);
+    EXPECT_TRUE((steps.size() == 2) && (std::abs(steps[0].step_ns - 400'000'000) < 100));
+    EXPECT_TRUE((steps.size() == 2) && (std::abs(steps[1].step_ns + 400'000'000) < 100) && (steps[1].at_ns == back_at));
 }
 
 // Reads with brackets over a quarter of the report threshold, the PHC caught anywhere in them, place no step; nor does

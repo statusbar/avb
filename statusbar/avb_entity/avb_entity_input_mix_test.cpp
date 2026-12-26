@@ -141,7 +141,7 @@ class Bench
 auto mismatches(int64_t const first, std::vector<float> const& out, int64_t const shift = 0) -> size_t
 {
     size_t wrong = 0;
-    for (size_t i = 0; i < out.size() / CH; ++i) {
+    for (size_t i = 0; i < (out.size() / CH); ++i) {
         for (size_t ch = 0; ch < CH; ++ch) {
             wrong += out[(i * CH) + ch] == heard(first + static_cast<int64_t>(i) - D - shift, ch) ? 0U : 1U;
         }
@@ -155,12 +155,12 @@ auto mismatches(int64_t const first, std::vector<float> const& out, int64_t cons
 auto wrong_around(int64_t const first, std::vector<float> const& out, int64_t const lo, int64_t const hi, size_t& silent) -> size_t
 {
     size_t wrong = 0;
-    for (size_t i = 0; i < out.size() / CH; ++i) {
+    for (size_t i = 0; i < (out.size() / CH); ++i) {
         int64_t const from = first + static_cast<int64_t>(i) - D;
         auto const frame = std::span<float const>{out}.subspan(i * CH, CH);
-        bool const held_back = from >= lo && from < hi;
+        bool const held_back = (from >= lo) && (from < hi);
         silent += held_back && std::ranges::all_of(frame, [](float const s) { return s == 0.0F; }) ? 1U : 0U;
-        for (size_t ch = 0; !held_back && ch < CH; ++ch) {
+        for (size_t ch = 0; (!held_back) && (ch < CH); ++ch) {
             wrong += frame[ch] == heard(from, ch) ? 0U : 1U;
         }
     }
@@ -228,7 +228,7 @@ TEST(input_mix, a_time_handed_as_a_count_plays_the_same)
     counted.hand_counts(true);
     size_t differing = 0;
     for (int k = 0; k < 600; ++k) {
-        int64_t const phase_ns = (k > 200 && k < 400) ? (k - 200) * 60 : 0;  // out past the bound, then back
+        int64_t const phase_ns = ((k > 200) && (k < 400)) ? (k - 200) * 60 : 0;  // out past the bound, then back
         typed.talk(typed.next_index() + TALKER_AHEAD, phase_ns);
         counted.talk(counted.next_index() + TALKER_AHEAD, phase_ns);
         differing += typed.step() == counted.step() ? 0U : 1U;
@@ -260,7 +260,7 @@ TEST(input_mix, a_channel_that_never_comes_is_silent)
         if (k < 240) {  // the packets with every channel are still being played
             continue;
         }
-        for (size_t i = 0; i < out.size() / CH; ++i) {
+        for (size_t i = 0; i < (out.size() / CH); ++i) {
             silent += out[(i * CH) + MISSING] == 0.0F ? 1U : 0U;
             played += out[(i * CH) + MISSING - 1] == heard(first + static_cast<int64_t>(i) - D, MISSING - 1) ? 1U : 0U;
         }
@@ -280,7 +280,7 @@ TEST(input_mix, jitter_within_the_margin_costs_nothing)
     size_t wrong = 0;
     for (int k = 0; k < 2'000; ++k) {
         held.push_back(bench.next_index() + TALKER_AHEAD);
-        if (k % 2 == 1) {  // every other wake, two packets at once
+        if ((k % 2) == 1) {  // every other wake, two packets at once
             for (int64_t const first : held) {
                 bench.talk(first, off_grid(rng));
             }
@@ -294,7 +294,7 @@ TEST(input_mix, jitter_within_the_margin_costs_nothing)
     EXPECT_EQ(counts.frames_late, uint64_t{0});
     EXPECT_EQ(counts.lock_losses, uint64_t{0});
     EXPECT_EQ(counts.blocks_dropped, uint64_t{0});
-    EXPECT_TRUE(counts.fill_min > 0 && counts.fill_max < 256);
+    EXPECT_TRUE((counts.fill_min > 0) && (counts.fill_max < 256));
 }
 
 // A packet that comes after its read point is counted as late and plays as silence; the packets
@@ -339,7 +339,7 @@ TEST(input_mix, a_drifting_input_is_muted_and_recovers)
         drift_ns += 125'000.0 * 1e-4;
         bench.talk(bench.next_index() + TALKER_AHEAD, std::llround(drift_ns));
         auto const [at, out] = bench.step();
-        muted_packets += k > 40 && bench.handed_back_audio() ? 1U : 0U;
+        muted_packets += (k > 40) && bench.handed_back_audio() ? 1U : 0U;
     }
     auto const drifting = bench.mix().counts(0);
     EXPECT_TRUE(drifting.lock_losses >= 1);
@@ -352,7 +352,7 @@ TEST(input_mix, a_drifting_input_is_muted_and_recovers)
     for (int k = 0; k < 400; ++k) {
         bench.talk(bench.next_index() + TALKER_AHEAD, held);
         auto const [at, out] = bench.step();
-        if (k > 40 && !shift) {
+        if ((k > 40) && (!shift)) {
             shift = mismatches(at, out, 0) == 0 ? 0 : 1;
         }
         wrong += k > 40 ? mismatches(at, out, *shift) : 0U;
@@ -368,7 +368,7 @@ TEST(input_mix, an_input_plays_after_its_steady_packets)
 {
     Bench bench{1.0, 800};
     size_t first_played = 0;
-    for (size_t k = 0; k < 1'000 && first_played == 0; ++k) {
+    for (size_t k = 0; (k < 1'000) && (first_played == 0); ++k) {
         bench.talk(bench.next_index() + TALKER_AHEAD);
         (void)bench.step();
         first_played = bench.handed_back_audio() ? 0 : k;
@@ -385,7 +385,7 @@ TEST(input_mix, clipping_is_clamped_and_counted)
     for (int k = 0; k < 200; ++k) {
         bench.talk(bench.next_index() + TALKER_AHEAD);
         auto const [at, out] = bench.step();
-        for (size_t i = 0; k > 40 && i < out.size(); ++i) {
+        for (size_t i = 0; (k > 40) && (i < out.size()); ++i) {
             float const want = 0.95F + heard(at + static_cast<int64_t>(i / CH) - D, i % CH);
             over += want > 1.0F ? 1U : 0U;
             EXPECT_TRUE(out[i] == std::fmin(want, 1.0F));
@@ -422,7 +422,7 @@ TEST(input_mix, the_models_aaf_inputs_are_the_ones_mixed)
     EXPECT_EQ(mix.lock_bound_ns(), int64_t{2604});
     nanoavb::MemoryMap map;
     mix.map_memory(map, "mix");
-    EXPECT_TRUE(map.total() > 2 * 256 * CH * sizeof(float));
+    EXPECT_TRUE(map.total() > (2 * 256 * CH * sizeof(float)));
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_input_mix_test)

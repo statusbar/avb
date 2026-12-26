@@ -142,7 +142,7 @@ void MaapHandler::acquire(uint16_t count, int64_t now_ns)
 void MaapHandler::port_operational(int64_t now_ns)
 {
     prime();
-    if (!is_probing_or_defending() && ctx_.requested_count == 0) {
+    if ((!is_probing_or_defending()) && (ctx_.requested_count == 0)) {
         return;  // nothing asked for yet: nothing to begin
     }
     // Table B.7 note a: the restart from PROBE or DEFEND is handed the range we
@@ -159,11 +159,11 @@ void MaapHandler::release(int64_t now_ns)
 
 void MaapHandler::tick(int64_t now_ns)
 {
-    if (probe_timer_active_ && now_ns >= probe_deadline_ns_) {
+    if (probe_timer_active_ && (now_ns >= probe_deadline_ns_)) {
         probe_timer_active_ = false;  // the SM action re-arms if it needs another probe
         serve_probe_deadline(now_ns);
     }
-    if (announce_timer_active_ && now_ns >= announce_deadline_ns_) {
+    if (announce_timer_active_ && (now_ns >= announce_deadline_ns_)) {
         announce_timer_active_ = false;
         dispatch(maap_sm::Def::Event::AnnounceTimer, now_ns);
     }
@@ -177,7 +177,7 @@ void MaapHandler::serve_probe_deadline(int64_t now_ns)
     // B.3.6.3: the decrement that leaves maap_probe_count at zero raises
     // probeCount! there and then, so the ANNOUNCE follows the last PROBE at
     // once rather than one probe interval later.
-    if (ctx_.maap_probe_count == 0 && sm_.current_state() == maap_sm::Def::State::Probe) {
+    if ((ctx_.maap_probe_count == 0) && (sm_.current_state() == maap_sm::Def::State::Probe)) {
         dispatch(E::ProbeCount, now_ns);
     }
 }
@@ -188,7 +188,7 @@ auto MaapHandler::next_deadline_ns() const noexcept -> std::optional<int64_t>
     if (probe_timer_active_) {
         next = probe_deadline_ns_;
     }
-    if (announce_timer_active_ && (!next || announce_deadline_ns_ < *next)) {
+    if (announce_timer_active_ && ((!next) || (announce_deadline_ns_ < *next))) {
         next = announce_deadline_ns_;
     }
     return next;
@@ -224,11 +224,11 @@ auto MaapHandler::conflicting_pdu(Eui48 const& src_mac, std::span<uint8_t const>
 {
     // Our own frames (egress tap), frames received while we hold no allocation
     // and frames received while idle carry no conflict for us (Table B.7 note b).
-    if (src_mac == ctx_.our_mac || ctx_.requested_count == 0 || !is_probing_or_defending()) {
+    if ((src_mac == ctx_.our_mac) || (ctx_.requested_count == 0) || (!is_probing_or_defending())) {
         return std::nullopt;
     }
     MaapDu du{};
-    if (statusbar::protocol::load(frame, &du) == 0 || !du.is_valid()) {
+    if ((statusbar::protocol::load(frame, &du) == 0) || (!du.is_valid())) {
         return std::nullopt;
     }
     if (!overlaps(du.requested_start_address, du.requested_count.get())) {
@@ -247,7 +247,7 @@ auto MaapHandler::conflict_event(MaapDu const& du, Eui48 const& src_mac) const -
     if (du.is_probe()) {
         // Table B.7 rProbe: while probing, compare_MAC decides who yields; while
         // defending, every probe of our range is answered with a DEFEND.
-        return (!defending && we_win) ? std::nullopt : std::optional{Def::Event::rProbe};
+        return ((!defending) && we_win) ? std::nullopt : std::optional{Def::Event::rProbe};
     }
     // Table B.7 rDefend/rAnnounce: a defender runs compare_MAC first (note d) and
     // the lower MAC keeps the range; a prober yields to either without comparing.
@@ -272,11 +272,11 @@ void MaapHandler::dispatch(maap_sm::Def::Event ev, int64_t now_ns)
     sm_.handle_event(ctx_, ev, from_ns(now_ns));
 
     auto const after = sm_.current_state();
-    if (before != S::Defend && after == S::Defend) {
+    if ((before != S::Defend) && (after == S::Defend)) {
         if (on_acquired_) {
             on_acquired_(ctx_.requested_start, ctx_.requested_count, now_ns);
         }
-    } else if (before == S::Defend && after != S::Defend) {
+    } else if ((before == S::Defend) && (after != S::Defend)) {
         if (on_lost_) {
             on_lost_(prev_start, prev_count);
         }
@@ -318,7 +318,7 @@ auto MaapHandler::range_fits_pool(Eui48 const& start, uint16_t const count) noex
 {
     uint64_t const first = start.to_uint64();
     uint64_t const want = count == 0 ? 1U : count;
-    return first >= MAAP_DYNAMIC_POOL_START.to_uint64() && first + want - 1U <= MAAP_DYNAMIC_POOL_END.to_uint64();
+    return (first >= MAAP_DYNAMIC_POOL_START.to_uint64()) && ((first + want - 1U) <= MAAP_DYNAMIC_POOL_END.to_uint64());
 }
 
 auto MaapHandler::random_pool_offset(uint16_t const want) noexcept -> uint64_t
@@ -351,14 +351,14 @@ auto MaapHandler::interval_ns(uint64_t const base_us, uint64_t const variation_u
 
 auto MaapHandler::overlaps(Eui48 const& their_start, uint16_t their_count) const noexcept -> bool
 {
-    if (ctx_.requested_count == 0 || their_count == 0) {
+    if ((ctx_.requested_count == 0) || (their_count == 0)) {
         return false;
     }
     uint64_t const our0 = ctx_.requested_start.to_uint64();
     uint64_t const our1 = our0 + ctx_.requested_count;
     uint64_t const their0 = their_start.to_uint64();
     uint64_t const their1 = their0 + their_count;
-    return our0 < their1 && their0 < our1;
+    return (our0 < their1) && (their0 < our1);
 }
 
 auto MaapHandler::conflict_range(Eui48 const& their_start, uint16_t their_count) const noexcept -> std::pair<Eui48, uint16_t>

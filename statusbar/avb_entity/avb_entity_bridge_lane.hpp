@@ -84,7 +84,7 @@ class BridgeLane
         if (ch == 0) {
             begin_block(samples.size(), pts);
         }
-        if (!pending_active_ || ch >= CHANNELS) {
+        if ((!pending_active_) || (ch >= CHANNELS)) {
             return;
         }
         size_t const frames = std::min<size_t>(samples.size(), pending_.frames);
@@ -106,7 +106,7 @@ class BridgeLane
     {
         take_due_blocks(now);
         size_t const got = pop_frames(out, frames);
-        playing_ = playing_ || got > 0;
+        playing_ = playing_ || (got > 0);
         if (got < frames) {
             std::fill(
                 out.begin() + static_cast<std::ptrdiff_t>(got * CHANNELS),
@@ -184,7 +184,7 @@ class BridgeLane
     /// A block's frames onto the FIFO, the oldest dropped first when it is full.
     void push_frames(Block const& block) noexcept
     {
-        if (count_ + block.frames > FIFO_FRAMES) {
+        if ((count_ + block.frames) > FIFO_FRAMES) {
             drop_oldest(count_ + block.frames - FIFO_FRAMES);
         }
         for (size_t i = 0; i < block.frames; ++i) {
@@ -233,7 +233,7 @@ class BridgeLane
     void count_underrun(size_t const missing, MediaGptpClock::time_point const now) noexcept
     {
         auto const last = last_block_due();
-        if (!last.has_value() || ((now - *last) > realtime::Nanoseconds{RECEIVING_NS})) {
+        if ((!last.has_value()) || ((now - *last) > realtime::Nanoseconds{RECEIVING_NS})) {
             playing_ = false;
             return;
         }

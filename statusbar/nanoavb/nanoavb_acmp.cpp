@@ -88,16 +88,16 @@ void NanoAvbAcmpTalker::run(AcmpCommandResponse const& cmd, TalkerEvent const ev
 auto NanoAvbAcmpTalker::waits_for_address(AcmpCommandResponse const& cmd) const -> bool
 {
     uint16_t const stream_index = cmd.talker_unique_id.get();
-    return cmd.message_type() == ACMP_MESSAGE_TYPE_CONNECT_TX_COMMAND && static_cast<bool>(address_ready_) &&
-        ctx_.get_stream(stream_index) != nullptr && !address_ready_(stream_index);
+    return (cmd.message_type() == ACMP_MESSAGE_TYPE_CONNECT_TX_COMMAND) && static_cast<bool>(address_ready_) &&
+        (ctx_.get_stream(stream_index) != nullptr) && (!address_ready_(stream_index));
 }
 
 void NanoAvbAcmpTalker::hold(AcmpCommandResponse const& cmd, TimePoint const now)
 {
     auto const same = [&cmd](HeldConnect const& held) {
-        return held.cmd.talker_unique_id.get() == cmd.talker_unique_id.get() &&
-            held.cmd.listener_entity_id == cmd.listener_entity_id &&
-            held.cmd.listener_unique_id.get() == cmd.listener_unique_id.get();
+        return (held.cmd.talker_unique_id.get() == cmd.talker_unique_id.get()) &&
+            (held.cmd.listener_entity_id == cmd.listener_entity_id) &&
+            (held.cmd.listener_unique_id.get() == cmd.listener_unique_id.get());
     };
     held_.erase(std::remove_if(held_.begin(), held_.end(), same), held_.end());
     if (held_.try_push_back(HeldConnect{.cmd = cmd, .deadline = now + ADDRESS_WAIT}) == nullptr) {
@@ -143,7 +143,7 @@ void NanoAvbAcmpTalker::answer_dest_mac_fail(AcmpCommandResponse const& cmd)
 void NanoAvbAcmpTalker::report_probe(AcmpCommandResponse const& cmd, TimePoint const event_time)
 {
     bool const is_probe = cmd.message_type() == ACMP_MESSAGE_TYPE_CONNECT_TX_COMMAND;
-    if (is_probe && callbacks_.on_probe && ctx_.get_stream(cmd.talker_unique_id.get()) != nullptr) {
+    if (is_probe && callbacks_.on_probe && (ctx_.get_stream(cmd.talker_unique_id.get()) != nullptr)) {
         callbacks_.on_probe(cmd.talker_unique_id.get(), event_time);
     }
 }
@@ -184,13 +184,13 @@ void NanoAvbAcmpListener::wire_listener_callbacks()
         if (resp.status() == ACMP_STATUS_SUCCESS) {
             if (resp.message_type() == ACMP_MESSAGE_TYPE_CONNECT_RX_RESPONSE) {
                 auto const* stream = ctx_.get_stream(resp.listener_unique_id.get());
-                if (stream != nullptr && sticky_bindings_) {
+                if ((stream != nullptr) && sticky_bindings_) {
                     // Sticky bindings: every successful connect becomes a
                     // fast-connect goal (a fast connect re-recording its own
                     // goal is a no-op upsert).
                     set_fast_connect_goal(resp.listener_unique_id.get(), stream->talker_entity_id, stream->talker_unique_id);
                 }
-                if (callbacks_.on_connect && stream != nullptr) {
+                if (callbacks_.on_connect && (stream != nullptr)) {
                     callbacks_.on_connect(
                         resp.listener_unique_id.get(), stream->stream_id, stream->stream_dest_mac, last_event_time_);
                 }
@@ -264,7 +264,7 @@ namespace {
 auto NanoAvbAcmpListener::fast_connect(
     uint16_t const listener_unique_id, Eui64 const& talker_id, uint16_t const talker_unique_id, TimePoint const now) -> bool
 {
-    if (ctx_.has_pending || listener_unique_id >= ctx_.max_streams() || is_connected(listener_unique_id)) {
+    if (ctx_.has_pending || (listener_unique_id >= ctx_.max_streams()) || is_connected(listener_unique_id)) {
         return false;
     }
     // The Fast Connect mode of IEEE 1722.1-2013 (1722.1-2021 Table 8-4 and
@@ -286,7 +286,7 @@ void NanoAvbAcmpListener::set_fast_connect_goal(
 {
     for (auto& goal : fast_connect_goals_) {
         if (goal.listener_unique_id == listener_unique_id) {
-            if (goal.talker_entity_id == talker_id && goal.talker_unique_id == talker_unique_id) {
+            if ((goal.talker_entity_id == talker_id) && (goal.talker_unique_id == talker_unique_id)) {
                 return;  // no-op upsert: don't churn the persistence hook
             }
             goal.talker_entity_id = talker_id;
@@ -297,9 +297,9 @@ void NanoAvbAcmpListener::set_fast_connect_goal(
             return;
         }
     }
-    if (fast_connect_goals_.try_push_back(FastConnectGoal{
-            .listener_unique_id = listener_unique_id, .talker_entity_id = talker_id, .talker_unique_id = talker_unique_id}) !=
-            nullptr &&
+    if ((fast_connect_goals_.try_push_back(FastConnectGoal{
+             .listener_unique_id = listener_unique_id, .talker_entity_id = talker_id, .talker_unique_id = talker_unique_id}) !=
+         nullptr) &&
         on_goals_changed_) {
         on_goals_changed_();
     }
@@ -323,7 +323,7 @@ void NanoAvbAcmpListener::fast_connect_tick(TimePoint const now)
     if (fast_connect_goals_.empty() || ctx_.has_pending) {
         return;
     }
-    if (next_fast_connect_attempt_ != TimePoint{} && now < next_fast_connect_attempt_) {
+    if ((next_fast_connect_attempt_ != TimePoint{}) && (now < next_fast_connect_attempt_)) {
         return;
     }
     next_fast_connect_attempt_ = now + FAST_CONNECT_RETRY;
@@ -389,7 +389,7 @@ auto NanoAvbAcmpListener::check_timeout(TimePoint current_time) -> bool
     // pending. A non-Waiting, non-Start state with NO pending request should now be
     // impossible -- but recover to Waiting if it ever occurs.
     auto const st = sm_.current_state();
-    if (!ctx_.has_pending && st != ListenerState::Waiting && st != ListenerState::Start) {
+    if ((!ctx_.has_pending) && (st != ListenerState::Waiting) && (st != ListenerState::Start)) {
         ctx_.clear_pending();
         sm_.reset();          // -> Start
         start(current_time);  // UCT: Start -> Waiting
@@ -538,7 +538,7 @@ void NanoAvbAcmpController::expire_inflight(size_t const idx, TimePoint const no
     // another command afterwards (or storage that is no longer an entry).
     ctx_.current_inflight_index = idx;
     auto const* entry = ctx_.get_inflight(idx);
-    bool const gives_up = entry != nullptr && entry->retried;
+    bool const gives_up = (entry != nullptr) && entry->retried;
     AcmpCommandResponse const command = gives_up ? entry->command : AcmpCommandResponse{};
     step(ControllerEvent::Timeout, now);
     if (gives_up && callbacks_.on_timeout) {

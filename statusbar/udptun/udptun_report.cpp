@@ -97,7 +97,7 @@ void format_rtt_line(std::ostream& out, LatencyStats const& rtt, TxLossStats con
         ns_to_ms_tenth(percentile_from_histogram(hist_snap, 0.95)),
         ns_to_ms_tenth(percentile_from_histogram(hist_snap, 0.99)),
         ns_to_ms_tenth(ts_snap.max_ns));
-    if (tx != nullptr && tx->sent_total > 0) {
+    if ((tx != nullptr) && (tx->sent_total > 0)) {
         auto const summary = compute_loss_summary(*tx, red, ts_snap.count);
         std::format_to(
             std::ostreambuf_iterator<char>(out),
@@ -141,7 +141,7 @@ void print_live_report(
         }
         format_source_line(out, s, gptp_ns);
     }
-    if (rtt != nullptr && rtt->time_stats.snapshot().count > 0) {
+    if ((rtt != nullptr) && (rtt->time_stats.snapshot().count > 0)) {
         format_rtt_line(out, *rtt, tx, red);
     }
 }
@@ -165,7 +165,7 @@ void print_final_summary(
         std::format_to(std::ostreambuf_iterator<char>(out), "  histogram (bin_width={} ns):\n", snap.config.bin_width_ns);
         snap.format_to(std::ostreambuf_iterator<char>(out), 40);
     }
-    if (rtt != nullptr && rtt->time_stats.snapshot().count > 0) {
+    if ((rtt != nullptr) && (rtt->time_stats.snapshot().count > 0)) {
         format_rtt_line(out, *rtt, tx, red);
         auto snap = rtt->histogram.snapshot();
         std::format_to(std::ostreambuf_iterator<char>(out), "  RTT histogram (bin_width={} ns):\n", snap.config.bin_width_ns);

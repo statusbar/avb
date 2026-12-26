@@ -33,7 +33,7 @@ TEST(udptun_tx_history, lookup_finds_entry_at_or_before_cutoff)
 TEST(udptun_tx_history, ring_wraps_and_drops_oldest)
 {
     udptun::TxHistory h;
-    for (size_t i = 0; i < udptun::TxHistory::capacity + 100; ++i) {
+    for (size_t i = 0; i < (udptun::TxHistory::capacity + 100); ++i) {
         h.record(static_cast<int64_t>(i + 1) * 1000, static_cast<uint64_t>(i + 1));
     }
     EXPECT_EQ(h.size(), udptun::TxHistory::capacity);

@@ -309,7 +309,7 @@ auto descriptors() -> std::vector<std::pair<uint16_t, uint16_t>>
     std::vector<std::pair<uint16_t, uint16_t>> all;
     for (uint16_t type = 0; type < 0x0040; ++type) {
         storage->for_each_descriptor(type, [&all, type](uint16_t const config_index, uint16_t const index, auto) {
-            if (config_index == 0 || type == atdecc::aem::DESCRIPTOR_ENTITY) {
+            if ((config_index == 0) || (type == atdecc::aem::DESCRIPTOR_ENTITY)) {
                 all.emplace_back(type, index);
             }
         });
@@ -404,7 +404,7 @@ TEST(tones_equivalence, a_started_entitys_map_shows_what_start_made)
     Both both;
     auto const has = [](nanoavb::MemoryMap const& map, std::string_view const name) {
         return std::ranges::any_of(map.parts(), [name](nanoavb::MemoryPart const& part) {
-            return part.path.ends_with(name) && part.heap && part.bytes > 0;
+            return part.path.ends_with(name) && part.heap && (part.bytes > 0);
         });
     };
     nanoavb::MemoryMap created;
@@ -469,7 +469,7 @@ TEST(tones_equivalence, the_entity_and_stream_commands_answer_the_same)
         answered += io.front() == atdecc::AEM_STATUS_SUCCESS ? 1U : 0U;
         EXPECT_TRUE(same("AEM command " + std::to_string(command), io, both.tones.aem(command, request)));
     }
-    EXPECT_TRUE(answered + 4 >= commands.size());
+    EXPECT_TRUE((answered + 4) >= commands.size());
     // What decides the rate the media clock follows: the clock source in force and the one the CRF
     // input stands behind. A controller reads the first by GET_CLOCK_SOURCE from the descriptor the
     // entity keeps; the entity runs by its own copy, compared here.
@@ -513,7 +513,7 @@ TEST(tones_equivalence, every_control_gets_and_sets_the_same)
             both.io.aem(atdecc::AEM_COMMAND_GET_CONTROL, get),
             both.tones.aem(atdecc::AEM_COMMAND_GET_CONTROL, get)));
     }
-    EXPECT_TRUE(taken > 0 && refused > 0);
+    EXPECT_TRUE((taken > 0) && (refused > 0));
     EXPECT_EQ(both.io->tone_control_counts().frequency, both.tones->tone_control_counts().frequency);
     EXPECT_EQ(both.io->tone_control_counts().gain, both.tones->tone_control_counts().gain);
     EXPECT_EQ(both.io->tone_control_counts().mute, both.tones->tone_control_counts().mute);
@@ -557,7 +557,7 @@ TEST(tones_equivalence, adp_advertises_the_same)
         span_store(std::span<uint8_t>{out}, side->components().adp_advertiser.adpdu());
         return out;
     };
-    EXPECT_TRUE(!both.io.wire.atdecc.empty() && !both.io.wire.mvrp.empty() && !both.io.wire.msrp.empty());
+    EXPECT_TRUE((!both.io.wire.atdecc.empty()) && (!both.io.wire.mvrp.empty()) && (!both.io.wire.msrp.empty()));
     EXPECT_TRUE(same("ADPDU", adpdu_of(both.io), adpdu_of(both.tones)));
     EXPECT_TRUE(same_frames("ATDECC sent", both.io.wire.atdecc, both.tones.wire.atdecc));
     EXPECT_TRUE(same_frames("MVRP sent", both.io.wire.mvrp, both.tones.wire.mvrp));
@@ -590,7 +590,7 @@ TEST(tones_equivalence, acmp_and_srp_carry_the_same)
         now += std::chrono::milliseconds{125};
         both.each([now](auto& side) { side.cycle(now); });
     }
-    EXPECT_TRUE(both.io.wire.atdecc.size() > 10 && !both.io.wire.msrp.empty());
+    EXPECT_TRUE((both.io.wire.atdecc.size() > 10) && (!both.io.wire.msrp.empty()));
     EXPECT_TRUE(same_frames("ATDECC sent", both.io.wire.atdecc, both.tones.wire.atdecc));
     EXPECT_TRUE(same_frames("MSRP sent", both.io.wire.msrp, both.tones.wire.msrp));
     EXPECT_TRUE(same_frames("MVRP sent", both.io.wire.mvrp, both.tones.wire.mvrp));

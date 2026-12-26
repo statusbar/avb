@@ -532,7 +532,7 @@ inline void add_common_entity_arg_specs(args::ArgumentSpecs& specs, AvbEntityAud
     if (!ctx_result) {
         return ctx_result;
     }
-    if (requested_driver != "system" && ptp_app.driver_name == "system") {
+    if ((requested_driver != "system") && (ptp_app.driver_name == "system")) {
         auto log = logging::console();
         log.warning(
             "*** WARNING: PTP fell back to the SYSTEM clock -- could not open the gPTP PHC ({}).",
@@ -606,7 +606,7 @@ template <typename Entity>
 [[nodiscard]] auto setup_interface_1_ptp(Entity const& entity, EntityToolOptions const& tool, ptpclient::PtpAppContext const& ctx)
     -> std::optional<ptpclient::PtpAppContext>
 {
-    if (avb_interfaces_of(entity) < 2 || !ctx.client || ctx.client->device_path() == "system_clock") {
+    if ((avb_interfaces_of(entity) < 2) || (!ctx.client) || (ctx.client->device_path() == "system_clock")) {
         return std::nullopt;
     }
     auto const config = interface_1_ptp_config(entity_interface_name(entity, 1), tool.ptp_device_1);
@@ -630,7 +630,7 @@ inline void kick_for_shaping(AvbEntityAudioIOConfig& entity) noexcept
 {
     bool const spread = entity.stream_shaping != "none";
     entity.stream_tx_kick_in_rx_timer = spread && entity.stream_rx_rt_timer;
-    entity.stream_tx_kicker = spread && !entity.stream_rx_rt_timer;
+    entity.stream_tx_kicker = spread && (!entity.stream_rx_rt_timer);
 }
 
 /// The TX kicker (stream_tx.kicker): a PTP timer on core stream_tx.cpu, every stream_tx.period_us, that
@@ -820,7 +820,7 @@ class EntityMainLoop
     void follow_interface_1_clock(std::chrono::steady_clock::time_point const now)
     {
         auto const* const clock = interface_1_clock ? interface_1_clock->bridge.get() : nullptr;
-        if (clock == nullptr || !ctx.bridge) {
+        if ((clock == nullptr) || (!ctx.bridge)) {
             return;
         }
         bool const measured = clock->is_healthy() && ctx.bridge->is_healthy();
@@ -872,7 +872,7 @@ class EntityMainLoop
             .grandmaster_0 = entity_grandmaster(entity, 0),
             .grandmaster = entity_grandmaster(entity, 1)};
         int64_t const now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
-        bool const usable = interface_1_gate.tell(now_ns, measured && basis.grandmaster != 0, basis);
+        bool const usable = interface_1_gate.tell(now_ns, measured && (basis.grandmaster != 0), basis);
         entity_set_interface_usable(entity, 1, usable);
         note_interface_1_usable(usable);
     }
@@ -891,7 +891,7 @@ class EntityMainLoop
     /// A line for the first offset and for each step.
     void note_interface_1_offset(int64_t const offset_ns)
     {
-        if (interface_1_offset.steps() == interface_1_steps_told && interface_1_offset_told) {
+        if ((interface_1_offset.steps() == interface_1_steps_told) && interface_1_offset_told) {
             return;
         }
         interface_1_offset_told = true;
@@ -1050,7 +1050,7 @@ class EntityMainLoop
     template <typename Timer>
     void print_telemetry(Timer& timer, std::chrono::steady_clock::time_point const now)
     {
-        if (tool.verbose && ctx.bridge && now - last_telemetry_time >= std::chrono::seconds(1)) {
+        if (tool.verbose && ctx.bridge && ((now - last_telemetry_time) >= std::chrono::seconds(1))) {
             last_telemetry_time = now;
             print_bridge_telemetry(timer);
             // What the stream ports refused on the real-time path is counted there and said here.

@@ -74,8 +74,8 @@ void set_probe_identity(AcmpCommandResponse& cmd, MilanBinding const& binding, i
 
 [[nodiscard]] auto names_bound_source(MilanSinkContext const& ctx, AcmpCommandResponse const& cmd) noexcept -> bool
 {
-    return ctx.binding.has_value() && ctx.binding->talker_entity_id == cmd.talker_entity_id &&
-        ctx.binding->talker_unique_id == cmd.talker_unique_id.get();
+    return ctx.binding.has_value() && (ctx.binding->talker_entity_id == cmd.talker_entity_id) &&
+        (ctx.binding->talker_unique_id == cmd.talker_unique_id.get());
 }
 
 [[nodiscard]] auto bind_event(MilanSinkContext const& ctx, AcmpCommandResponse const& cmd, bool const locked_out) noexcept
@@ -90,8 +90,8 @@ void set_probe_identity(AcmpCommandResponse& cmd, MilanBinding const& binding, i
 /// 5.5.3.6.18 step 1: the fields a PROBE_TX_RESPONSE must share with the command sent.
 [[nodiscard]] auto answers_probe(AcmpCommandResponse const& probe, AcmpCommandResponse const& resp) noexcept -> bool
 {
-    return resp.controller_entity_id == probe.controller_entity_id && resp.talker_entity_id == probe.talker_entity_id &&
-        resp.talker_unique_id.get() == probe.talker_unique_id.get() && resp.sequence_id.get() == probe.sequence_id.get();
+    return (resp.controller_entity_id == probe.controller_entity_id) && (resp.talker_entity_id == probe.talker_entity_id) &&
+        (resp.talker_unique_id.get() == probe.talker_unique_id.get()) && (resp.sequence_id.get() == probe.sequence_id.get());
 }
 
 }  // namespace
@@ -329,7 +329,7 @@ void answer_rx_state(MilanSinkContext& ctx, sm::TimePoint /*now*/)
 void answer_rx_state_reserved(MilanSinkContext& ctx, sm::TimePoint /*now*/)
 {
     // Table 5.44: REGISTERING_FAILED when the matching attribute is a Talker Failed.
-    bool const failed = ctx.env->talker_registration && ctx.env->talker_registration(ctx.srp) == MilanTalkerRegistration::Failed;
+    bool const failed = ctx.env->talker_registration && (ctx.env->talker_registration(ctx.srp) == MilanTalkerRegistration::Failed);
     send_response(ctx, milan_rx_state_response(ctx.env->rcvd, ctx, failed));
 }
 
@@ -446,7 +446,7 @@ auto milan_sink_event_for_command(MilanSinkContext const& ctx, AcmpCommandRespon
 auto milan_sink_event_for_probe_response(MilanSinkContext const& ctx, AcmpCommandResponse const& resp) noexcept
     -> std::optional<MilanSinkEvent>
 {
-    if (resp.message_type() != ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE || !answers_probe(ctx.probe, resp)) {
+    if ((resp.message_type() != ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE) || (!answers_probe(ctx.probe, resp))) {
         return std::nullopt;
     }
     return resp.status() == ACMP_STATUS_SUCCESS ? MilanSinkEvent::ProbeAccepted : MilanSinkEvent::ProbeRejected;
@@ -472,10 +472,10 @@ auto milan_sink_timer_event(MilanSinkContext const& ctx, MilanSinkState const st
 auto milan_sink_registration_event(MilanSinkContext const& ctx, MilanSinkState const state, bool const registered) noexcept
     -> std::optional<MilanSinkEvent>
 {
-    if (state == MilanSinkState::SettledNoRsv && registered) {
+    if ((state == MilanSinkState::SettledNoRsv) && registered) {
         return MilanSinkEvent::TalkerRegistered;
     }
-    if (state == MilanSinkState::SettledRsvOk && !registered) {
+    if ((state == MilanSinkState::SettledRsvOk) && (!registered)) {
         return ctx.talker_discovered ? MilanSinkEvent::TalkerUnregistered : MilanSinkEvent::TalkerUnregisteredNoTalker;
     }
     return std::nullopt;

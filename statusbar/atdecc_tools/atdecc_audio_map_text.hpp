@@ -43,8 +43,8 @@ namespace audio_map_text_detail {
 {
     char const* const end = text.data() + text.size();
     auto const parsed = std::from_chars(text.data(), end, value, 10);
-    bool const terminated = last ? parsed.ptr == end : (parsed.ptr != end && *parsed.ptr == ':');
-    if (parsed.ec != std::errc{} || !terminated) {
+    bool const terminated = last ? parsed.ptr == end : ((parsed.ptr != end) && (*parsed.ptr == ':'));
+    if ((parsed.ec != std::errc{}) || (!terminated)) {
         return false;
     }
     text.remove_prefix(static_cast<size_t>(parsed.ptr - text.data()) + (last ? 0U : 1U));
@@ -69,7 +69,7 @@ namespace audio_map_text_detail {
 [[nodiscard]] inline auto append_mapping(std::vector<uint8_t>& wire, std::string_view const text) -> bool
 {
     auto const mapping = parse_mapping(text);
-    if (!mapping.has_value() || wire.size() >= MAX_COMMAND_MAPPINGS * atdecc::aem::AemAudioMapping::LENGTH) {
+    if ((!mapping.has_value()) || (wire.size() >= (MAX_COMMAND_MAPPINGS * atdecc::aem::AemAudioMapping::LENGTH))) {
         return false;
     }
     wire.resize(wire.size() + atdecc::aem::AemAudioMapping::LENGTH);
@@ -166,7 +166,7 @@ namespace audio_map_text_detail {
     uint16_t const port_type, uint16_t const port_index, std::span<uint8_t const> const mappings) -> std::vector<uint8_t>
 {
     size_t const count = mappings.size() / atdecc::aem::AemAudioMapping::LENGTH;
-    if (mappings.size() % atdecc::aem::AemAudioMapping::LENGTH != 0 || count > MAX_COMMAND_MAPPINGS) {
+    if (((mappings.size() % atdecc::aem::AemAudioMapping::LENGTH) != 0) || (count > MAX_COMMAND_MAPPINGS)) {
         return {};
     }
     std::vector<uint8_t> body(atdecc::aem::AemAudioMappingsCommandHeader::LENGTH);

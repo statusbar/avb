@@ -201,7 +201,7 @@ class MaapHandler
     [[nodiscard]] auto is_probing_or_defending() const noexcept -> bool
     {
         auto const st = sm_.current_state();
-        return st == maap_sm::Def::State::Probe || st == maap_sm::Def::State::Defend;
+        return (st == maap_sm::Def::State::Probe) || (st == maap_sm::Def::State::Defend);
     }
 
     /// True if [their_start, their_start+their_count) overlaps our current range.

@@ -31,7 +31,7 @@ namespace statusbar::nanoavb {
 inline constexpr size_t MAX_AVB_INTERFACES = STATUSBAR_MAX_AVB_INTERFACES;
 
 static_assert(
-    MAX_AVB_INTERFACES >= 1 && MAX_AVB_INTERFACES <= 2,
+    (MAX_AVB_INTERFACES >= 1) && (MAX_AVB_INTERFACES <= 2),
     "STATUSBAR_MAX_AVB_INTERFACES is 1 or 2: one network, or Milan's primary and secondary");
 
 }  // namespace statusbar::nanoavb

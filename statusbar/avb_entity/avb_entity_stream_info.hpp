@@ -157,7 +157,7 @@ struct MilanSourceStreamInfo
     /// "Registering a matching Listener Ready or Listener Ready Failed attribute".
     [[nodiscard]] constexpr auto listener_ready() const noexcept -> bool
     {
-        return listener == srp::msrp::ListenerDeclaration::Ready || listener == srp::msrp::ListenerDeclaration::ReadyFailed;
+        return (listener == srp::msrp::ListenerDeclaration::Ready) || (listener == srp::msrp::ListenerDeclaration::ReadyFailed);
     }
     /// "Registering a matching Listener Asking Failed attribute".
     [[nodiscard]] constexpr auto listener_asking_failed() const noexcept -> bool
@@ -414,7 +414,7 @@ inline void store_stream_output_totals(StreamOutputTotals const& totals, std::ar
 [[nodiscard]] inline auto fill_talker_stream_counters(
     TalkerStreams const& talker, uint16_t const descriptor_index, uint32_t& valid, std::array<uint32_t, 32>& out) -> bool
 {
-    if (talker.slot_for(descriptor_index) == nullptr || talker.tx_counters(descriptor_index) == nullptr) {
+    if ((talker.slot_for(descriptor_index) == nullptr) || (talker.tx_counters(descriptor_index) == nullptr)) {
         return false;
     }
     valid |= stream_output_counters_valid;
@@ -437,7 +437,7 @@ inline void store_stream_output_totals(StreamOutputTotals const& totals, std::ar
 [[nodiscard]] constexpr auto signal_presence_quadlet(uint64_t const channels, size_t const first) noexcept -> uint32_t
 {
     uint32_t quadlet = 0;
-    for (size_t i = 0; i < 32 && first + i < TalkerStreams::SIGNAL_PRESENCE_CHANNELS; ++i) {
+    for (size_t i = 0; (i < 32) && ((first + i) < TalkerStreams::SIGNAL_PRESENCE_CHANNELS); ++i) {
         quadlet |= ((channels >> (first + i)) & 1U) != 0 ? 0x8000'0000U >> i : 0U;
     }
     return quadlet;

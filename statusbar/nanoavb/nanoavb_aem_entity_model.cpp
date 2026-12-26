@@ -213,7 +213,7 @@ constexpr auto GET_DISPATCH_TABLE = build_get_dispatch_table();
 ///   descriptor_type:2 + descriptor_index:2 + name_index:2 + configuration_index:2 + name:64 = 72
 constexpr size_t NAME_RESPONSE_SIZE = 72;
 constexpr size_t NAME_HEADER_SIZE = 8;
-static_assert(NAME_RESPONSE_SIZE == NAME_HEADER_SIZE + AtdeccString::LENGTH);
+static_assert(NAME_RESPONSE_SIZE == (NAME_HEADER_SIZE + AtdeccString::LENGTH));
 
 /// The whole SET_NAME command body @p command_body via the wire struct; nullopt when it is short
 /// or its name is not the well-formed UTF-8 an ATDECC string is (RFC 3629 Section 4).
@@ -330,10 +330,10 @@ auto AemEntityModel::apply_set_descriptor_value(
 
 auto AemEntityModel::get_descriptor_value_for_wire(
     uint16_t const command_type, std::span<uint8_t const> command_body, std::span<uint8_t> out) const -> size_t
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Command body: descriptor_type(2) + descriptor_index(2). Response echoes those,
     // then the handler's current value bytes.
-    if (command_body.size() < 4 || out.size() < 4) {
+    if ((command_body.size() < 4) || (out.size() < 4)) {
         return 0;
     }
     doublet_t dtype{};

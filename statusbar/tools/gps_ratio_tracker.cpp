@@ -84,7 +84,7 @@ auto wants_help(int argc, char** argv) -> bool
 {
     for (int i = 1; i < argc; ++i) {
         std::string_view const a = argv[i];
-        if (a == "--help" || a == "-h") {
+        if ((a == "--help") || (a == "-h")) {
             return true;
         }
     }
@@ -149,7 +149,7 @@ void parse_option(std::string const& a, char const* value, Options& o)
 auto parse_options(int argc, char** argv) -> Options
 {
     Options o;
-    for (int i = 1; i < argc - 1; ++i) {
+    for (int i = 1; i < (argc - 1); ++i) {
         parse_option(argv[i], argv[i + 1], o);
     }
     return o;
@@ -206,7 +206,7 @@ class RatioRun
             ols_.add(s.offset_ns, dt);
         }
         since_report_ += 1.0 / o_.sample_hz;
-        if (first_ || since_report_ >= o_.report_s) {
+        if (first_ || (since_report_ >= o_.report_s)) {
             report();
         }
     }

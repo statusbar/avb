@@ -27,7 +27,8 @@ template <size_t MaxChannels, size_t MaxSamples>
 [[nodiscard]] constexpr auto is_valid_aaf_serialize_params(uint16_t samples_per_channel, uint16_t channels, size_t bps) noexcept
     -> bool
 {
-    return samples_per_channel != 0 && channels != 0 && bps != 0 && channels <= MaxChannels && samples_per_channel <= MaxSamples;
+    return (samples_per_channel != 0) && (channels != 0) && (bps != 0) && (channels <= MaxChannels) &&
+        (samples_per_channel <= MaxSamples);
 }
 
 /// Per-stream state for AAF serialization (talker/transmitter side).
@@ -137,7 +138,7 @@ auto aaf_stream_serialize_with(
 {
     size_t const count = size_t{samples_per_channel} * ctx.channel_count;
     size_t const required = count * aaf_bytes_per_sample(ctx.format);
-    if (required == 0 || scratch.size() < count || payload.size() < required) {
+    if ((required == 0) || (scratch.size() < count) || (payload.size() < required)) {
         return 0;
     }
     ctx.build_packet_header(pdu, samples_per_channel, gptp_now_ns);

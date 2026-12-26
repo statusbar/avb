@@ -172,7 +172,7 @@ auto load_float32(std::span<uint8_t const, 4> const in) noexcept -> float
     size_t const lanes, size_t const octets, uint16_t const channels, size_t const samples, AafFormat const format) -> bool
 {
     size_t const bps = aaf_bytes_per_sample(format);
-    return bps != 0 && lanes >= size_t{channels} * samples && octets >= size_t{channels} * samples * bps;
+    return (bps != 0) && (lanes >= (size_t{channels} * samples)) && (octets >= (size_t{channels} * samples * bps));
 }
 
 }  // namespace
@@ -231,8 +231,8 @@ auto aaf_deserialize_interleaved(
     uint16_t const channel_count,
     uint16_t const sample_count,
     std::span<float> const output) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -273,8 +273,8 @@ auto aaf_deserialize_planar(
     uint16_t const sample_count,
     std::span<float* const> const channel_buffers,
     size_t const buffer_capacity) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -315,8 +315,8 @@ auto aaf_deserialize_channel(
     uint16_t const sample_count,
     uint16_t const channel_index,
     std::span<float> const output) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -354,8 +354,8 @@ auto aaf_serialize_interleaved(
     uint16_t const channel_count,
     uint16_t const sample_count,
     std::span<uint8_t> const payload) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -396,8 +396,8 @@ auto aaf_serialize_planar(
     uint16_t const channel_count,
     uint16_t const sample_count,
     std::span<uint8_t> const payload) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 

@@ -20,10 +20,10 @@ auto const relaxed = std::memory_order_relaxed;
 /// packet, which this one then becomes.
 void tally_continuity(StreamInputCounters& c, uint8_t const seq, bool const mr) noexcept
 {
-    if (c.have_prev && seq != static_cast<uint8_t>(c.prev_seq + 1U)) {
+    if (c.have_prev && (seq != static_cast<uint8_t>(c.prev_seq + 1U))) {
         c.seq_num_mismatch.fetch_add(1, relaxed);
     }
-    if (c.have_prev && mr != c.prev_mr) {
+    if (c.have_prev && (mr != c.prev_mr)) {
         c.media_reset.fetch_add(1, relaxed);
     }
     c.prev_seq = seq;
@@ -79,7 +79,7 @@ constexpr int LOCK_RUN_THRESHOLD = 8;  // ~1 ms (AAF) / ~1.3 ms (AM824) of clean
     uint64_t const nominal = (samples_per_ch * 1'000'000'000ULL) / sample_rate_hz;  // 125 us @ 12/96k
     bool const plausible = (actual >= (nominal / 2)) && (actual < (nominal * 4));
     uint64_t const step_err = (actual > c.prev_delta) ? (actual - c.prev_delta) : (c.prev_delta - actual);
-    return plausible && c.have_prev_delta && step_err <= lock_tolerance_ns;
+    return plausible && c.have_prev_delta && (step_err <= lock_tolerance_ns);
 }
 
 void tally_media_lock(
@@ -89,7 +89,7 @@ void tally_media_lock(
     uint32_t const lock_tolerance_ns,
     uint32_t const sample_rate_hz) noexcept
 {
-    if (!c.have_prev_ts || samples_per_ch == 0) {
+    if ((!c.have_prev_ts) || (samples_per_ch == 0)) {
         return;
     }
     uint32_t const actual = avtp_ts - c.prev_ts;  // wrap-safe (uint32)
@@ -97,7 +97,7 @@ void tally_media_lock(
         if (c.locked_run < LOCK_RUN_THRESHOLD) {
             ++c.locked_run;
         }
-        if (c.locked_run >= LOCK_RUN_THRESHOLD && !c.is_locked.load()) {
+        if ((c.locked_run >= LOCK_RUN_THRESHOLD) && (!c.is_locked.load())) {
             // Counted before it is shown as locked, so that the thread that
             // clears it never counts MEDIA_UNLOCKED ahead of MEDIA_LOCKED.
             c.media_locked.fetch_add(1, relaxed);
@@ -216,7 +216,7 @@ void follow_media_lock(StreamInputCounters& c, bool const locked, bool const res
         interrupt_stream_input(c);
         return;
     }
-    if (!restarted && !c.is_locked.load()) {
+    if ((!restarted) && (!c.is_locked.load())) {
         c.media_locked.fetch_add(1, relaxed);
         (void)c.is_locked.exchange(true);
     }
@@ -248,7 +248,7 @@ void add_stream_input_counts(StreamInputCounters& c, StreamInputCounts const& co
     add_frame_counts(c, counts);
     add_timestamp_counts(c, counts);
     // As at a packet: a pending restart is cleared by any report that says something of the stream.
-    bool const restarted = (counts.frames_rx != 0 || counts.media_locked) && c.restart_run.exchange(false);
+    bool const restarted = ((counts.frames_rx != 0) || counts.media_locked) && c.restart_run.exchange(false);
     if (counts.media_locked) {
         follow_media_lock(c, *counts.media_locked, restarted);
     }
@@ -394,7 +394,7 @@ void count_output_intervals(
 {
     bool const started = totals.starts != last.starts;  // Table 5.4: "Reset to 0 each time the Talker starts streaming"
     for (auto const& [index, total] : OUTPUT_INTERVAL_COUNTERS) {
-        values[index] = (started ? 0U : values[index]) + (totals.*total != last.*total ? 1U : 0U);
+        values[index] = (started ? 0U : values[index]) + ((totals.*total) != (last.*total) ? 1U : 0U);
     }
 }
 

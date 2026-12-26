@@ -70,7 +70,7 @@ void start_talker_exchange(
     if (stream == nullptr) {
         return ACMP_STATUS_LISTENER_UNKNOWN_ID;
     }
-    if (ctx.is_authorized && !ctx.is_authorized(cmd.controller_entity_id)) {
+    if (ctx.is_authorized && (!ctx.is_authorized(cmd.controller_entity_id))) {
         return ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED;
     }
     // listenerIsConnected (IEEE 1722.1-2021 8.2.4.2.2) is TRUE only for a sink
@@ -79,8 +79,8 @@ void start_talker_exchange(
     // talker went away and came back gets it (the clause's NOTE): such a
     // command goes on to the talker like any other.
     bool const same_talker =
-        stream->talker_entity_id == cmd.talker_entity_id && stream->talker_unique_id == cmd.talker_unique_id.get();
-    if (stream->connected && !same_talker) {
+        (stream->talker_entity_id == cmd.talker_entity_id) && (stream->talker_unique_id == cmd.talker_unique_id.get());
+    if (stream->connected && (!same_talker)) {
         return ACMP_STATUS_LISTENER_EXCLUSIVE;
     }
     return std::nullopt;
@@ -105,7 +105,7 @@ void start_talker_exchange(
     if (stream == nullptr) {
         return ACMP_STATUS_LISTENER_UNKNOWN_ID;
     }
-    if (ctx.is_authorized && !ctx.is_authorized(cmd.controller_entity_id)) {
+    if (ctx.is_authorized && (!ctx.is_authorized(cmd.controller_entity_id))) {
         return ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED;
     }
     // IEEE 1722.1-2021 Figure 8-3: the disconnect proceeds only when
@@ -116,8 +116,8 @@ void start_talker_exchange(
     // command for a different talker therefore never tears down the live
     // connection to the one this sink is connected to.
     bool const same_talker =
-        stream->talker_entity_id == cmd.talker_entity_id && stream->talker_unique_id == cmd.talker_unique_id.get();
-    if (!stream->connected || !same_talker) {
+        (stream->talker_entity_id == cmd.talker_entity_id) && (stream->talker_unique_id == cmd.talker_unique_id.get());
+    if ((!stream->connected) || (!same_talker)) {
         return ACMP_STATUS_NOT_CONNECTED;
     }
     return std::nullopt;

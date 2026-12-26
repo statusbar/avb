@@ -139,11 +139,11 @@ struct ResponseFormat
 /// Whether @p header is the direct response to @p request.
 [[nodiscard]] auto answers(MvuRequest const& request, AecpMvuDu const& header) noexcept -> bool
 {
-    bool const ours = header.common.target_entity_id == request.parties.target_entity_id &&
-        header.common.controller_entity_id == request.parties.controller_entity_id &&
-        header.common.sequence_id.get() == request.parties.sequence_id;
-    return header.is_valid() && header.is_response() && !header.is_unsolicited() && ours &&
-        header.command_type() == request.command_type;
+    bool const ours = (header.common.target_entity_id == request.parties.target_entity_id) &&
+        (header.common.controller_entity_id == request.parties.controller_entity_id) &&
+        (header.common.sequence_id.get() == request.parties.sequence_id);
+    return header.is_valid() && header.is_response() && (!header.is_unsolicited()) && ours &&
+        (header.command_type() == request.command_type);
 }
 
 /// The MVU header @p request goes out behind.
@@ -222,7 +222,7 @@ auto mvu_answer_to(MvuRequest const& request, std::span<uint8_t const> const pdu
 auto mvu_answer_text(uint16_t const command_type, MvuAnswer const& answer) -> std::string
 {
     auto const format = response_format(command_type);
-    bool const readable = format.text != nullptr && answer.data.size() >= format.length;
+    bool const readable = (format.text != nullptr) && (answer.data.size() >= format.length);
     return std::format(
         "{} {}: {}",
         mvu_command_name(command_type),

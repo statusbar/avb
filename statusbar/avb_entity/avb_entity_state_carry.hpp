@@ -73,7 +73,7 @@ namespace state_carry_detail {
     ModelDescriptor found{};
     bool const ok = listener_bindings_detail::take_number(line, found.configuration, 10, false) &&
         listener_bindings_detail::take_number(line, found.type, 10, false) &&
-        listener_bindings_detail::take_number(line, found.index, 10, false) && line.size() == 16 &&
+        listener_bindings_detail::take_number(line, found.index, 10, false) && (line.size() == 16) &&
         listener_bindings_detail::take_number(line, found.hash, 16, true);
     return ok ? std::optional{found} : std::nullopt;
 }
@@ -81,7 +81,7 @@ namespace state_carry_detail {
 /// Whether @p a and @p b are the same descriptor of their models, whatever its hash.
 [[nodiscard]] constexpr auto same_place(ModelDescriptor const& a, ModelDescriptor const& b) noexcept -> bool
 {
-    return a.configuration == b.configuration && a.type == b.type && a.index == b.index;
+    return (a.configuration == b.configuration) && (a.type == b.type) && (a.index == b.index);
 }
 
 /// One line after the magic into @p descriptors; false when malformed, a second line for one
@@ -89,7 +89,7 @@ namespace state_carry_detail {
 [[nodiscard]] inline auto take_line(std::string_view const line, ModelDescriptors& descriptors) -> bool
 {
     auto const found = parse_line(line);
-    if (!found.has_value() || descriptors.size() >= MAX_MODEL_DESCRIPTORS) {
+    if ((!found.has_value()) || (descriptors.size() >= MAX_MODEL_DESCRIPTORS)) {
         return false;
     }
     bool const again = std::ranges::any_of(descriptors, [&found](ModelDescriptor const& d) { return same_place(d, *found); });
@@ -157,9 +157,9 @@ inline constexpr std::string_view ENTITY_STATE_KIND_CARRIED_BY_NAME{"user-names"
     std::span<uint16_t const> const types) noexcept -> bool
 {
     auto const unchanged = [now, types](ModelDescriptor const& d) {
-        return !std::ranges::contains(types, d.type) || holds_unchanged(now, d);
+        return (!std::ranges::contains(types, d.type)) || holds_unchanged(now, d);
     };
-    return !was.empty() && std::ranges::all_of(was, unchanged);
+    return (!was.empty()) && std::ranges::all_of(was, unchanged);
 }
 
 /// Whether the object @p type @p index of the model of @p was is unchanged in the model of
@@ -170,8 +170,8 @@ inline constexpr std::string_view ENTITY_STATE_KIND_CARRIED_BY_NAME{"user-names"
     uint16_t const type,
     uint16_t const index) noexcept -> bool
 {
-    auto const is_it = [type, index](ModelDescriptor const& d) { return d.type == type && d.index == index; };
-    auto const unchanged = [now, is_it](ModelDescriptor const& d) { return !is_it(d) || holds_unchanged(now, d); };
+    auto const is_it = [type, index](ModelDescriptor const& d) { return (d.type == type) && (d.index == index); };
+    auto const unchanged = [now, is_it](ModelDescriptor const& d) { return (!is_it(d)) || holds_unchanged(now, d); };
     return std::ranges::any_of(was, is_it) && std::ranges::all_of(was, unchanged);
 }
 

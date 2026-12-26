@@ -71,7 +71,7 @@ struct InnerEthernetPayload
 /// frame unchanged. A payload too short to hold a tag is also handed back unchanged.
 [[nodiscard]] inline auto strip_vlan_tag(uint16_t ethertype, std::span<uint8_t const> payload) noexcept -> InnerEthernetPayload
 {
-    if (ethertype != ieee::VlanTag::ETHERTYPE || payload.size() < ieee::VlanTag::LENGTH) {
+    if ((ethertype != ieee::VlanTag::ETHERTYPE) || (payload.size() < ieee::VlanTag::LENGTH)) {
         return InnerEthernetPayload{.ethertype = ethertype, .payload = payload};
     }
     ieee::doublet_t inner{};

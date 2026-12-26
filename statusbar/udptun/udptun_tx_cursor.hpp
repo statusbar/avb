@@ -67,7 +67,7 @@ class TxCursor
     [[nodiscard]] constexpr auto stepped_back(time_point const now) const noexcept -> bool
     {
         auto const ahead = realtime::checked_subtract(next_->time_since_epoch(), now.time_since_epoch());
-        return !ahead.has_value() || (*ahead > interval_);
+        return (!ahead.has_value()) || (*ahead > interval_);
     }
 
     /// The first multiple of the interval after @p now.

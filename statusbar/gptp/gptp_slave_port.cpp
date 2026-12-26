@@ -202,7 +202,7 @@ void GptpSlavePort::receive_frame(
     }
     MessageHeader hdr;
     span_load(hdr, gptp_payload);
-    if (!hdr.is_valid() || hdr.domain_number.get() != 0) {
+    if ((!hdr.is_valid()) || (hdr.domain_number.get() != 0)) {
         return;
     }
 
@@ -217,7 +217,7 @@ void GptpSlavePort::receive_frame(
     // as t4 is a link delay far past the neighbor threshold. Count it and drop
     // the message for timing purposes; the receipt timeouts see the gap as the
     // lost message it is. General messages carry no stamp and pass.
-    if (rx_hw_timestamp_ns == 0 && carries_rx_timestamp(*parsed)) {
+    if ((rx_hw_timestamp_ns == 0) && carries_rx_timestamp(*parsed)) {
         ++rx_timestamps_missing_;
         return;
     }
@@ -269,10 +269,10 @@ void GptpSlavePort::report_tx_timestamp(uint8_t message_type, uint16_t sequence_
 // =============================================================
 
 auto GptpSlavePort::next_deadline() const noexcept -> TimePoint
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto earliest = TimePoint::max();
     auto consider = [&](std::optional<TimePoint> const& tp) {
-        if (tp.has_value() && *tp < earliest) {
+        if (tp.has_value() && (*tp < earliest)) {
             earliest = *tp;
         }
     };
@@ -285,11 +285,11 @@ auto GptpSlavePort::next_deadline() const noexcept -> TimePoint
 
 void GptpSlavePort::tick(TimePoint now)
 {
-    if (pdelay_interval_timer_.has_value() && *pdelay_interval_timer_ <= now) {
+    if (pdelay_interval_timer_.has_value() && (*pdelay_interval_timer_ <= now)) {
         pdelay_interval_timer_.reset();
         on_pdelay_interval_expired(now);
     }
-    if (pdelay_receipt_timeout_.has_value() && *pdelay_receipt_timeout_ <= now) {
+    if (pdelay_receipt_timeout_.has_value() && (*pdelay_receipt_timeout_ <= now)) {
         pdelay_receipt_timeout_.reset();
         bool const prev_as_capable = md_pdelay_req_.is_as_capable();
         if (md_pdelay_req_.state() == MDPdelayReq::State::WaitingForPdelayResp) {
@@ -309,11 +309,11 @@ void GptpSlavePort::tick(TimePoint now)
             arm_pdelay_interval_timer(now);
         }
     }
-    if (sync_receipt_timeout_.has_value() && *sync_receipt_timeout_ <= now) {
+    if (sync_receipt_timeout_.has_value() && (*sync_receipt_timeout_ <= now)) {
         sync_receipt_timeout_.reset();
         on_sync_receipt_timeout_expired(now);
     }
-    if (announce_receipt_timeout_.has_value() && *announce_receipt_timeout_ <= now) {
+    if (announce_receipt_timeout_.has_value() && (*announce_receipt_timeout_ <= now)) {
         announce_receipt_timeout_.reset();
         on_announce_receipt_timeout_expired(now);
     }
@@ -410,7 +410,7 @@ void GptpSlavePort::handle_follow_up_message(FollowUpMessage const& msg, std::sp
     sync_quality_.consecutive_missed_syncs = 0;
 
     // If this is the first successful servo pass, promote the port to Slave.
-    if (!port_state_ctx_.synced && port_state_sm_.current_state() == port_state_sm::Def::State::Uncalibrated) {
+    if ((!port_state_ctx_.synced) && (port_state_sm_.current_state() == port_state_sm::Def::State::Uncalibrated)) {
         port_state_sm_.handle_event(port_state_ctx_, port_state_sm::Def::Event::FirstSyncLocked, now);
     }
 
@@ -692,7 +692,7 @@ auto GptpSlavePort::get_phy_tx_delay_ns() const noexcept -> int64_t
 void GptpSlavePort::notify_sync_state_change(bool synchronized)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_sync_state_change) {
+        if ((slot.id != 0) && slot.obs.on_sync_state_change) {
             slot.obs.on_sync_state_change(synchronized);
         }
     }
@@ -701,7 +701,7 @@ void GptpSlavePort::notify_sync_state_change(bool synchronized)
 void GptpSlavePort::notify_sync_update(int64_t master_offset_ns, double rate_ratio)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_sync_update) {
+        if ((slot.id != 0) && slot.obs.on_sync_update) {
             slot.obs.on_sync_update(master_offset_ns, rate_ratio);
         }
     }
@@ -710,7 +710,7 @@ void GptpSlavePort::notify_sync_update(int64_t master_offset_ns, double rate_rat
 void GptpSlavePort::notify_anchor_update(int64_t rx_local_ns, int64_t rx_app_ns, int64_t tx_master_ns, double rate_ratio)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_anchor_update) {
+        if ((slot.id != 0) && slot.obs.on_anchor_update) {
             slot.obs.on_anchor_update(rx_local_ns, rx_app_ns, tx_master_ns, rate_ratio);
         }
     }
@@ -719,7 +719,7 @@ void GptpSlavePort::notify_anchor_update(int64_t rx_local_ns, int64_t rx_app_ns,
 void GptpSlavePort::notify_grandmaster_change(tsn::ClockIdentity const& gm_identity)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_grandmaster_change) {
+        if ((slot.id != 0) && slot.obs.on_grandmaster_change) {
             slot.obs.on_grandmaster_change(gm_identity);
         }
     }
@@ -728,7 +728,7 @@ void GptpSlavePort::notify_grandmaster_change(tsn::ClockIdentity const& gm_ident
 void GptpSlavePort::notify_peer_delay_update(int64_t link_delay_ns, double rate_ratio)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_peer_delay_update) {
+        if ((slot.id != 0) && slot.obs.on_peer_delay_update) {
             slot.obs.on_peer_delay_update(link_delay_ns, rate_ratio);
         }
     }
@@ -737,7 +737,7 @@ void GptpSlavePort::notify_peer_delay_update(int64_t link_delay_ns, double rate_
 void GptpSlavePort::notify_as_capable_change(bool as_capable)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_as_capable_change) {
+        if ((slot.id != 0) && slot.obs.on_as_capable_change) {
             slot.obs.on_as_capable_change(as_capable);
         }
     }
@@ -746,7 +746,7 @@ void GptpSlavePort::notify_as_capable_change(bool as_capable)
 void GptpSlavePort::notify_sync_quality(SyncQuality const& quality)
 {
     for (auto const& slot : observers_) {
-        if (slot.id != 0 && slot.obs.on_sync_quality) {
+        if ((slot.id != 0) && slot.obs.on_sync_quality) {
             slot.obs.on_sync_quality(quality);
         }
     }

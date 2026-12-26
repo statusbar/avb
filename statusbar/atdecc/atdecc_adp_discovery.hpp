@@ -56,14 +56,15 @@ class AdpEntityDatabase
   public:
     /// Process an ENTITY_AVAILABLE message
     auto process_available(AdpDu const& adp, ieee::Eui48 const& src_mac, sm::TimePoint now) -> AdpProcessResult
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         auto const entity_id = adp.entity_id;
         auto const valid_time_seconds = static_cast<int>(adp.valid_time()) * 2;
         auto const expiry = now + std::chrono::seconds(valid_time_seconds);
 
         // Check if entity already exists
         for (auto& entry : entities_) {
-            if (entry.valid && entry.adpdu.entity_id == entity_id) {
+            if (entry.valid &&
+                (entry.adpdu.entity_id == entity_id)) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
                 bool const index_changed = adp.available_index.get() != entry.last_available_index;
                 entry.adpdu = adp;
                 entry.source_mac = src_mac;
@@ -93,7 +94,7 @@ class AdpEntityDatabase
         size_t oldest_idx = 0;
         auto oldest_time = entities_[0].last_seen;
         for (size_t i = 1; i < MaxEntities; ++i) {
-            if (entities_[i].valid && entities_[i].last_seen < oldest_time) {
+            if (entities_[i].valid && (entities_[i].last_seen < oldest_time)) {
                 oldest_idx = i;
                 oldest_time = entities_[i].last_seen;
             }
@@ -114,7 +115,7 @@ class AdpEntityDatabase
     auto process_departing(ieee::Eui64 const& entity_id) -> bool
     {
         for (auto& entry : entities_) {
-            if (entry.valid && entry.adpdu.entity_id == entity_id) {
+            if (entry.valid && (entry.adpdu.entity_id == entity_id)) {
                 entry.valid = false;
                 entry = {};
                 return true;
@@ -129,7 +130,7 @@ class AdpEntityDatabase
     void expire_stale(sm::TimePoint now, F const& fn)
     {
         for (auto& entry : entities_) {
-            if (entry.valid && now >= entry.expiry_time) {
+            if (entry.valid && (now >= entry.expiry_time)) {
                 fn(entry);
                 entry.valid = false;
                 entry = {};
@@ -141,7 +142,7 @@ class AdpEntityDatabase
     [[nodiscard]] auto find(ieee::Eui64 const& entity_id) const -> DiscoveredEntity const*
     {
         for (auto const& entry : entities_) {
-            if (entry.valid && entry.adpdu.entity_id == entity_id) {
+            if (entry.valid && (entry.adpdu.entity_id == entity_id)) {
                 return &entry;
             }
         }
@@ -189,7 +190,7 @@ class AdpEntityDatabase
     void for_each_talker(F const& fn) const
     {
         for (auto const& entry : entities_) {
-            if (entry.valid && (entry.adpdu.talker_capabilities.get() & talker_capabilities::IMPLEMENTED) != 0) {
+            if (entry.valid && ((entry.adpdu.talker_capabilities.get() & talker_capabilities::IMPLEMENTED) != 0)) {
                 fn(entry);
             }
         }
@@ -200,7 +201,7 @@ class AdpEntityDatabase
     void for_each_listener(F const& fn) const
     {
         for (auto const& entry : entities_) {
-            if (entry.valid && (entry.adpdu.listener_capabilities.get() & listener_capabilities::IMPLEMENTED) != 0) {
+            if (entry.valid && ((entry.adpdu.listener_capabilities.get() & listener_capabilities::IMPLEMENTED) != 0)) {
                 fn(entry);
             }
         }

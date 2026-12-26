@@ -42,7 +42,7 @@ class RecordSink
     /// CsvWriter throws std::system_error on fopen / header-write failure; colbin
     /// returns a Status, surfaced here as the same failure mode via throw_or_abort.
     RecordSink(std::string_view csv_path, std::string_view bin_path, uint64_t bin_capacity_bytes)
-        : enabled_{!csv_path.empty() || !bin_path.empty()}
+        : enabled_{(!csv_path.empty()) || (!bin_path.empty())}
     {
         if (!csv_path.empty()) {
             csv_writer_.emplace(std::string{csv_path}, kUdpTunCsvHeader);
@@ -160,7 +160,7 @@ class RecordSink
             return true;
         }
         auto const now = std::chrono::steady_clock::now();
-        if (now - last_flush >= std::chrono::seconds{1}) {
+        if ((now - last_flush) >= std::chrono::seconds{1}) {
             maybe_flush();
             last_flush = now;
         }

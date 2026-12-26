@@ -302,7 +302,7 @@ class NanoAvbAdpAdvertiser
     /// state of Milan v1.3 Table 5.54). False without use_milan_advertise().
     [[nodiscard]] auto milan_advertise_delayed() const noexcept -> bool
     {
-        return config_.milan_advertise && state_ == AdpAdvertiserState::Advertising && milan_state_ == MilanAdvertise::Delay;
+        return config_.milan_advertise && (state_ == AdpAdvertiserState::Advertising) && (milan_state_ == MilanAdvertise::Delay);
     }
 
     /// Replace the draw of TMR_DELAY: @p draw is given the longest delay

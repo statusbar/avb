@@ -187,16 +187,17 @@ TEST(avtp_escf_frame, ed25519_frame_roundtrip)
     std::array<uint8_t, 256> frame{};
     auto const built = build_signed_escf_frame(frame, dest_mac, src_mac, sk, kat_key_id, kat_timestamp, kat_avtpdu);
     EXPECT_TRUE(built.has_value());
-    EXPECT_TRUE(built->size() == escf_payload_offset + kat_avtpdu.size());
-    EXPECT_TRUE((*built)[14] == escf_subtype && (*built)[15] == escf_sig_ed25519 && (*built)[16] == 0 && (*built)[17] == 16);
+    EXPECT_TRUE(built->size() == (escf_payload_offset + kat_avtpdu.size()));
+    EXPECT_TRUE(
+        ((*built)[14] == escf_subtype) && ((*built)[15] == escf_sig_ed25519) && ((*built)[16] == 0) && ((*built)[17] == 16));
     EXPECT_TRUE(span_compare(built->subspan(18, 8), std::span<uint8_t const>(kat_message).first(8)));
     EXPECT_TRUE(span_compare(built->subspan(26, 8), std::span<uint8_t const>(kat_message).subspan(8, 8)));
     EXPECT_TRUE(span_compare(built->subspan(34, 64), std::span<uint8_t const>(kat_ed25519_signature)));
 
     auto const parsed = parse_escf_frame(*built);
     EXPECT_TRUE(parsed.has_value());
-    EXPECT_TRUE(parsed->sig == escf_sig_ed25519 && parsed->encapsulated_avtpdu_length == 16);
-    EXPECT_TRUE(parsed->key_id == kat_key_id && parsed->signing_timestamp == kat_timestamp);
+    EXPECT_TRUE((parsed->sig == escf_sig_ed25519) && (parsed->encapsulated_avtpdu_length == 16));
+    EXPECT_TRUE((parsed->key_id == kat_key_id) && (parsed->signing_timestamp == kat_timestamp));
     EXPECT_TRUE(span_compare(parsed->encapsulated_avtpdu, std::span<uint8_t const>(kat_avtpdu)));
     EXPECT_TRUE(escf_verify_frame(*parsed, sk.public_key));
     EXPECT_FALSE(escf_verify_frame(*parsed, p256_key().public_key));  // sig says ED25519
@@ -233,7 +234,7 @@ TEST(avtp_escf_frame, parse_bounds_and_rejections)
     // Padding after the declared AVTPDU is not part of it (and not signed).
     auto const padded = std::span<uint8_t const>(frame).first(built->size() + 20);
     auto const parsed = parse_escf_frame(padded);
-    EXPECT_TRUE(parsed.has_value() && parsed->encapsulated_avtpdu.size() == 16);
+    EXPECT_TRUE(parsed.has_value() && (parsed->encapsulated_avtpdu.size() == 16));
     EXPECT_TRUE(escf_verify_frame(*parsed, sk.public_key));
 
     // A declared length past the frame, a short frame, a wrong ethertype or subtype.

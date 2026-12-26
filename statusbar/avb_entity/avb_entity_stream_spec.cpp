@@ -48,7 +48,7 @@ auto avb_interface_count(atdecc::aem::DescriptorStorage const& storage, uint16_t
 /// that declares no AVB_INTERFACE) is not held to it.
 auto streams_on_known_interfaces(StreamSpecs const& specs, size_t const interfaces) -> bool
 {
-    return interfaces == 0 ||
+    return (interfaces == 0) ||
         std::ranges::all_of(specs, [interfaces](StreamSpec const& s) { return s.avb_interface_index < interfaces; });
 }
 
@@ -98,8 +98,8 @@ auto find_spec(StreamSpecs const& specs, uint16_t const index) -> StreamSpec con
 auto pairs_with_its_peer(StreamSpecs const& specs, StreamSpec const& spec) -> bool
 {
     auto const* const peer = find_spec(specs, *spec.redundant_peer);
-    return peer != nullptr && peer->redundant_peer == spec.index && peer->avb_interface_index != spec.avb_interface_index &&
-        peer->format_word == spec.format_word;
+    return (peer != nullptr) && (peer->redundant_peer == spec.index) && (peer->avb_interface_index != spec.avb_interface_index) &&
+        (peer->format_word == spec.format_word);
 }
 
 }  // namespace
@@ -107,7 +107,7 @@ auto pairs_with_its_peer(StreamSpecs const& specs, StreamSpec const& spec) -> bo
 auto check_redundant_pairs(StreamSpecs const& specs) -> Status
 {
     bool const paired = std::ranges::all_of(
-        specs, [&specs](StreamSpec const& spec) { return !spec.redundant_peer || pairs_with_its_peer(specs, spec); });
+        specs, [&specs](StreamSpec const& spec) { return (!spec.redundant_peer) || pairs_with_its_peer(specs, spec); });
     return paired ? success() : failure(std::errc::invalid_argument);
 }
 
@@ -199,7 +199,7 @@ auto common_audio_sample_rate(StreamSpecs const& specs, uint32_t const fallback_
 {
     uint32_t rate = 0;
     for (auto const& spec : specs) {
-        if (spec.format.kind != StreamKind::am824 && spec.format.kind != StreamKind::aaf) {
+        if ((spec.format.kind != StreamKind::am824) && (spec.format.kind != StreamKind::aaf)) {
             continue;
         }
         if (spec.format.sample_rate_hz == 0) {
@@ -225,7 +225,7 @@ auto common_audio_sample_rate(StreamSpecs const& specs, uint32_t const fallback_
 auto aaf_format_at_rate(uint64_t const word, uint32_t const rate_hz) noexcept -> std::optional<uint64_t>
 {
     auto const nsr = avtp::aaf_sample_rate_from_hz(rate_hz);
-    if (decode_stream_format(word).kind != StreamKind::aaf || !nsr) {
+    if ((decode_stream_format(word).kind != StreamKind::aaf) || (!nsr)) {
         return std::nullopt;
     }
     auto fields = avtp::AafStreamFormat::from_u64(word);

@@ -51,7 +51,7 @@ void let_go(Ids& vlans, uint16_t const vlan_id)
 
 [[nodiscard]] auto no_room(Status const& declared) noexcept -> bool
 {
-    return !declared.has_value() && declared.error() == make_error_code(NanoAvbError::VlanTableFull);
+    return (!declared.has_value()) && (declared.error() == make_error_code(NanoAvbError::VlanTableFull));
 }
 
 }  // namespace
@@ -86,7 +86,7 @@ void MvrpHandler::set_sink_vlans(std::span<uint16_t const> const vlans, TimePoin
         take_sink_vlan(next, waiting, vlan_id, now);
     }
     for (uint16_t const vlan_id : sink_vlans_) {
-        if (!holds(next, vlan_id) && !holds(entity_vlans_, vlan_id)) {
+        if ((!holds(next, vlan_id)) && (!holds(entity_vlans_, vlan_id))) {
             undeclare(vlan_id, now);
         }
     }
@@ -111,20 +111,20 @@ void MvrpHandler::declare_waiting(VlanIds& waiting, VlanIds& held, TimePoint con
 {
     auto const taken = [&](uint16_t const vlan_id) {
         bool const declared = holds(entity_vlans_, vlan_id) || holds(sink_vlans_, vlan_id);
-        return (declared || declare(vlan_id, now).has_value()) && held.try_push_back(vlan_id) != nullptr;
+        return (declared || declare(vlan_id, now).has_value()) && (held.try_push_back(vlan_id) != nullptr);
     };
     waiting.erase(std::remove_if(waiting.begin(), waiting.end(), taken), waiting.end());
 }
 
 auto MvrpHandler::declare(uint16_t vlan_id, TimePoint now) -> Status
 {
-    if (vlan_id == 0 || vlan_id > 4094) {
+    if ((vlan_id == 0) || (vlan_id > 4094)) {
         return failure(make_error_code(NanoAvbError::InvalidVlanId));
     }
     // No slot of the handler's, or no record of the participant's: either
     // way the slot is left as it was and nothing is declared.
     auto* const slot = slot_for(vlan_id);
-    if (slot == nullptr || !join(vlan_id, now)) {
+    if ((slot == nullptr) || (!join(vlan_id, now))) {
         return failure(make_error_code(NanoAvbError::VlanTableFull));
     }
     *slot = VlanInfo{.vlan_id = vlan_id, .state = VlanState::Pending};

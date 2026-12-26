@@ -77,7 +77,7 @@ TEST(gptp_announce_handler, a_callback_sees_the_announce_that_named_the_grandmas
     EXPECT_TRUE(handler.has_grandmaster());
     EXPECT_EQ(seen.changes.size(), size_t{1});
     EXPECT_TRUE(seen.last_announce_gm_at_change.has_value());
-    EXPECT_TRUE(seen.last_announce_gm_at_change.has_value() && *seen.last_announce_gm_at_change == kGmA);
+    EXPECT_TRUE(seen.last_announce_gm_at_change.has_value() && (*seen.last_announce_gm_at_change == kGmA));
 
     // The same grandmaster again: nothing to report.
     handler.observe_announce(2 * ONE_SECOND_NS, announce_from(kGmA));
@@ -209,13 +209,13 @@ TEST(gptp_announce_handler, a_followed_grandmaster_is_the_one_in_force_whatever_
     EXPECT_TRUE(handler.last_announce() != nullptr);  // still kept, for what the reports read of it
 
     handler.follow_grandmaster(2 * ONE_SECOND_NS, followed(kGmA));
-    EXPECT_TRUE(handler.has_grandmaster() && handler.grandmaster_identity() == kGmA);
+    EXPECT_TRUE(handler.has_grandmaster() && (handler.grandmaster_identity() == kGmA));
     EXPECT_EQ(seen.changes.size(), size_t{1});
     // The callbacks get an Announce made of what ptp4l follows.
-    EXPECT_TRUE(told_announce.has_value() && told_announce->grandmaster_identity == kGmA);
-    EXPECT_TRUE(told_announce.has_value() && told_announce->grandmaster_priority1.get() == 246);
-    EXPECT_TRUE(told_announce.has_value() && told_announce->grandmaster_priority2.get() == 248);
-    EXPECT_TRUE(told_announce.has_value() && told_announce->steps_removed.get() == 2);
+    EXPECT_TRUE(told_announce.has_value() && (told_announce->grandmaster_identity == kGmA));
+    EXPECT_TRUE(told_announce.has_value() && (told_announce->grandmaster_priority1.get() == 246));
+    EXPECT_TRUE(told_announce.has_value() && (told_announce->grandmaster_priority2.get() == 248));
+    EXPECT_TRUE(told_announce.has_value() && (told_announce->steps_removed.get() == 2));
 
     // Its own clock's Announces again: no change. The same grandmaster told again: none either.
     handler.observe_announce(3 * ONE_SECOND_NS, announce_from(kOwnClock));
@@ -441,10 +441,10 @@ TEST(nanoavb_components_aecp, the_controller_side_is_offered_each_aecp_pdu_first
     std::vector<uint8_t> frame(atdecc::AemDu::LENGTH);
     span_store(std::span<uint8_t>{frame}, command);
     atdecc.receive(frame);  // handled by the side: the AEM handler never sees it
-    EXPECT_TRUE(offered == 1 && answered == 0);
+    EXPECT_TRUE((offered == 1) && (answered == 0));
     handle = false;
     atdecc.receive(frame);  // left: answered
-    EXPECT_TRUE(offered == 2 && answered == 1);
+    EXPECT_TRUE((offered == 2) && (answered == 1));
     atdecc.handler.tick(2 * ONE_SECOND_NS);
     EXPECT_EQ(ticks, size_t{1});
     atdecc.handler.set_avb_interface(1);
@@ -800,7 +800,7 @@ struct MilanDeviceOnNoInterface
     {
         receive(stream_input_frame(atdecc::MVU_COMMAND_GET_STREAM_INPUT_INFO_EX, sink));
         atdecc::MvuGetStreamInputInfoExResponse info{};
-        if (last_mvu.size() == atdecc::AecpMvuDu::LENGTH + atdecc::MvuGetStreamInputInfoExResponse::LENGTH) {
+        if (last_mvu.size() == (atdecc::AecpMvuDu::LENGTH + atdecc::MvuGetStreamInputInfoExResponse::LENGTH)) {
             span_load(info, std::span<uint8_t const>{last_mvu}.subspan(atdecc::AecpMvuDu::LENGTH));
         }
         return info;
@@ -1000,7 +1000,7 @@ struct WatchedMilanDevice
     {
         std::vector<Told> found{};
         std::ranges::copy_if(
-            told, std::back_inserter(found), [&](Told const& each) { return each.dest == dest && each.command == command; });
+            told, std::back_inserter(found), [&](Told const& each) { return (each.dest == dest) && (each.command == command); });
         return found;
     }
 
@@ -1009,7 +1009,7 @@ struct WatchedMilanDevice
     {
         atdecc::MvuGetStreamInputInfoExResponse info{};
         auto const found = told_to(dest, atdecc::MVU_COMMAND_GET_STREAM_INPUT_INFO_EX);
-        if (!found.empty() && found.back().data.size() == atdecc::MvuGetStreamInputInfoExResponse::LENGTH) {
+        if ((!found.empty()) && (found.back().data.size() == atdecc::MvuGetStreamInputInfoExResponse::LENGTH)) {
             span_load(info, std::span<uint8_t const>{found.back().data});
         }
         return info;
@@ -1201,7 +1201,7 @@ TEST(nanoavb_net_handlers, a_handler_whose_socket_did_not_open_says_why)
     Status const atdecc = handlers.atdecc_handler().open_status();
     EXPECT_FALSE(atdecc.has_value());
     // The open's own error, not the not_connected of a socket that opened and was closed.
-    EXPECT_TRUE(!atdecc.has_value() && atdecc.error() != std::make_error_code(std::errc::not_connected));
+    EXPECT_TRUE((!atdecc.has_value()) && (atdecc.error() != std::make_error_code(std::errc::not_connected)));
     EXPECT_FALSE(handlers.gptp_handler().open_status().has_value());
     EXPECT_FALSE(handlers.msrp_handler().open_status().has_value());
     EXPECT_EQ(handlers.mvrp_handler().valid(), handlers.mvrp_handler().open_status().has_value());
@@ -1284,7 +1284,7 @@ TEST(nanoavb_wiring, a_new_path_trace_is_told_to_a_registered_controller_as_get_
         if (pdu.size() >= atdecc::AemDu::LENGTH) {
             span_load(du, pdu.first(atdecc::AemDu::LENGTH));
         }
-        if (du.is_unsolicited() && du.command_code() == atdecc::AEM_COMMAND_GET_AS_PATH) {
+        if (du.is_unsolicited() && (du.command_code() == atdecc::AEM_COMMAND_GET_AS_PATH)) {
             as_path_told_to.push_back(dest);
         }
         return true;
@@ -1382,10 +1382,10 @@ TEST(nanoavb_two_interfaces, each_interface_advertises_the_entity_out_of_itself)
     (void)wired.components->adp(1).start(sm::TimePoint{std::chrono::seconds{1}});
     EXPECT_EQ(wired.sent[0].atdecc.size(), size_t{0});
     EXPECT_EQ(wired.sent[1].atdecc.size(), size_t{1});
-    EXPECT_TRUE(!wired.sent[1].atdecc.empty() && adp_interface_index(wired.sent[1].atdecc.front()) == 1);
+    EXPECT_TRUE((!wired.sent[1].atdecc.empty()) && (adp_interface_index(wired.sent[1].atdecc.front()) == 1));
     (void)wired.components->adp(0).start(sm::TimePoint{std::chrono::seconds{1}});
     EXPECT_EQ(wired.sent[0].atdecc.size(), size_t{1});
-    EXPECT_TRUE(!wired.sent[0].atdecc.empty() && adp_interface_index(wired.sent[0].atdecc.front()) == 0);
+    EXPECT_TRUE((!wired.sent[0].atdecc.empty()) && (adp_interface_index(wired.sent[0].atdecc.front()) == 0));
 }
 
 // Milan v1.3 8.3.2.5: an AECP command is answered out of the AVB interface it came in on, and an ACMP command is taken
@@ -1805,7 +1805,7 @@ auto acmp_among(std::vector<std::vector<uint8_t>> const& frames) -> std::vector<
 {
     std::vector<atdecc::AcmpCommandResponse> pdus{};
     for (auto const& frame : frames) {
-        if (frame.size() >= atdecc::AcmpDu::LENGTH && frame[0] == avtp::AvtpSubtype::acmp) {
+        if ((frame.size() >= atdecc::AcmpDu::LENGTH) && (frame[0] == avtp::AvtpSubtype::acmp)) {
             atdecc::AcmpDu du{};
             span_load(du, std::span<uint8_t const>{frame});
             pdus.push_back(atdecc::acmp_command_response_from_pdu(du));

@@ -53,7 +53,7 @@ inline auto udptun_am824_mbla_to_int32(std::span<uint8_t const> mbla, std::span<
 [[nodiscard]] constexpr auto udptun_source_streaming(
     int64_t const last_real_ingest_tai_ns, int64_t const now_tai_ns, int64_t const window_ns = 100'000'000) noexcept -> bool
 {
-    return last_real_ingest_tai_ns != 0 && now_tai_ns != 0 && (now_tai_ns - last_real_ingest_tai_ns) < window_ns;
+    return (last_real_ingest_tai_ns != 0) && (now_tai_ns != 0) && ((now_tai_ns - last_real_ingest_tai_ns) < window_ns);
 }
 
 /// How long after the last real tunnel audio the source still counts as streaming.

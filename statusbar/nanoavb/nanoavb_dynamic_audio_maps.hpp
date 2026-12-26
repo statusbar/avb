@@ -132,7 +132,7 @@ class DynamicAudioMaps
     /// port, and of all of them together.
     [[nodiscard]] auto fits(uint16_t const port_type, uint16_t const port_index, size_t const count) const noexcept -> bool
     {
-        return count <= room_.port && size() - port(port_type, port_index).size() + count <= room_.total;
+        return (count <= room_.port) && ((size() - port(port_type, port_index).size() + count) <= room_.total);
     }
 
     /// @p fn(port_type, port_index, mapping) for every mapping, by port, each port's in cluster order.

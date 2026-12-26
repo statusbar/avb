@@ -103,7 +103,7 @@ TEST(ptp_timer_params, a_period_not_above_zero_is_refused_at_start)
     for (int64_t const period : {int64_t{0}, int64_t{-1'000'000}}) {
         auto timer = make_ptp_timer(bridge, {.period = Nanoseconds{period}}, NO_WAKE);
         auto const started = timer.start();
-        EXPECT_TRUE(!started.has_value() && (started.error() == PtpError::invalid_period));
+        EXPECT_TRUE((!started.has_value()) && (started.error() == PtpError::invalid_period));
         EXPECT_FALSE(timer.is_running());
     }
 }

@@ -61,7 +61,7 @@ class TxPcapRecorder
 
     /// True once the window closed (or arena filled) and the file has not yet been
     /// written. The non-RT main loop polls this and calls write_to_file().
-    [[nodiscard]] auto ready_to_write() const noexcept -> bool { return ready_to_write_ && !written_; }
+    [[nodiscard]] auto ready_to_write() const noexcept -> bool { return ready_to_write_ && (!written_); }
 
     [[nodiscard]] auto frame_count() const noexcept -> size_t { return frames_; }
 
@@ -69,20 +69,20 @@ class TxPcapRecorder
     /// gPTP time at transmit. The first call arms the window. No-op once the
     /// window has closed. Never allocates or does I/O.
     void record(std::span<uint8_t const> frame, uint64_t gptp_ns) noexcept
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (!armed_) {
             return;
         }
         if (start_gptp_ns_ == 0) {
             start_gptp_ns_ = (gptp_ns == 0) ? 1 : gptp_ns;  // avoid re-arming on a 0 sample
         }
-        if (gptp_ns >= start_gptp_ns_ && (gptp_ns - start_gptp_ns_) >= duration_ns_) {
+        if ((gptp_ns >= start_gptp_ns_) && ((gptp_ns - start_gptp_ns_) >= duration_ns_)) {
             close_window();
             return;
         }
         uint32_t const cap_len = (frame.size() < snaplen_) ? static_cast<uint32_t>(frame.size()) : snaplen_;
         size_t const need = REC_HDR + cap_len;
-        if (used_ + need > arena_.size()) {
+        if ((used_ + need) > arena_.size()) {
             close_window();  // arena full -- stop cleanly, keep what we have
             return;
         }
@@ -129,9 +129,9 @@ class TxPcapRecorder
     [[nodiscard]] auto write_records(pcap::FileWriter& writer) const -> Status
     {
         size_t off = 0;
-        while (off + REC_HDR <= used_) {
+        while ((off + REC_HDR) <= used_) {
             uint32_t const cap_len = load_u32(arena_.data() + off + 8);
-            if (off + REC_HDR + cap_len > used_) {
+            if ((off + REC_HDR + cap_len) > used_) {
                 break;
             }
             if (Status const wrote = write_record(writer, off, cap_len); !wrote) {

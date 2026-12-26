@@ -152,7 +152,7 @@ TEST(media_clock_generator, the_typed_index_for_inverts_presentation_for_and_due
     MediaClockGenerator mcg{};
     auto const e = mcg.advance(gptp_at(k_base), *statusbar::realtime::rate_from_ratio<34>(1.000045), 12);
     int wrong = 0;
-    for (std::uint64_t n = e.first_index; n <= e.first_index + e.samples; ++n) {
+    for (std::uint64_t n = e.first_index; n <= (e.first_index + e.samples); ++n) {
         wrong += static_cast<int>(mcg.index_for(mcg.presentation_for(n)) != static_cast<std::int64_t>(n));
     }
     EXPECT_EQ(wrong, 0);
@@ -174,7 +174,7 @@ TEST(media_clock_generator, deterministic_timestamps_reject_wake_jitter)
     for (int k = 0; k < 4000; ++k) {
         auto const gptp = k_base + static_cast<std::uint64_t>(std::llround((static_cast<double>(k) * k_wake_ns) + jitter(rng)));
         auto const e = mcg.advance(gptp, r, 12);
-        if (k >= 500 && e.samples > 0) {  // post-warmup
+        if ((k >= 500) && (e.samples > 0)) {  // post-warmup
             auto const ts = mcg.timestamp_for(e.first_index);
             pts.emplace_back(static_cast<double>(e.first_index), static_cast<double>(ts - k_base));
         }
@@ -237,7 +237,7 @@ TEST(media_clock_generator, gps_rate_pacing_and_offset)
     auto const gptp_last = k_base + (static_cast<std::uint64_t>(ticks - 1) * k_wake_ns);
     auto const ts_latest = mcg.timestamp_for(mcg.samples_emitted() - 1);
     auto const ahead = static_cast<std::int64_t>(ts_latest - gptp_last);
-    bool const offset_ok = ahead > 950'000 && ahead < 1'050'000;  // ~1 ms +/- a packet
+    bool const offset_ok = (ahead > 950'000) && (ahead < 1'050'000);  // ~1 ms +/- a packet
     EXPECT_TRUE(offset_ok);
 }
 
@@ -264,7 +264,7 @@ TEST(media_clock_generator, packets_run_when_due_carry_one_packets_samples_on_th
     (void)gptp_grid.advance(1'000'000'000ULL, 1.001, 12);
     bool short_packet = false;
     for (std::uint64_t k = 1; k <= 2000; ++k) {
-        short_packet = short_packet || gptp_grid.advance(1'000'000'000ULL + (k * 125'000ULL), 1.001, 12).samples == 11U;
+        short_packet = short_packet || (gptp_grid.advance(1'000'000'000ULL + (k * 125'000ULL), 1.001, 12).samples == 11U);
     }
     EXPECT_TRUE(short_packet);
 }
@@ -304,7 +304,7 @@ TEST(media_clock_generator, long_run_float_accumulator_stays_accurate)
     auto const gptp_last = k_base + (static_cast<std::uint64_t>(ticks - 1) * k_wake_ns);
     auto const ts_latest = mcg.timestamp_for(mcg.samples_emitted() - 1);
     auto const ahead = static_cast<std::int64_t>(ts_latest - gptp_last);
-    EXPECT_TRUE(ahead > 950'000 && ahead < 1'050'000);
+    EXPECT_TRUE((ahead > 950'000) && (ahead < 1'050'000));
 
     // One packet's step is still exactly the slope after the long run.
     auto const i0 = mcg.samples_emitted();
@@ -323,7 +323,7 @@ TEST(media_clock_generator, index_for_inverts_timestamp_for)
             (void)mc.advance(k_base + (k * k_wake_ns), r, 12);
         }
         auto const last = static_cast<std::int64_t>(mc.samples_emitted());
-        for (std::int64_t n = last - 20'000; n < last + 200; ++n) {
+        for (std::int64_t n = last - 20'000; n < (last + 200); ++n) {
             EXPECT_EQ(mc.index_for(mc.timestamp_for(static_cast<std::uint64_t>(n))), n);
         }
         auto const t = mc.timestamp_for(static_cast<std::uint64_t>(last - 5));
@@ -343,7 +343,7 @@ TEST(media_clock_generator, index_for_holds_across_the_fraction_carrying)
     }
     for (std::uint64_t k = 3; k < 3'000; ++k) {
         auto const e = mc.advance(k_base + (k * k_wake_ns), 1.000037, 12);
-        for (std::uint64_t i = e.first_index; i < e.first_index + e.samples; ++i) {
+        for (std::uint64_t i = e.first_index; i < (e.first_index + e.samples); ++i) {
             EXPECT_EQ(mc.index_for(mc.timestamp_for(i)), static_cast<std::int64_t>(i));
         }
     }

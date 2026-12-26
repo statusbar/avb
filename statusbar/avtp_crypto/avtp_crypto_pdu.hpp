@@ -183,10 +183,10 @@ constexpr auto aef_encrypted_size(uint8_t enc, size_t plaintext_size) -> size_t
 /// Returns 0 if encrypted_payload_size is too small or enc is invalid.
 constexpr auto aef_plaintext_size(uint8_t enc, size_t encrypted_payload_size) -> size_t
 {
-    if (enc == aef_enc_aes_siv && encrypted_payload_size >= aef_siv_overhead) {
+    if ((enc == aef_enc_aes_siv) && (encrypted_payload_size >= aef_siv_overhead)) {
         return encrypted_payload_size - aef_siv_overhead;
     }
-    if (enc == aef_enc_aes_gcm_siv && encrypted_payload_size >= aef_gcm_siv_overhead) {
+    if ((enc == aef_enc_aes_gcm_siv) && (encrypted_payload_size >= aef_gcm_siv_overhead)) {
         return encrypted_payload_size - aef_gcm_siv_overhead;
     }
     return 0;

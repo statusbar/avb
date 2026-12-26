@@ -46,7 +46,7 @@ auto PerSourceTracker::find_existing(ieee::Eui64 const& s) noexcept -> SourceSta
 {
     auto const key = s.to_uint64();
     for (auto& st : slots_) {
-        if (st.in_use.load() && st.sender_eui64.load() == key) {
+        if (st.in_use.load() && (st.sender_eui64.load() == key)) {
             return &st;
         }
     }

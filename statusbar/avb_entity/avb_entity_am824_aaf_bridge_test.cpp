@@ -116,7 +116,7 @@ class BridgeUnderTest
     BridgeUnderTest(AvbEntityAudioIOConfig config, bool const test_ports, bool const connect_inputs = true)
         : bridge_{created(std::move(config))}
     {
-        for (uint16_t i = 0; test_ports && i < bridge_->avb_interface_count(); ++i) {
+        for (uint16_t i = 0; test_ports && (i < bridge_->avb_interface_count()); ++i) {
             (void)bridge_->kit().stream_port(i).open_test({.hardware_address = port_mac(i), .interface_index = i + 1U});
         }
         started_ = bridge_->start(reactor_, sm::TimePoint{std::chrono::seconds{1}}).has_value();
@@ -239,7 +239,7 @@ TEST(am824_aaf_bridge, a_model_given_as_a_view_is_read_in_place)
         return;
     }
     auto const* const storage = (*bridge)->kit().host().descriptor_storage();
-    EXPECT_TRUE(storage != nullptr && storage->blob().data() == flash.data());
+    EXPECT_TRUE((storage != nullptr) && (storage->blob().data() == flash.data()));
 }
 
 // A model without an AM824 and an AAF input is not one: the tone generator's has no audio input.
@@ -285,7 +285,7 @@ TEST(am824_aaf_bridge, the_redundant_model_pairs_its_aaf_output)
     EXPECT_EQ(s.am824_out, 0U);
     EXPECT_FALSE(s.am824_out_secondary.has_value());
     auto plain = AvbEntityAm824AafBridge::create(config_with("entity_audio.bin"));
-    EXPECT_TRUE(plain.has_value() && !(*plain)->streams().aaf_out_secondary.has_value());
+    EXPECT_TRUE(plain.has_value() && (!(*plain)->streams().aaf_out_secondary.has_value()));
 }
 
 namespace {
@@ -327,7 +327,7 @@ TEST(am824_aaf_bridge, aaf_outputs_that_are_no_pair_are_refused)
     EXPECT_TRUE(AvbEntityAm824AafBridge::create(config).has_value());
 
     config.descriptor_storage_blob = patched_redundant_blob([](uint16_t const i, std::span<uint8_t> const d) {
-        if (i == 1 || i == 3) {
+        if ((i == 1) || (i == 3)) {
             name_no_redundant_stream(d);
         }
     });
@@ -338,7 +338,7 @@ TEST(am824_aaf_bridge, aaf_outputs_that_are_no_pair_are_refused)
         if (i == 1) {
             std::ranges::copy(d.subspan(CURRENT_FORMAT, 8), aaf_format.begin());
         }
-        if (i == 2 || i == 4) {
+        if ((i == 2) || (i == 4)) {
             name_no_redundant_stream(d);  // the CRF pair undone, and its secondary made a third AAF output
         }
         if (i == 4) {
@@ -379,8 +379,8 @@ TEST(am824_aaf_bridge, a_redundant_pair_sends_the_same_audio_on_both_interfaces)
     EXPECT_TRUE(bridge.started());
     auto* const wire0 = bridge->kit().stream_port(0).test_port();
     auto* const wire1 = bridge->kit().stream_port(1).test_port();
-    EXPECT_TRUE(wire0 != nullptr && wire1 != nullptr);
-    if (wire0 == nullptr || wire1 == nullptr) {
+    EXPECT_TRUE((wire0 != nullptr) && (wire1 != nullptr));
+    if ((wire0 == nullptr) || (wire1 == nullptr)) {
         return;
     }
     bridge.send_am824(0);
@@ -390,7 +390,7 @@ TEST(am824_aaf_bridge, a_redundant_pair_sends_the_same_audio_on_both_interfaces)
     auto const secondary = aaf_payloads(*wire1);
     EXPECT_EQ(primary.size(), size_t{1});
     EXPECT_EQ(secondary.size(), size_t{1});
-    EXPECT_TRUE(!primary.empty() && primary == secondary);
+    EXPECT_TRUE((!primary.empty()) && (primary == secondary));
 }
 
 // The bridge's state is the entity's: Ready while either network's interface is, whichever it is.
@@ -583,7 +583,7 @@ struct Notified
         aem.set_send_response([this](ieee::Eui48 const&, std::span<uint8_t const> const frame) {
             atdecc::AemDu header{};
             span_load(header, frame);
-            if (header.is_unsolicited() && frame.size() >= atdecc::AemDu::LENGTH + 4) {
+            if (header.is_unsolicited() && (frame.size() >= (atdecc::AemDu::LENGTH + 4))) {
                 ieee::doublet_t index{};
                 span_load(index, frame.subspan(atdecc::AemDu::LENGTH + 2, 2));
                 told.emplace_back(header.command_code(), index.get());
@@ -601,7 +601,7 @@ struct Notified
     {
         using atdecc::aem::AemAudioMapping;
         using atdecc::aem::AemAudioMappingsCommandHeader;
-        if (command != atdecc::AEM_COMMAND_ADD_AUDIO_MAPPINGS && command != atdecc::AEM_COMMAND_REMOVE_AUDIO_MAPPINGS) {
+        if ((command != atdecc::AEM_COMMAND_ADD_AUDIO_MAPPINGS) && (command != atdecc::AEM_COMMAND_REMOVE_AUDIO_MAPPINGS)) {
             return;
         }
         AemAudioMappingsCommandHeader header{};
@@ -887,8 +887,8 @@ TEST(am824_aaf_bridge, the_media_clock_runs_at_the_am824_talkers_rate_under_its_
 {
     BridgeUnderTest bridge;
     auto* const slot = bridge->kit().listener()->slot_for(bridge->streams().am824_in);
-    EXPECT_TRUE(slot != nullptr && static_cast<bool>(slot->on_clock));
-    if (slot == nullptr || !slot->on_clock) {
+    EXPECT_TRUE((slot != nullptr) && static_cast<bool>(slot->on_clock));
+    if ((slot == nullptr) || (!slot->on_clock)) {
         return;
     }
     double const ratio = 1.0 - 30e-6;
@@ -903,8 +903,8 @@ TEST(am824_aaf_bridge, the_media_clock_runs_at_the_am824_talkers_rate_under_its_
     bridge.tick_at(NOW.count() + PACKET_NS);
     // The recovered rate, trimmed by the phase follower toward the talker's samples by at most
     // CrfPhaseFollower::MAX_TRIM: well clear of the local clock's 1.0.
-    EXPECT_TRUE(std::abs(bridge->last_media_rate() - ratio) <= (CrfPhaseFollower::MAX_TRIM * ratio) + 1e-9);
-    EXPECT_TRUE(bridge->last_media_rate() < 1.0 - 15e-6);
+    EXPECT_TRUE(std::abs(bridge->last_media_rate() - ratio) <= ((CrfPhaseFollower::MAX_TRIM * ratio) + 1e-9));
+    EXPECT_TRUE(bridge->last_media_rate() < (1.0 - 15e-6));
 }
 
 // Milan v1.3 8.3.2.1.3, 8.3.2.3.3: the clock sources of a CRF input pair are one clock. Either in force, the
@@ -919,8 +919,8 @@ TEST(am824_aaf_bridge, the_clock_sources_of_a_crf_pair_are_one_clock)
     EXPECT_TRUE(kit.is_crf_clock_source(2) && kit.is_crf_clock_source(3));
     EXPECT_FALSE(kit.is_crf_clock_source(0) || kit.is_crf_clock_source(1));
     auto* const slot = kit.listener()->slot_for(*bridge->streams().crf_in);
-    EXPECT_TRUE(slot != nullptr && static_cast<bool>(slot->on_clock));
-    if (slot == nullptr || !slot->on_clock) {
+    EXPECT_TRUE((slot != nullptr) && static_cast<bool>(slot->on_clock));
+    if ((slot == nullptr) || (!slot->on_clock)) {
         return;
     }
     double const ratio = 1.0 - 30e-6;
@@ -932,7 +932,7 @@ TEST(am824_aaf_bridge, the_clock_sources_of_a_crf_pair_are_one_clock)
     uint32_t const before = restarts();
     EXPECT_EQ(set_clock_source(bridge, 3), atdecc::AEM_STATUS_SUCCESS);  // the secondary's
     bridge.tick_at(NOW.count());
-    EXPECT_TRUE(std::abs(bridge->last_media_rate() - ratio) <= (CrfPhaseFollower::MAX_TRIM * ratio) + 1e-9);
+    EXPECT_TRUE(std::abs(bridge->last_media_rate() - ratio) <= ((CrfPhaseFollower::MAX_TRIM * ratio) + 1e-9));
     EXPECT_EQ(restarts(), before + 1);  // from the local clock
     EXPECT_EQ(set_clock_source(bridge, 2), atdecc::AEM_STATUS_SUCCESS);
     EXPECT_EQ(set_clock_source(bridge, 3), atdecc::AEM_STATUS_SUCCESS);
@@ -1278,9 +1278,9 @@ class Talker48k
     [[nodiscard]] auto is_on(std::span<float const> const out) const -> bool
     {
         constexpr size_t CHANNELS = AvbEntityAm824AafBridge::CHANNELS;
-        bool same = out.size() == FRAMES_48K * CHANNELS;
+        bool same = out.size() == (FRAMES_48K * CHANNELS);
         for (size_t i = 0; i < out.size(); ++i) {
-            same = same && std::abs(out[i] - own_level(i % CHANNELS)) < 1e-5F;
+            same = same && (std::abs(out[i] - own_level(i % CHANNELS)) < 1e-5F);
         }
         return same;
     }
@@ -1301,7 +1301,7 @@ auto to_aaf_config() -> AvbEntityAudioIOConfig
 /// Whether every sample of @p out is silence, and there are some.
 auto is_silent(std::span<float const> const out) -> bool
 {
-    return !out.empty() && std::ranges::all_of(out, [](float const s) { return s == 0.0F; });
+    return (!out.empty()) && std::ranges::all_of(out, [](float const s) { return s == 0.0F; });
 }
 
 /// Two thirds of a second of an AM824 talker at 48 kHz whose clock runs at @p ratio of nominal, a
@@ -1309,7 +1309,7 @@ auto is_silent(std::span<float const> const out) -> bool
 auto feed_48k_clock(BridgeUnderTest& bridge, uint16_t const index, double const ratio) -> bool
 {
     auto* const slot = bridge->kit().listener()->slot_for(index);
-    if (slot == nullptr || !slot->on_clock) {
+    if ((slot == nullptr) || (!slot->on_clock)) {
         return false;
     }
     for (int k = 0; k < 4000; ++k) {
@@ -1341,7 +1341,7 @@ TEST(am824_to_aaf_48k, each_am824_input_has_the_aaf_output_of_its_place)
     EXPECT_EQ((*bridge)->sample_rate(), 48'000U);
     EXPECT_TRUE((*bridge)->streams().crf_in == std::optional<uint16_t>{2});
     EXPECT_EQ((*bridge)->streams().aaf_in, AvbEntityAm824AafBridge::NO_STREAM);
-    EXPECT_TRUE((*bridge)->lane(1) != nullptr && (*bridge)->lane(2) == nullptr);
+    EXPECT_TRUE(((*bridge)->lane(1) != nullptr) && ((*bridge)->lane(2) == nullptr));
     EXPECT_TRUE((*bridge)->am824_out_frames().empty());  // no such output
 }
 
@@ -1373,7 +1373,7 @@ auto first_aaf_frame(std::span<uint8_t const> const frame, ieee::Eui64 const& id
     constexpr size_t STREAM_ID = 4;
     auto const pdu = frame.subspan(TAGGED_HEADER_LENGTH);
     std::vector<float> channels{};
-    if (!avtp::aaf_parse_header(pdu).has_value() || !std::ranges::equal(pdu.subspan(STREAM_ID, 8), make_const_span(id))) {
+    if ((!avtp::aaf_parse_header(pdu).has_value()) || (!std::ranges::equal(pdu.subspan(STREAM_ID, 8), make_const_span(id)))) {
         return channels;
     }
     auto const samples = pdu.subspan(avtp::AafPdu::HEADER_LENGTH);
@@ -1411,7 +1411,7 @@ TEST(am824_to_aaf_48k, each_stream_sends_its_own_inputs_channels)
             auto const channels = first_aaf_frame(sent->frame, bridge->components().talker_stream(i)->stream_id);
             bool same = !channels.empty();
             for (size_t ch = 0; ch < channels.size(); ++ch) {
-                same = same && std::abs(channels[ch] - talkers.at(i).own_level(ch)) < 1e-5F;
+                same = same && (std::abs(channels[ch] - talkers.at(i).own_level(ch)) < 1e-5F);
             }
             matched.at(i) += same ? 1 : 0;
         }
@@ -1451,7 +1451,7 @@ TEST(am824_to_aaf_48k, streams_on_the_entitys_clock_do_not_slip)
         most = std::max(most, bridge->lane(0)->fill_frames());
     }
     EXPECT_TRUE(first.is_on(bridge->out_frames(0)) && second.is_on(bridge->out_frames(1)));
-    EXPECT_TRUE(most <= 2 * FRAMES_48K);
+    EXPECT_TRUE(most <= (2 * FRAMES_48K));
     for (size_t i = 0; i < 2; ++i) {
         EXPECT_EQ(bridge->lane(i)->underruns() + bridge->lane(i)->overruns(), uint64_t{0});
         EXPECT_EQ(bridge->lane(i)->blocks_dropped(), uint64_t{0});
@@ -1468,7 +1468,7 @@ TEST(am824_to_aaf_48k, the_media_clock_follows_the_input_whose_clock_source_is_p
     EXPECT_TRUE(feed_48k_clock(bridge, 0, first) && feed_48k_clock(bridge, 1, second));
     // The recovered rate, trimmed toward the talker's phase by at most CrfPhaseFollower::MAX_TRIM.
     auto const runs_at = [&bridge](double const ratio) {
-        return std::abs(bridge->last_media_rate() - ratio) <= CrfPhaseFollower::MAX_TRIM + 1e-7;
+        return std::abs(bridge->last_media_rate() - ratio) <= (CrfPhaseFollower::MAX_TRIM + 1e-7);
     };
     bridge.tick_at(NOW.count());
     EXPECT_TRUE(runs_at(first));
@@ -1498,7 +1498,7 @@ TEST(am824_to_aaf_48k, an_input_with_no_output_is_refused)
     auto const crf = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_STREAM_OUTPUT, 2);
     auto const aaf = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_STREAM_OUTPUT, 1);
     EXPECT_TRUE(crf.has_value() && aaf.has_value());
-    if (!crf || !aaf) {
+    if ((!crf) || (!aaf)) {
         return;
     }
     std::ranges::copy(

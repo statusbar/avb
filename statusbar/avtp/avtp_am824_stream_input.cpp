@@ -44,7 +44,7 @@ void Am824StreamInputContext::update_timestamp(bool tv, uint32_t avtp_timestamp,
 {
     last_gptp_time_ns = now.count();
 
-    if (tv && config.syt_interval > 0) {
+    if (tv && (config.syt_interval > 0)) {
         // IEEE 1722-2016 Equation (7):
         // index = mod(SYT_INTERVAL - mod(DBC, SYT_INTERVAL), SYT_INTERVAL)
         uint8_t const index = (config.syt_interval - (dbc % config.syt_interval)) % config.syt_interval;

@@ -140,7 +140,7 @@ void note_leave_timer(Record& rec, TimePoint now, TimerScheduler& timers)
 template <MrpAttributeLike Record>
 [[nodiscard]] auto leave_due(Record const& rec, TimePoint now) noexcept -> bool
 {
-    return rec.leave_deadline.has_value() && *rec.leave_deadline <= now;
+    return rec.leave_deadline.has_value() && (*rec.leave_deadline <= now);
 }
 
 /// Fold the leavetimers still running among @p records into @p earliest.
@@ -148,7 +148,7 @@ template <typename Records>
 void fold_earliest_leave(Records const& records, std::optional<TimePoint>& earliest) noexcept
 {
     for (auto const& rec : records) {
-        if (rec.leave_deadline.has_value() && (!earliest.has_value() || *rec.leave_deadline < *earliest)) {
+        if (rec.leave_deadline.has_value() && ((!earliest.has_value()) || (*rec.leave_deadline < *earliest))) {
             earliest = rec.leave_deadline;
         }
     }

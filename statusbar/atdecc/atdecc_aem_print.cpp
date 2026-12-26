@@ -73,7 +73,7 @@ namespace {
 }  // namespace
 
 auto parse_descriptor(std::span<uint8_t const> desc_data) -> StatusValue<ParsedDescriptor const*>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Need at least 4 bytes for descriptor_type and descriptor_index
     if (desc_data.size() < 4) {
         return failure(BufferError::insufficient_data);
@@ -85,7 +85,7 @@ auto parse_descriptor(std::span<uint8_t const> desc_data) -> StatusValue<ParsedD
 
     // Look up minimum length from table
     size_t min_length = 4;  // Default: just need type and index
-    if (desc_type < NUM_DESCRIPTOR_TYPES && descriptor_min_lengths[desc_type] > 0) {
+    if ((desc_type < NUM_DESCRIPTOR_TYPES) && (descriptor_min_lengths[desc_type] > 0)) {
         min_length = descriptor_min_lengths[desc_type];
     }
 
@@ -120,8 +120,8 @@ auto parse_aem(uint16_t const cmd, bool const is_response, std::span<uint8_t con
 
     // Look up minimum length from the table for this known command.
     auto const& lengths = aem_command_min_lengths[cmd];
-    size_t const min_length = is_response && lengths.response > 0 ? lengths.response : lengths.command;
-    if (min_length > 0 && payload.size() < min_length) {
+    size_t const min_length = is_response && (lengths.response > 0) ? lengths.response : lengths.command;
+    if ((min_length > 0) && (payload.size() < min_length)) {
         return failure(BufferError::insufficient_data);
     }
 

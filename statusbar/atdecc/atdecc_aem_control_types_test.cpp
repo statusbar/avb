@@ -133,7 +133,7 @@ TEST(aem_control_types, known_vendor_entries_enumerable_sorted_and_distinct)
         EXPECT_EQ(control_type_name(e.type), e.name);
         EXPECT_FALSE(is_standard_control_type(e.type));
         for (char c : e.name) {
-            EXPECT_TRUE((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_');
+            EXPECT_TRUE(((c >= 'A') && (c <= 'Z')) || ((c >= '0') && (c <= '9')) || (c == '_'));
         }
         EXPECT_EQ(std::ranges::count(vendor, e.name, &ControlTypeEntry::name), 1);
         for (auto const& s : standard) {

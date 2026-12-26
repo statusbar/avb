@@ -151,7 +151,7 @@ TEST(audio_io_aaf, int32_roundtrip_recovers_samples)
             if (s.size() != kSamples) {
                 count_ok = false;
             }
-            if (ch < kChannels && !s.empty()) {
+            if ((ch < kChannels) && (!s.empty())) {
                 recovered[ch] = s[0];
             }
         });
@@ -226,7 +226,7 @@ TEST(audio_io_create, a_crf_cadence_no_stream_can_have_is_refused_and_not_cut_to
         config.crf_timestamps_per_packet = timestamps;
         auto const result = AvbEntityAudioIO::create(std::move(config));
         EXPECT_FALSE(result.has_value());
-        EXPECT_TRUE(!result.has_value() && result.error() == std::make_error_code(std::errc::invalid_argument));
+        EXPECT_TRUE((!result.has_value()) && (result.error() == std::make_error_code(std::errc::invalid_argument)));
     }
     auto wide = make_config_with_blob(blob);
     wide.crf_timestamp_interval = 4096;
@@ -459,9 +459,9 @@ TEST(audio_io_model, the_tones_model_has_a_milan_aaf_input_and_one_with_static_m
     if (specs.size() != 3) {
         return;
     }
-    EXPECT_TRUE(specs[0].index == 0 && specs[0].format.kind == StreamKind::aaf);
-    EXPECT_TRUE(specs[1].index == 1 && specs[1].format.kind == StreamKind::aaf);
-    EXPECT_TRUE(specs[2].index == 2 && specs[2].format.kind == StreamKind::crf);
+    EXPECT_TRUE((specs[0].index == 0) && (specs[0].format.kind == StreamKind::aaf));
+    EXPECT_TRUE((specs[1].index == 1) && (specs[1].format.kind == StreamKind::aaf));
+    EXPECT_TRUE((specs[2].index == 2) && (specs[2].format.kind == StreamKind::crf));
     EXPECT_TRUE(entity.crf_clock_source_index().has_value());
     EXPECT_EQ(*entity.crf_clock_source_index(), uint16_t{1});
     entity.print_state();  // with two AAF inputs to speak of
@@ -530,7 +530,7 @@ TEST(audio_io_audio, a_wake_tells_the_kit_its_gptp_time)
     (*result)->process_audio(SM_NOW, RAW_NOW);
     auto const told = (*result)->kit().last_gptp_wake();
     auto const wake = MediaGptpClock::from_ns(SM_NOW.time_since_epoch().count());
-    EXPECT_TRUE(told.has_value() && (*told >= wake) && (*told < wake + std::chrono::milliseconds{1}));
+    EXPECT_TRUE(told.has_value() && (*told >= wake) && (*told < (wake + std::chrono::milliseconds{1})));
 }
 
 TEST(audio_io_state, initial_state)
@@ -807,7 +807,7 @@ struct TonePlayer
         heard.clear();
         entity.set_audio_callback(
             [this](std::span<float> const samples, size_t) { heard.insert(heard.end(), samples.begin(), samples.end()); });
-        while (heard.size() < frames * entity.channels()) {
+        while (heard.size() < (frames * entity.channels())) {
             entity.process_audio(time, RAW_NOW);
             time += std::chrono::microseconds{125};
         }
@@ -833,7 +833,7 @@ auto tone_frequency(std::span<float const> const samples) -> double
     size_t first = 0;
     size_t last = 0;
     for (size_t i = 1; i < samples.size(); ++i) {
-        if (samples[i - 1] < 0.0F && samples[i] >= 0.0F) {
+        if ((samples[i - 1] < 0.0F) && (samples[i] >= 0.0F)) {
             first = rises == 0 ? i : first;
             last = i;
             ++rises;
@@ -855,13 +855,13 @@ auto tone_amplitude(std::span<float const> const samples) -> double
 /// Whether the tone in @p samples is at @p hz to a part in a thousand: what the oscillator's single precision gives.
 auto plays_at(std::span<float const> const samples, double const hz) -> bool
 {
-    return std::abs(tone_frequency(samples) - hz) <= hz * 0.001;
+    return std::abs(tone_frequency(samples) - hz) <= (hz * 0.001);
 }
 
 /// Whether the tone in @p samples has the peak amplitude @p amplitude to a part in a hundred.
 auto as_loud_as(std::span<float const> const samples, double const amplitude) -> bool
 {
-    return std::abs(tone_amplitude(samples) - amplitude) <= amplitude * 0.01;
+    return std::abs(tone_amplitude(samples) - amplitude) <= (amplitude * 0.01);
 }
 
 /// A SET_CONTROL of CONTROL @p index to the one float @p value: the status the entity answers.
@@ -1034,9 +1034,9 @@ TEST(audio_io_tones, the_tones_models_host_block_holds_the_two_readings_as_array
     EXPECT_TRUE(atdecc::aem::unpack_control_value_type(control.control_value_type.get()).read_only);
     EXPECT_FALSE(atdecc::aem::unpack_control_value_type(control.control_value_type.get()).unknown);
     auto const kelvin = atdecc::aem::array_view<int16_t>(control);
-    EXPECT_TRUE(kelvin.has_value() && kelvin->current == (std::vector<int16_t>{3231, 3231}));
-    EXPECT_TRUE(kelvin.has_value() && kelvin->minimum == 2731 && kelvin->maximum == 3581 && kelvin->step == 1);
-    EXPECT_TRUE(kelvin.has_value() && kelvin->unit == tenths_of_a_kelvin);
+    EXPECT_TRUE(kelvin.has_value() && (kelvin->current == (std::vector<int16_t>{3231, 3231})));
+    EXPECT_TRUE(kelvin.has_value() && (kelvin->minimum == 2731) && (kelvin->maximum == 3581) && (kelvin->step == 1));
+    EXPECT_TRUE(kelvin.has_value() && (kelvin->unit == tenths_of_a_kelvin));
     EXPECT_EQ(control.signal_source.signal_type.get(), atdecc::aem::DESCRIPTOR_INVALID);
 
     span_load_padded(control, *storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, CPU_USAGE_CONTROL));
@@ -1044,9 +1044,9 @@ TEST(audio_io_tones, the_tones_models_host_block_holds_the_two_readings_as_array
     EXPECT_TRUE(atdecc::aem::unpack_control_value_type(control.control_value_type.get()).read_only);
     EXPECT_FALSE(atdecc::aem::unpack_control_value_type(control.control_value_type.get()).unknown);
     auto const percent = atdecc::aem::array_view<int16_t>(control);
-    EXPECT_TRUE(percent.has_value() && percent->current == (std::vector<int16_t>{0, 0, 0, 0}));
-    EXPECT_TRUE(percent.has_value() && percent->minimum == 0 && percent->maximum == 1000 && percent->step == 1);
-    EXPECT_TRUE(percent.has_value() && percent->unit == tenths_of_a_percent);
+    EXPECT_TRUE(percent.has_value() && (percent->current == (std::vector<int16_t>{0, 0, 0, 0})));
+    EXPECT_TRUE(percent.has_value() && (percent->minimum == 0) && (percent->maximum == 1000) && (percent->step == 1));
+    EXPECT_TRUE(percent.has_value() && (percent->unit == tenths_of_a_percent));
 }
 
 namespace {
@@ -1114,7 +1114,7 @@ TEST(audio_io_tones, the_tones_model_has_a_frequency_a_gain_and_a_mute_control_f
         auto const frequency = storage->find_by_symbol(symbol_code(TONE_SYMBOLS[n - 1U].frequency_hz));
         auto const gain = storage->find_by_symbol(symbol_code(TONE_SYMBOLS[n - 1U].gain_dbfs));
         EXPECT_TRUE(frequency.has_value() && gain.has_value());
-        if (!frequency.has_value() || !gain.has_value()) {
+        if ((!frequency.has_value()) || (!gain.has_value())) {
             return;
         }
         EXPECT_EQ(frequency->descriptor_type.get(), atdecc::aem::DESCRIPTOR_CONTROL);
@@ -1126,24 +1126,24 @@ TEST(audio_io_tones, the_tones_model_has_a_frequency_a_gain_and_a_mute_control_f
         span_load_padded(control, *storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, frequency_control(n)));
         EXPECT_TRUE(control.control_type == atdecc::aem::CONTROL_TYPE_FREQUENCY);
         auto const hertz = atdecc::aem::linear_entry<float>(control, 0);
-        EXPECT_TRUE(hertz.has_value() && hertz->minimum() == 20.0F && hertz->maximum() == 20'000.0F);
+        EXPECT_TRUE(hertz.has_value() && (hertz->minimum() == 20.0F) && (hertz->maximum() == 20'000.0F));
         // Each tone a hertz above the one before, 1000 Hz to 1007 Hz: eight tones that are heard to be eight.
         EXPECT_EQ(hertz.has_value() ? hertz->current() : 0.0F, 999.0F + static_cast<float>(n));
         span_load_padded(control, *storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, gain_control(n)));
         EXPECT_TRUE(control.control_type == atdecc::aem::CONTROL_TYPE_GAIN);
         auto const dbfs = atdecc::aem::linear_entry<float>(control, 0);
-        EXPECT_TRUE(dbfs.has_value() && dbfs->minimum() == -100.0F && dbfs->maximum() == 0.0F && dbfs->current() == -20.0F);
+        EXPECT_TRUE(dbfs.has_value() && (dbfs->minimum() == -100.0F) && (dbfs->maximum() == 0.0F) && (dbfs->current() == -20.0F));
 
         // "a boolean value implemented using a CONTROL_LINEAR_UINT8 value type with a minimum of zero, a
         // maximum of 255, a step of 255 and a unit with a multiplier of zero and a code of UNITLESS".
         auto const mute = storage->find_by_symbol(symbol_code(TONE_SYMBOLS[n - 1U].mute));
-        EXPECT_TRUE(mute.has_value() && mute->descriptor_index.get() == mute_control(n));
+        EXPECT_TRUE(mute.has_value() && (mute->descriptor_index.get() == mute_control(n)));
         span_load_padded(control, *storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, mute_control(n)));
         EXPECT_TRUE(control.control_type == atdecc::aem::CONTROL_TYPE_MUTE);
         auto const muted = atdecc::aem::linear_entry<uint8_t>(control, 0);
-        EXPECT_TRUE(muted.has_value() && muted->minimum() == 0 && muted->maximum() == 255 && muted->step() == 255);
-        EXPECT_TRUE(muted.has_value() && muted->current() == 0);
-        EXPECT_TRUE(muted.has_value() && muted->unit == atdecc::aem::ControlUnits(0, atdecc::aem::UNIT_CODE_UNITLESS));
+        EXPECT_TRUE(muted.has_value() && (muted->minimum() == 0) && (muted->maximum() == 255) && (muted->step() == 255));
+        EXPECT_TRUE(muted.has_value() && (muted->current() == 0));
+        EXPECT_TRUE(muted.has_value() && (muted->unit == atdecc::aem::ControlUnits(0, atdecc::aem::UNIT_CODE_UNITLESS)));
     }
     // IDENTIFY, the two readings of the Host block, and the tones' twenty-four after them.
     EXPECT_EQ(mute_control(MAX_TONE_CONTROLS), 26);
@@ -1210,7 +1210,7 @@ TEST(audio_io_tones, the_entity_keeps_the_value_of_each_tone_control_it_took_and
     auto some = AvbEntityAudioIO::create(make_config_with_blob(testdata_blob("entity_tone_controls.bin")));
     EXPECT_TRUE(some.has_value());
     for (uint16_t control = 0; control <= 11; ++control) {
-        bool const taken = control == 1 || control == 2 || control == 4 || control == 5 || control == 8;
+        bool const taken = (control == 1) || (control == 2) || (control == 4) || (control == 5) || (control == 8);
         EXPECT_EQ((*some)->keeps_control_value(control), taken);
     }
 }

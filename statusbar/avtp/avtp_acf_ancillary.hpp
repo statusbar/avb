@@ -126,8 +126,8 @@ struct AcfAncillaryMessage
             return false;
         }
         auto const octets = header.msg_length_octets();
-        return octets >= LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS) &&
-            octets <= LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS);
+        return (octets >= (LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS))) &&
+            (octets <= (LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS)));
     }
 
     auto operator<=>(AcfAncillaryMessage const& rhs) const noexcept -> std::strong_ordering = default;
@@ -187,7 +187,7 @@ constexpr size_t ACF_ANC_10BIT_WORDS_PER_QUADLET = 3;
 [[nodiscard]] inline auto acf_anc_pack_10bit(std::span<uint16_t const> const words, std::span<uint8_t> const out) noexcept -> size_t
 {
     size_t const quadlets = (words.size() + (ACF_ANC_10BIT_WORDS_PER_QUADLET - 1U)) / ACF_ANC_10BIT_WORDS_PER_QUADLET;
-    if (out.size() < quadlets * ACF_QUADLET_OCTETS) {
+    if (out.size() < (quadlets * ACF_QUADLET_OCTETS)) {
         return 0;
     }
     for (size_t q = 0; q < quadlets; ++q) {
@@ -214,7 +214,7 @@ constexpr size_t ACF_ANC_10BIT_WORDS_PER_QUADLET = 3;
     -> size_t
 {
     size_t const quadlets = payload.size() / ACF_QUADLET_OCTETS;
-    if (out.size() < quadlets * ACF_ANC_10BIT_WORDS_PER_QUADLET) {
+    if (out.size() < (quadlets * ACF_ANC_10BIT_WORDS_PER_QUADLET)) {
         return 0;
     }
     for (size_t q = 0; q < quadlets; ++q) {

@@ -125,7 +125,7 @@ struct HeldMaapPort
     {
         constexpr int64_t SEC = 1'000'000'000;
         handler->port_operational(from_ns);
-        for (int k = 1; k <= 12 && !handler->is_acquired(); ++k) {
+        for (int k = 1; (k <= 12) && (!handler->is_acquired()); ++k) {
             handler->tick(from_ns + (k * SEC));
         }
     }
@@ -379,7 +379,7 @@ struct CarriedClassA
 auto declares(statusbar::srp::mrp::AttributeEvent const event) -> bool
 {
     using statusbar::srp::mrp::AttributeEvent;
-    return event == AttributeEvent::New || event == AttributeEvent::JoinIn || event == AttributeEvent::JoinMt;
+    return (event == AttributeEvent::New) || (event == AttributeEvent::JoinIn) || (event == AttributeEvent::JoinMt);
 }
 
 /// The Class A Domain values of @p pdu, in order, as a receiver reads them.
@@ -461,19 +461,19 @@ TEST(avb_entity_kit_domain, after_a_link_up_no_msrpdu_declares_the_domain_adopte
     EXPECT_FALSE(sent.empty());
     auto const first = sent.empty() ? std::vector<CarriedClassA>{} : class_a_domains_carried(sent.front());
     EXPECT_EQ(first.size(), size_t{1});
-    EXPECT_TRUE(first.size() == 1 && first.front().declared && first.front().priority == 3 && first.front().vid == 7);
+    EXPECT_TRUE((first.size() == 1) && first.front().declared && (first.front().priority == 3) && (first.front().vid == 7));
     for (auto const& pdu : sent) {
         for (auto const& domain : class_a_domains_carried(pdu)) {
-            EXPECT_TRUE(domain.priority == 3 && domain.vid == 7);
+            EXPECT_TRUE((domain.priority == 3) && (domain.vid == 7));
         }
     }
     // And MVRP: the first MVRPDU declares the configured VLAN, and none declares the one left behind.
     EXPECT_FALSE(sent_mvrp.empty());
     auto const first_vids = sent_mvrp.empty() ? std::vector<CarriedVid>{} : vids_carried(sent_mvrp.front());
-    EXPECT_TRUE(std::ranges::any_of(first_vids, [](CarriedVid const& v) { return v.vid == 7 && v.declared; }));
+    EXPECT_TRUE(std::ranges::any_of(first_vids, [](CarriedVid const& v) { return (v.vid == 7) && v.declared; }));
     for (auto const& pdu : sent_mvrp) {
         for (auto const& vid : vids_carried(pdu)) {
-            EXPECT_TRUE(vid.vid == 7 || !vid.declared);
+            EXPECT_TRUE((vid.vid == 7) || (!vid.declared));
         }
     }
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{5}}));
@@ -539,7 +539,7 @@ TEST(avb_entity_kit_maap, an_adopted_vlan_survives_the_acquisition_of_a_block)
             EXPECT_TRUE(stream->stream_dest_mac == avtp::maap_block_address(block, static_cast<uint16_t>(pos)));
         }
         auto const* slot = kit->talker().slot_for(indices[pos]);
-        EXPECT_TRUE(slot != nullptr && slot->dest_mac == avtp::maap_block_address(block, static_cast<uint16_t>(pos)));
+        EXPECT_TRUE((slot != nullptr) && (slot->dest_mac == avtp::maap_block_address(block, static_cast<uint16_t>(pos))));
     }
     expect_kit_on_vlan(kit, 5, 5);
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{2}}));
@@ -604,10 +604,10 @@ TEST(avb_entity_kit_maap, the_first_entity_available_waits_for_the_talker_addres
     auto& adp = host.components().adp_advertiser;
     host.hold_adp(true);
     host.on_link_up(TimePoint{std::chrono::seconds{2}});
-    EXPECT_TRUE(adp.state() == AdpAdvertiserState::Advertising && adp.held());  // its TMR_DELAY runs, held
+    EXPECT_TRUE((adp.state() == AdpAdvertiserState::Advertising) && adp.held());  // its TMR_DELAY runs, held
     EXPECT_TRUE(host.adp_owed());
     host.release_adp(TimePoint{std::chrono::seconds{3}});  // the block is defended
-    EXPECT_TRUE(adp.state() == AdpAdvertiserState::Advertising && !adp.held());
+    EXPECT_TRUE((adp.state() == AdpAdvertiserState::Advertising) && (!adp.held()));
     EXPECT_FALSE(host.adp_owed());
     host.release_adp(TimePoint{std::chrono::seconds{3}});  // a re-defend owes nothing
     EXPECT_TRUE(adp.state() == AdpAdvertiserState::Advertising);
@@ -656,7 +656,7 @@ TEST(avb_entity_kit_maap, the_first_entity_available_does_not_wait_for_ever)
     EXPECT_TRUE(adp.held());
     EXPECT_EQ(available, size_t{0});
     adp.tick(now + std::chrono::milliseconds{10});
-    EXPECT_TRUE(adp.state() == AdpAdvertiserState::Advertising && !adp.held());
+    EXPECT_TRUE((adp.state() == AdpAdvertiserState::Advertising) && (!adp.held()));
     EXPECT_EQ(available, size_t{1});
     host.release_adp(now + std::chrono::seconds{1});  // the block defended late
     EXPECT_EQ(available, size_t{1});
@@ -706,7 +706,7 @@ TEST(avb_entity_kit_adp, a_link_bounce_sends_no_departing_and_the_available_inde
     host.on_link_up(TimePoint{seconds{11}});
     adp.tick(TimePoint{seconds{11}});
     EXPECT_EQ(departures(sent), size_t{0});
-    EXPECT_TRUE(!sent.empty() && sent.back() == std::make_pair(true, 2U));
+    EXPECT_TRUE((!sent.empty()) && (sent.back() == std::make_pair(true, 2U)));
 
     EXPECT_TRUE(kit.stop(TimePoint{seconds{12}}));  // a stop departs, the link up
     EXPECT_EQ(departures(sent), size_t{1});
@@ -781,10 +781,10 @@ TEST(avb_entity_kit_maap, the_kits_link_up_holds_adp_for_the_block_and_a_static_
     EXPECT_TRUE(kit.start(TimePoint{std::chrono::seconds{1}}));
     kit->on_link_up(TimePoint{std::chrono::seconds{2}});
     auto const& adp = kit->host().components().adp_advertiser;
-    EXPECT_TRUE(adp.state() == AdpAdvertiserState::Advertising && adp.held());
+    EXPECT_TRUE((adp.state() == AdpAdvertiserState::Advertising) && adp.held());
     EXPECT_TRUE(kit->host().adp_owed());
     port.defend(3'000'000'000);
-    EXPECT_TRUE(adp.state() == AdpAdvertiserState::Advertising && !adp.held());
+    EXPECT_TRUE((adp.state() == AdpAdvertiserState::Advertising) && (!adp.held()));
     EXPECT_FALSE(kit->host().adp_owed());
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{20}}));
 
@@ -1051,7 +1051,8 @@ struct KitPair
     /// Carry everything in flight to where it is going, until nothing is.
     void deliver()
     {
-        while (!acmp_to_listener.empty() || !acmp_to_talker.empty() || !msrp_to_listener.empty() || !msrp_to_talker.empty()) {
+        while ((!acmp_to_listener.empty()) || (!acmp_to_talker.empty()) || (!msrp_to_listener.empty()) ||
+               (!msrp_to_talker.empty())) {
             for (auto const& pdu : std::exchange(acmp_to_listener, {})) {
                 receive_acmp(listener, pdu, now);
             }
@@ -1182,7 +1183,7 @@ auto as_path_notifications(std::vector<std::vector<uint8_t>> const& sent) -> std
     for (auto const& frame : sent) {
         atdecc::AemDu header{};
         span_load(header, std::span<uint8_t const>{frame});
-        if (header.is_unsolicited() && header.command_code() == atdecc::AEM_COMMAND_GET_AS_PATH) {
+        if (header.is_unsolicited() && (header.command_code() == atdecc::AEM_COMMAND_GET_AS_PATH)) {
             found.emplace_back(frame.begin() + atdecc::AemDu::LENGTH, frame.end());
         }
     }
@@ -1474,7 +1475,7 @@ TEST(avb_entity_kit_acmp, a_lost_grandmaster_degrades_both_ends_and_the_stream_k
     EXPECT_TRUE(pair.talker_transmits());
     auto const& talker_msrp = pair.talker->host().components().msrp_handler;
     auto const declared = talker_msrp.get_talker_stream(pair.stream_id())->state;
-    EXPECT_TRUE(declared == nanoavb::TalkerReservationState::Advertising || declared == nanoavb::TalkerReservationState::Ready);
+    EXPECT_TRUE((declared == nanoavb::TalkerReservationState::Advertising) || (declared == nanoavb::TalkerReservationState::Ready));
 
     pair.talker->on_gptp_announce(pair.now, false);
     pair.listener->on_gptp_announce(pair.now, false);
@@ -1541,16 +1542,16 @@ TEST(avb_entity_kit_acmp, a_milan_listener_bound_to_a_milan_talker_settles_reser
     // 5.3.8.5: the Listener declaration follows the Talker attribute that was probed, and no other.
     auto const followed = pair.listener->host().components().msrp_handler.get_listener_stream(pair.stream_id())->follows;
     EXPECT_TRUE(followed.has_value());
-    EXPECT_TRUE(followed.has_value() && followed->dest_address == sink.context().srp.stream_dest_mac && followed->vlan_id == 2);
+    EXPECT_TRUE(followed.has_value() && (followed->dest_address == sink.context().srp.stream_dest_mac) && (followed->vlan_id == 2));
 
     // It holds with no further ACMP: past the probe's 15 seconds and through
     // several LeaveAlls, at every round, with no grace to carry it (the
     // registrar keeps the Listener registered for LeaveTime).
     size_t const acmp_so_far = pair.wire.size();
     bool held = true;
-    for (int round = 0; round < 40 * ROUNDS_PER_SECOND; ++round) {
+    for (int round = 0; round < (40 * ROUNDS_PER_SECOND); ++round) {
         pair.run(1);
-        held = held && pair.talker_transmits() && sink.state() == MilanSinkState::SettledRsvOk;
+        held = held && pair.talker_transmits() && (sink.state() == MilanSinkState::SettledRsvOk);
     }
     EXPECT_TRUE(held);
     EXPECT_EQ(pair.wire.size(), acmp_so_far);
@@ -2067,8 +2068,8 @@ TEST(avb_entity_kit_crf_clock, the_media_rate_holds_the_media_clock_on_the_crf_s
         return static_cast<uint64_t>(START + 2'007'000 + std::llround(static_cast<double>(k) * 96.0 * PERIOD_NS));
     };
     double furthest = 0.0;
-    for (int64_t now = START; now < START + 10'000'000'000; now += 125'000) {
-        for (; static_cast<int64_t>(event_of(sent)) - 2'000'000 <= now; ++sent) {
+    for (int64_t now = START; now < (START + 10'000'000'000); now += 125'000) {
+        for (; (static_cast<int64_t>(event_of(sent)) - 2'000'000) <= now; ++sent) {
             kit->crf_recovery().on_crf_timestamp(event_of(sent), static_cast<int64_t>(event_of(sent)) - 1'900'000);
         }
         double const r = kit.media_tick(now);
@@ -2078,7 +2079,7 @@ TEST(avb_entity_kit_crf_clock, the_media_rate_holds_the_media_clock_on_the_crf_s
     EXPECT_TRUE(furthest > 1e-6);
     EXPECT_TRUE(std::abs(kit.media_tick(START + 10'000'000'000) - RATIO) < 1e-8);
     auto const error = kit->crf_phase_error_ns();
-    EXPECT_TRUE(error.has_value() && std::abs(*error) < 5.0);
+    EXPECT_TRUE(error.has_value() && (std::abs(*error) < 5.0));
 }
 
 TEST(avb_entity_kit_crf_clock, a_kit_whose_clock_source_is_not_the_crf_input_keeps_its_own_rate)
@@ -2388,8 +2389,8 @@ TEST(avb_entity_kit_state, an_ieee_1722_1_kit_saves_its_connections_in_its_own_s
     pair.run(2 * ROUNDS_PER_SECOND);
     EXPECT_TRUE(pair.listener->host().components().acmp_listener.is_connected(pair.sink));
     auto const saved = load_listener_bindings(dir.bindings());
-    EXPECT_TRUE(saved.has_value() && saved->size() == 1);
-    if (saved.has_value() && saved->size() == 1) {
+    EXPECT_TRUE(saved.has_value() && (saved->size() == 1));
+    if (saved.has_value() && (saved->size() == 1)) {
         EXPECT_EQ(saved->front().listener_unique_id, pair.sink);
         EXPECT_EQ(saved->front().talker_entity_id, TALKER_ID);
         EXPECT_EQ(saved->front().talker_unique_id, pair.source);
@@ -2534,7 +2535,7 @@ TEST(avb_entity_kit_talker_hold, a_kit_keeps_what_it_declares_for_its_next_start
     auto const kept = load_talker_advertises(talker_advertises_path(dir, config));
     EXPECT_TRUE(kept.has_value());
     EXPECT_EQ(kept->size(), kit.talker_specs().size());
-    for (size_t i = 0; i < kept->size() && i < kit.talker_specs().size(); ++i) {
+    for (size_t i = 0; (i < kept->size()) && (i < kit.talker_specs().size()); ++i) {
         EXPECT_TRUE((*kept)[i] == saved_talker_advertise(kit->make_talker_srp_info(kit.talker_specs()[i])));
     }
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{5}}));
@@ -2588,7 +2589,7 @@ TEST(avb_entity_kit_talker_hold, a_kit_restarted_with_another_address_holds_that
     EXPECT_FALSE(changed->talker_should_transmit(held.index, raw(4)));
     EXPECT_TRUE(changed->talker_should_transmit(beside.index, raw(4)));
     auto const kept = load_talker_advertises(talker_advertises_path(dir, config));
-    EXPECT_TRUE(kept.has_value() && kept->size() == before.size() && (*kept)[0] == before[0]);
+    EXPECT_TRUE(kept.has_value() && (kept->size() == before.size()) && ((*kept)[0] == before[0]));
     EXPECT_TRUE(changed.stop(TimePoint{std::chrono::seconds{5}}));
 }
 
@@ -2608,7 +2609,7 @@ TEST(avb_entity_kit_talker_hold, a_corrupt_file_holds_nothing_back_and_is_replac
         EXPECT_FALSE(kit->host().components().msrp_handler.talker_held(kit->make_talker_srp_info(spec).stream_id));
     }
     auto const kept = load_talker_advertises(talker_advertises_path(dir, config));
-    EXPECT_TRUE(kept.has_value() && kept->size() == kit.talker_specs().size());
+    EXPECT_TRUE(kept.has_value() && (kept->size() == kit.talker_specs().size()));
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{5}}));
 }
 
@@ -3071,7 +3072,7 @@ struct CountersWatcher
         aem.set_send_response([this](Eui48 const&, std::span<uint8_t const> const frame) {
             atdecc::AemDu header{};
             span_load(header, frame);
-            if (header.is_unsolicited() && header.command_code() == atdecc::AEM_COMMAND_GET_COUNTERS) {
+            if (header.is_unsolicited() && (header.command_code() == atdecc::AEM_COMMAND_GET_COUNTERS)) {
                 AemCountersPayload body{};
                 span_load(body, frame.subspan(atdecc::AemDu::LENGTH));
                 notified.push_back(body);
@@ -3091,7 +3092,7 @@ struct CountersWatcher
     [[nodiscard]] auto of(uint16_t const index, uint16_t const type) const -> size_t
     {
         return static_cast<size_t>(std::ranges::count_if(notified, [index, type](AemCountersPayload const& c) {
-            return c.descriptor_type.get() == type && c.descriptor_index.get() == index;
+            return (c.descriptor_type.get() == type) && (c.descriptor_index.get() == index);
         }));
     }
     [[nodiscard]] auto of_input(uint16_t const index) const -> size_t { return of(index, atdecc::aem::DESCRIPTOR_STREAM_INPUT); }
@@ -3099,7 +3100,7 @@ struct CountersWatcher
     [[nodiscard]] auto last_of(uint16_t const index, uint16_t const type) const -> AemCountersPayload
     {
         auto const found = std::ranges::find_if(notified.rbegin(), notified.rend(), [index, type](AemCountersPayload const& c) {
-            return c.descriptor_type.get() == type && c.descriptor_index.get() == index;
+            return (c.descriptor_type.get() == type) && (c.descriptor_index.get() == index);
         });
         return found != notified.rend() ? *found : AemCountersPayload{};
     }
@@ -3138,7 +3139,7 @@ struct AafSender
     /// @p count AVTPDUs, 125 us apart, after @p skip more the talker sent and the network lost.
     void send(int const count, int const skip = 0)
     {
-        for (int i = 0; i < count + skip; ++i, next_ns += 125'000) {
+        for (int i = 0; i < (count + skip); ++i, next_ns += 125'000) {
             std::vector<uint8_t> frame(avtp::AafPdu::HEADER_LENGTH + (size_t{12} * 8 * 4), 0);
             avtp::AafPdu pdu{};
             auto const payload = std::span<uint8_t>{frame}.subspan(avtp::AafPdu::HEADER_LENGTH);
@@ -3190,7 +3191,7 @@ TEST(avb_entity_kit_input_counters, a_milan_input_is_notified_at_every_second_in
     // change is told at every second end of one. IEEE 1722.1 asks for no such notification: its
     // controller reads the counters. Under either profile a locked input that receives nothing for an
     // interval has lost its stream (Table 5.6).
-    static_assert(AvbEntityKit::COUNTERS_INTERVAL_NS == 500'000'000 && AvbEntityKit::COUNTERS_NOTIFY_FOLDS == 2);
+    static_assert((AvbEntityKit::COUNTERS_INTERVAL_NS == 500'000'000) && (AvbEntityKit::COUNTERS_NOTIFY_FOLDS == 2));
     for (std::string_view const profile : {std::string_view{"milan13"}, std::string_view{"classic"}}) {
         size_t const told = profile == "milan13" ? 1 : 0;  // a Milan entity tells, an IEEE 1722.1 one does not
         KitPair pair{profile};
@@ -3825,7 +3826,7 @@ TEST(avb_entity_kit_ptp4l, the_grandmaster_comes_from_ptp4l_over_its_management_
     ptp4l.answer(mts::response(ptpclient::management_id::parent_data_set, mts::parent_data(followed)));
     (void)kit.reactor().poll_once(0);
     auto const* state = kit->host().ptp4l_state();
-    EXPECT_TRUE(state != nullptr && state->status == ptpclient::PtpManagementStatus::locked);
+    EXPECT_TRUE((state != nullptr) && (state->status == ptpclient::PtpManagementStatus::locked));
     EXPECT_EQ(adp_names(), followed);
     announce_grandmaster(kit, 0x0D, 2'000'000'000);
     EXPECT_EQ(adp_names(), followed);
@@ -3960,7 +3961,7 @@ TEST(avb_entity_kit_entity_counters, under_the_am824_input_clock_source_the_cloc
     EXPECT_TRUE((lock_counts(kit) == std::pair<uint32_t, uint32_t>{1, 1}));  // the AM824 input is not locked yet
 
     auto* const slot = kit->listener()->slot_for(0);
-    EXPECT_TRUE(slot != nullptr && slot->am824.has_value());
+    EXPECT_TRUE((slot != nullptr) && slot->am824.has_value());
     if (slot == nullptr) {
         return;
     }
@@ -4163,7 +4164,7 @@ struct StreamInfoWatcher
     {
         atdecc::AemDu header{};
         span_load(header, frame);
-        if (!header.is_unsolicited() || header.command_code() != atdecc::AEM_COMMAND_GET_STREAM_INFO) {
+        if ((!header.is_unsolicited()) || (header.command_code() != atdecc::AEM_COMMAND_GET_STREAM_INFO)) {
             return;
         }
         atdecc::aem::AemStreamInfoPayload body{};
@@ -4251,19 +4252,19 @@ TEST(avb_entity_kit_stream_info, a_settled_sink_s_talker_offset_is_read_through_
     talker_advertises(pair, 1);  // discovered: the reader has the talker's MAC
     pair.bind();
     pair.run(2 * ROUNDS_PER_SECOND);
-    EXPECT_TRUE(!reports.empty() && reports.front().first == pair.sink && !reports.front().second.has_value());
+    EXPECT_TRUE((!reports.empty()) && (reports.front().first == pair.sink) && (!reports.front().second.has_value()));
     size_t const settled = reports.size();
     pair.controller_sends(
         controller_command(atdecc::ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND, TALKER_ID, pair.source, LISTENER_ID, pair.sink));
-    EXPECT_TRUE(reports.size() == settled + 1 && reports.back().first == pair.sink && !reports.back().second.has_value());
+    EXPECT_TRUE((reports.size() == (settled + 1)) && (reports.back().first == pair.sink) && (!reports.back().second.has_value()));
 
     pair.bind();  // settled again: read again
     pair.run(2 * ROUNDS_PER_SECOND);
-    EXPECT_TRUE(reports.size() > settled + 1 && reports.back().first == pair.sink);
+    EXPECT_TRUE((reports.size() > (settled + 1)) && (reports.back().first == pair.sink));
     size_t const again = reports.size();
     EXPECT_TRUE(pair.listener->read_upstream_max_transit_time(pair.sink));  // the owner's read on the running binding
     pair.run(2 * ROUNDS_PER_SECOND);
-    EXPECT_TRUE(reports.size() > again && reports.back().first == pair.sink);
+    EXPECT_TRUE((reports.size() > again) && (reports.back().first == pair.sink));
     EXPECT_FALSE(pair.listener->read_upstream_max_transit_time(uint16_t{60}));        // no such sink
     EXPECT_FALSE(pair.listener->upstream_transit_source_for(pair.sink).has_value());  // unknown: from neither command
 }
@@ -4341,7 +4342,7 @@ TEST(avb_entity_kit_stream_info, each_change_of_a_classic_stream_input_is_told_o
     EXPECT_EQ(watcher.notified.size(), 1U);
     EXPECT_EQ(watcher.notified.back().descriptor_index.get(), input.index);
     uint32_t const connected = watcher.last_flags();
-    EXPECT_TRUE((connected & info_flag::CONNECTED) != 0 && (connected & info_flag::STREAM_ID_VALID) != 0);
+    EXPECT_TRUE(((connected & info_flag::CONNECTED) != 0) && ((connected & info_flag::STREAM_ID_VALID) != 0));
     EXPECT_TRUE(watcher.notified.back().stream_id != Eui64{});
     end_cycle(pair);
     EXPECT_EQ(watcher.notified.size(), 1U);  // told once
@@ -5091,7 +5092,7 @@ auto served_value_type(KitUnderTest& kit, uint16_t const index) -> uint16_t
     std::array<uint8_t, nanoavb::MAX_AEM_RESPONSE_SIZE> out{};
     auto const r = kit->host().components().aem_handler.handle_command(header, make_const_span(asked), out);
     constexpr size_t field = 4 + offsetof(atdecc::aem::DescriptorControl, control_value_type);
-    if (r.status != atdecc::AEM_STATUS_SUCCESS || r.size < field + 2) {
+    if ((r.status != atdecc::AEM_STATUS_SUCCESS) || (r.size < (field + 2))) {
         return 0;
     }
     ieee::doublet_t raw{};
@@ -5136,10 +5137,10 @@ struct ControlWatcher
     {
         atdecc::AemDu header{};
         span_load(header, frame);
-        bool const of_a_control =
-            header.command_code() == atdecc::AEM_COMMAND_GET_CONTROL || header.command_code() == atdecc::AEM_COMMAND_SET_CONTROL;
+        bool const of_a_control = (header.command_code() == atdecc::AEM_COMMAND_GET_CONTROL) ||
+            (header.command_code() == atdecc::AEM_COMMAND_SET_CONTROL);
         auto const body = frame.subspan(atdecc::AemDu::LENGTH);
-        if (!header.is_unsolicited() || !of_a_control || body.size() < atdecc::aem::AemControlPayloadHeader::LENGTH) {
+        if ((!header.is_unsolicited()) || (!of_a_control) || (body.size() < atdecc::aem::AemControlPayloadHeader::LENGTH)) {
             return;
         }
         atdecc::aem::AemControlPayloadHeader control{};
@@ -5837,7 +5838,8 @@ TEST(avb_entity_kit_rate_kept, a_rate_put_back_at_a_start_is_told_to_no_controll
     aem.set_send_response([&](Eui48 const&, std::span<uint8_t const> const frame) {
         atdecc::AemDu header{};
         span_load(header, frame);
-        stream_format_notices += header.is_unsolicited() && header.command_code() == atdecc::AEM_COMMAND_SET_STREAM_FORMAT ? 1 : 0;
+        stream_format_notices +=
+            header.is_unsolicited() && (header.command_code() == atdecc::AEM_COMMAND_SET_STREAM_FORMAT) ? 1 : 0;
         return true;
     });
     atdecc::AemDu reg{};
@@ -6708,7 +6710,7 @@ TEST(avb_entity_kit_mappings, a_controller_changes_the_mappings_and_the_listener
     unmap(StreamOf{.kit = pair.listener, .index = AAF_STREAM});
     EXPECT_TRUE((aaf_table(pair.listener) == std::array<uint8_t, 8>{NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE}));
     auto const map = reported_map(pair.listener, AAF_PORT);
-    EXPECT_TRUE(map.status == atdecc::AEM_STATUS_SUCCESS && map.number_of_maps == 1 && map.mappings.empty());
+    EXPECT_TRUE((map.status == atdecc::AEM_STATUS_SUCCESS) && (map.number_of_maps == 1) && map.mappings.empty());
     stop_both(pair);
 }
 
@@ -6763,12 +6765,12 @@ TEST(avb_entity_kit_mappings, an_entity_with_its_own_data_plane_is_asked_in_plac
     DynamicAudioMapping const from_am824{.stream_index = 0, .stream_channel = 3, .cluster_offset = 2, .cluster_channel = 0};
     EXPECT_EQ(add_mappings(kit, AAF_PORT, {from_am824}), atdecc::AEM_STATUS_SUCCESS);
     EXPECT_EQ(asked.size(), size_t{1});
-    EXPECT_TRUE(asked.back().type == PORT_INPUT && asked.back().port == AAF_PORT && asked.back().mappings.size() == 3);
+    EXPECT_TRUE((asked.back().type == PORT_INPUT) && (asked.back().port == AAF_PORT) && (asked.back().mappings.size() == 3));
     EXPECT_TRUE(asked.back().mappings.back() == from_am824);
     EXPECT_TRUE(aaf_table(kit) == AS_THEY_ARE);
     // What it took is saved as the kit's own would be.
     auto const saved = load_audio_mappings(file.string());
-    EXPECT_TRUE(saved.has_value() && saved->size() == 2 && saved->at(1).mappings.size() == 3);
+    EXPECT_TRUE(saved.has_value() && (saved->size() == 2) && (saved->at(1).mappings.size() == 3));
     // Its refusal is the command's, and leaves the port and the file as they were.
     answer = atdecc::AEM_STATUS_NOT_SUPPORTED;
     EXPECT_EQ(remove_mappings(kit, AAF_PORT, {from_am824}), atdecc::AEM_STATUS_NOT_SUPPORTED);
@@ -6837,10 +6839,10 @@ TEST(avb_entity_kit_mappings, the_mappings_a_controller_sets_are_saved_and_in_fo
         swap_the_first_two(pair.listener);
         // Every port that has dynamic mappings is named, the one nobody touched with those it has.
         auto const saved = load_audio_mappings(file.string());
-        EXPECT_TRUE(saved.has_value() && saved->size() == 2);
-        EXPECT_TRUE(saved->at(0).port_type == PORT_INPUT && saved->at(0).port_index == AM824_PORT);
+        EXPECT_TRUE(saved.has_value() && (saved->size() == 2));
+        EXPECT_TRUE((saved->at(0).port_type == PORT_INPUT) && (saved->at(0).port_index == AM824_PORT));
         EXPECT_TRUE(saved->at(0).mappings == first_eight(0));
-        EXPECT_TRUE(saved->at(1).port_type == PORT_INPUT && saved->at(1).port_index == AAF_PORT);
+        EXPECT_TRUE((saved->at(1).port_type == PORT_INPUT) && (saved->at(1).port_index == AAF_PORT));
         EXPECT_TRUE(saved->at(1).mappings == expected);
         stop_both(pair);
     }
@@ -6866,7 +6868,7 @@ TEST(avb_entity_kit_mappings, a_port_a_controller_left_with_no_mapping_starts_wi
     }
     KitPair again{"milan13", dir.listener_config("milan13")};
     auto const map = reported_map(again.listener, AAF_PORT);
-    EXPECT_TRUE(map.status == atdecc::AEM_STATUS_SUCCESS && map.number_of_maps == 1 && map.mappings.empty());
+    EXPECT_TRUE((map.status == atdecc::AEM_STATUS_SUCCESS) && (map.number_of_maps == 1) && map.mappings.empty());
     EXPECT_TRUE((aaf_table(again.listener) == std::array<uint8_t, 8>{NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE}));
     EXPECT_EQ(reported_map(again.listener, AM824_PORT).mappings.size(), size_t{8});
     stop_both(again);
@@ -6942,10 +6944,10 @@ TEST(avb_entity_kit_mappings, of_the_tones_models_two_aaf_inputs_the_first_is_ma
         EXPECT_EQ(remove_mappings(kit, 1, {from_the_static_input}), atdecc::AEM_STATUS_NOT_SUPPORTED);
 
         auto const* const listener = kit->listener();
-        EXPECT_TRUE(listener != nullptr && listener->slot_for(0) != nullptr && listener->slot_for(1) != nullptr);
-        EXPECT_TRUE(listener != nullptr && listener->slot_for(0)->spec.format.kind == StreamKind::aaf);
-        EXPECT_TRUE(listener != nullptr && listener->slot_for(1)->spec.format.kind == StreamKind::aaf);
-        EXPECT_TRUE(listener != nullptr && listener->slot_for(2)->spec.format.kind == StreamKind::crf);
+        EXPECT_TRUE((listener != nullptr) && (listener->slot_for(0) != nullptr) && (listener->slot_for(1) != nullptr));
+        EXPECT_TRUE((listener != nullptr) && (listener->slot_for(0)->spec.format.kind == StreamKind::aaf));
+        EXPECT_TRUE((listener != nullptr) && (listener->slot_for(1)->spec.format.kind == StreamKind::aaf));
+        EXPECT_TRUE((listener != nullptr) && (listener->slot_for(2)->spec.format.kind == StreamKind::crf));
         EXPECT_TRUE(kit.stop(CLOCK_TEST_START));
     }
 }
@@ -6973,14 +6975,14 @@ auto read_descriptor_octets(KitUnderTest& kit, uint16_t const type, uint16_t con
     header.controller_entity_id = CONTROLLER_ID;
     std::array<uint8_t, nanoavb::MAX_AEM_RESPONSE_SIZE> out{};
     auto const r = kit->host().components().aem_handler.handle_command(header, asked, out);
-    bool const read = r.status == atdecc::AEM_STATUS_SUCCESS && r.size > 4;
+    bool const read = (r.status == atdecc::AEM_STATUS_SUCCESS) && (r.size > 4);
     // The answer: configuration_index and reserved, then the descriptor.
     return read ? std::vector<uint8_t>(out.begin() + 4, out.begin() + r.size) : std::vector<uint8_t>{};
 }
 
 auto doublet_at(std::vector<uint8_t> const& d, size_t const at) -> uint16_t
 {
-    return at + 2 <= d.size() ? static_cast<uint16_t>((d[at] << 8U) | d[at + 1]) : uint16_t{0xFFFF};
+    return (at + 2) <= d.size() ? static_cast<uint16_t>((d[at] << 8U) | d[at + 1]) : uint16_t{0xFFFF};
 }
 
 }  // namespace
@@ -7029,7 +7031,7 @@ TEST(avb_entity_kit_two_interfaces, a_second_interface_is_added_before_the_start
     EXPECT_EQ(host.avb_interface_count(), size_t{2});
     EXPECT_EQ(host.components().avb_interface_count(), size_t{2});
     auto const third = host.add_avb_interface("no-such-interface-2");
-    EXPECT_TRUE(!third.has_value() && third.error() == std::make_error_code(std::errc::result_out_of_range));
+    EXPECT_TRUE((!third.has_value()) && (third.error() == std::make_error_code(std::errc::result_out_of_range)));
 
     EXPECT_TRUE(kit.start(TimePoint{seconds{1}}));
     EXPECT_TRUE(host.net_handlers(0) != nullptr);
@@ -7038,7 +7040,7 @@ TEST(avb_entity_kit_two_interfaces, a_second_interface_is_added_before_the_start
     EXPECT_EQ(host.net_handlers(0)->avb_interface(), uint16_t{0});
     EXPECT_EQ(host.net_handlers(1)->avb_interface(), uint16_t{1});  // serves interface 1's ADP, MVRP and MSRP
     auto const running = host.add_avb_interface("no-such-interface-2");
-    EXPECT_TRUE(!running.has_value() && running.error() == std::make_error_code(std::errc::already_connected));
+    EXPECT_TRUE((!running.has_value()) && (running.error() == std::make_error_code(std::errc::already_connected)));
     EXPECT_TRUE(kit.stop(TimePoint{seconds{2}}));
     EXPECT_TRUE(host.net_handlers(1) == nullptr);
 }
@@ -7054,8 +7056,8 @@ auto avb_info_notifications(std::vector<std::vector<uint8_t>> const& sent, uint1
         span_load(header, std::span<uint8_t const>{frame});
         atdecc::aem::AemGetAvbInfoCommandPayload named{};
         span_load(named, std::span<uint8_t const>{frame}.subspan(atdecc::AemDu::LENGTH));
-        bool const is_avb_info = header.is_unsolicited() && header.command_code() == atdecc::AEM_COMMAND_GET_AVB_INFO;
-        found += is_avb_info && named.descriptor_index.get() == index ? 1 : 0;
+        bool const is_avb_info = header.is_unsolicited() && (header.command_code() == atdecc::AEM_COMMAND_GET_AVB_INFO);
+        found += is_avb_info && (named.descriptor_index.get() == index) ? 1 : 0;
     }
     return found;
 }
@@ -7123,7 +7125,7 @@ TEST(avb_entity_kit_avb_info, the_interfaces_clock_identity_is_the_one_its_ptp4l
     host.on_ptp4l_state(0, 3'000'000'000, state);
     auto const followed = path(3'500'000'000);
     EXPECT_EQ(followed.size(), size_t{2});
-    EXPECT_TRUE(!followed.empty() && followed.front() == gm && followed.back() == ptp4l_clock);
+    EXPECT_TRUE((!followed.empty()) && (followed.front() == gm) && (followed.back() == ptp4l_clock));
 
     // ptp4l gone: its identity is no longer the interface's.
     host.on_ptp4l_state(0, 5'000'000'000, ptpclient::PtpManagementState{});
@@ -7502,7 +7504,7 @@ TEST(avb_entity_kit_two_interfaces, interface_1s_grandmaster_comes_from_its_own_
     EXPECT_EQ(host.net_handlers(0)->gptp_handler().grandmaster_identity().to_eui64(), on_a);
     EXPECT_EQ(host.net_handlers(1)->gptp_handler().grandmaster_identity().to_eui64(), on_b);
     auto const* state = host.ptp4l_state(1);
-    EXPECT_TRUE(state != nullptr && state->status == ptpclient::PtpManagementStatus::locked);
+    EXPECT_TRUE((state != nullptr) && (state->status == ptpclient::PtpManagementStatus::locked));
 
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{10}}));
     EXPECT_TRUE(host.ptp4l_state(1) == nullptr);
@@ -7883,9 +7885,9 @@ TEST(avb_entity_kit_two_interfaces, a_probe_is_answered_by_its_interfaces_block)
         return true;
     });
     probe_talker_stream(kit, kit.talker_specs()[0].index, TimePoint{std::chrono::seconds{22}}, 0);
-    EXPECT_TRUE(!sent.empty() && sent.back().status() == atdecc::ACMP_STATUS_SUCCESS);
+    EXPECT_TRUE((!sent.empty()) && (sent.back().status() == atdecc::ACMP_STATUS_SUCCESS));
     probe_talker_stream(kit, kit.talker_specs()[1].index, TimePoint{std::chrono::seconds{23}}, 1);
-    EXPECT_TRUE(!sent.empty() && sent.back().status() == atdecc::ACMP_STATUS_TALKER_DEST_MAC_FAIL);
+    EXPECT_TRUE((!sent.empty()) && (sent.back().status() == atdecc::ACMP_STATUS_TALKER_DEST_MAC_FAIL));
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{30}}));
 }
 
@@ -7946,8 +7948,8 @@ TEST(avb_entity_kit_two_interfaces, a_streams_frames_go_out_of_its_interfaces_po
     auto* const wire1 = kit->stream_port(1).test_port();
     auto* const aaf = kit->talker().slot_of(StreamKind::aaf);
     auto* const am824 = kit->talker().slot_of(StreamKind::am824);
-    EXPECT_TRUE(wire0 != nullptr && wire1 != nullptr && aaf != nullptr && am824 != nullptr);
-    if (wire0 == nullptr || wire1 == nullptr || aaf == nullptr || am824 == nullptr) {
+    EXPECT_TRUE((wire0 != nullptr) && (wire1 != nullptr) && (aaf != nullptr) && (am824 != nullptr));
+    if ((wire0 == nullptr) || (wire1 == nullptr) || (aaf == nullptr) || (am824 == nullptr)) {
         return;
     }
     auto const source_of = [](auto const& frame) {
@@ -7959,13 +7961,13 @@ TEST(avb_entity_kit_two_interfaces, a_streams_frames_go_out_of_its_interfaces_po
     std::vector<float> const aaf_audio(size_t{aaf->aaf_samples} * aaf->spec.format.channels);
     kit->talker().transmit_aaf(*aaf, kit->talker().presentation_for(0), aaf->aaf_samples, aaf_audio);
     auto const on1 = wire1->pop_tx();
-    EXPECT_TRUE(on1.has_value() && source_of(on1->frame) == port_1_mac);
+    EXPECT_TRUE(on1.has_value() && (source_of(on1->frame) == port_1_mac));
     EXPECT_FALSE(wire0->pop_tx().has_value());
 
     std::vector<float> const am824_audio(size_t{6} * am824->spec.format.channels);
     kit->talker().transmit_am824(*am824, kit->talker().presentation_for(0), 6, am824_audio);
     auto const on0 = wire0->pop_tx();
-    EXPECT_TRUE(on0.has_value() && source_of(on0->frame) == port_0_mac);
+    EXPECT_TRUE(on0.has_value() && (source_of(on0->frame) == port_0_mac));
     EXPECT_FALSE(wire1->pop_tx().has_value());
 
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{2}}));
@@ -8012,7 +8014,7 @@ TEST(avb_entity_kit_two_interfaces, a_changed_stream_on_interface_1_is_held_back
     EXPECT_FALSE(changed->talker_should_transmit(s1.index, raw(4)));
     EXPECT_TRUE(changed->talker_should_transmit(s0.index, raw(4)));
     auto const kept = load_talker_advertises(talker_advertises_path(dir, config));
-    EXPECT_TRUE(kept.has_value() && std::ranges::find(*kept, *line) != kept->end());
+    EXPECT_TRUE(kept.has_value() && (std::ranges::find(*kept, *line) != kept->end()));
     EXPECT_TRUE(changed.stop(TimePoint{std::chrono::seconds{5}}));
 }
 
@@ -8032,9 +8034,9 @@ TEST(avb_entity_kit_two_interfaces, addresses_lost_on_one_interface_fail_its_str
     });
     kit->host().components().msrp(1).set_talker_addresses_valid(false);  // a conflict on interface 1's network
     probe_talker_stream(kit, kit.talker_specs()[0].index, TimePoint{std::chrono::seconds{4}}, 0);
-    EXPECT_TRUE(!sent.empty() && sent.back().status() == atdecc::ACMP_STATUS_SUCCESS);
+    EXPECT_TRUE((!sent.empty()) && (sent.back().status() == atdecc::ACMP_STATUS_SUCCESS));
     probe_talker_stream(kit, kit.talker_specs()[1].index, TimePoint{std::chrono::seconds{5}}, 1);
-    EXPECT_TRUE(!sent.empty() && sent.back().status() == atdecc::ACMP_STATUS_TALKER_DEST_MAC_FAIL);
+    EXPECT_TRUE((!sent.empty()) && (sent.back().status() == atdecc::ACMP_STATUS_TALKER_DEST_MAC_FAIL));
     EXPECT_TRUE(kit.stop(TimePoint{std::chrono::seconds{6}}));
 }
 
@@ -8301,24 +8303,24 @@ TEST(avb_entity_kit_two_interfaces, the_time_offset_reaches_the_talker_and_the_l
         two_interface_config("milan13"), std::nullopt, {}, [](StreamSpecs& specs) { specs[0].avb_interface_index = 1; }};
     kit->set_interface_time_offset(1, -2'500);
     EXPECT_EQ(kit->talker().interface_time_offset(1), -2'500);
-    EXPECT_TRUE(kit->listener() != nullptr && kit->listener()->interface_time_offset(1) == -2'500);
+    EXPECT_TRUE((kit->listener() != nullptr) && (kit->listener()->interface_time_offset(1) == -2'500));
     // As a duration it reaches both the same way, and one past the limit reaches neither.
     using statusbar::realtime::Nanoseconds;
     EXPECT_TRUE(kit->set_interface_time_offset(1, Nanoseconds{4'100}).has_value());
     EXPECT_TRUE(kit->talker().interface_offset(1) == Nanoseconds{4'100});
-    EXPECT_TRUE(kit->listener() != nullptr && kit->listener()->interface_offset(1) == Nanoseconds{4'100});
+    EXPECT_TRUE((kit->listener() != nullptr) && (kit->listener()->interface_offset(1) == Nanoseconds{4'100}));
     auto const refused = kit->set_interface_time_offset(1, statusbar::avb_entity::MAX_INTERFACE_TIME_OFFSET + Nanoseconds{1});
-    EXPECT_TRUE(!refused.has_value() && refused.error() == std::errc::result_out_of_range);
+    EXPECT_TRUE((!refused.has_value()) && (refused.error() == std::errc::result_out_of_range));
     EXPECT_TRUE(kit->talker().interface_offset(1) == Nanoseconds{4'100});
-    EXPECT_TRUE(kit->listener() != nullptr && kit->listener()->interface_offset(1) == Nanoseconds{4'100});
+    EXPECT_TRUE((kit->listener() != nullptr) && (kit->listener()->interface_offset(1) == Nanoseconds{4'100}));
 
     // And whether interface 1's inputs may be rendered by their redundant pairs reaches the listener.
-    EXPECT_TRUE(kit->listener() != nullptr && kit->listener()->interface_usable(1));
+    EXPECT_TRUE((kit->listener() != nullptr) && kit->listener()->interface_usable(1));
     kit->set_interface_usable(1, false);
-    EXPECT_TRUE(kit->listener() != nullptr && !kit->listener()->interface_usable(1));
-    EXPECT_TRUE(kit->listener() != nullptr && kit->listener()->interface_usable(0));
+    EXPECT_TRUE((kit->listener() != nullptr) && (!kit->listener()->interface_usable(1)));
+    EXPECT_TRUE((kit->listener() != nullptr) && kit->listener()->interface_usable(0));
     kit->set_interface_usable(1, true);
-    EXPECT_TRUE(kit->listener() != nullptr && kit->listener()->interface_usable(1));
+    EXPECT_TRUE((kit->listener() != nullptr) && kit->listener()->interface_usable(1));
 }
 
 // The listener receives on interface 1's stream port too.

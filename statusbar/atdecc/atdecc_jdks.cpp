@@ -175,7 +175,7 @@ auto generate_console_command(
 }
 
 auto is_log_response(std::span<uint8_t const> data, LogBlobHeader* out_blob) noexcept -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     constexpr size_t ETH_HEADER_LEN = 14;
     constexpr size_t AEMDU_LEN = 24;
     constexpr size_t CONTROL_HDR_LEN = 4;
@@ -220,7 +220,7 @@ auto is_log_response(std::span<uint8_t const> data, LogBlobHeader* out_blob) noe
 
     // Verify blob size is reasonable
     uint32_t const blob_size = static_cast<uint32_t>(blob.blob_size);
-    if (blob_size < 2 || blob_size > BLOB_MAX_SIZE) {
+    if ((blob_size < 2) || (blob_size > BLOB_MAX_SIZE)) {
         return false;
     }
 
@@ -232,7 +232,7 @@ auto is_log_response(std::span<uint8_t const> data, LogBlobHeader* out_blob) noe
 }
 
 auto is_console_command(std::span<uint8_t const> data, LogBlobHeader* out_blob) noexcept -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     constexpr size_t ETH_HEADER_LEN = 14;
     constexpr size_t AEMDU_LEN = 24;
     constexpr size_t CONTROL_HDR_LEN = 4;
@@ -268,7 +268,7 @@ auto is_console_command(std::span<uint8_t const> data, LogBlobHeader* out_blob) 
     }
 
     uint32_t const blob_size = static_cast<uint32_t>(blob.blob_size);
-    if (blob_size < 2 || blob_size > BLOB_MAX_SIZE) {
+    if ((blob_size < 2) || (blob_size > BLOB_MAX_SIZE)) {
         return false;
     }
 
@@ -280,14 +280,14 @@ auto is_console_command(std::span<uint8_t const> data, LogBlobHeader* out_blob) 
 }
 
 auto parse_log_message(std::span<uint8_t const> data, LogMessage& msg) noexcept -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     constexpr size_t ETH_HEADER_LEN = 14;
     constexpr size_t AEMDU_LEN = 24;
     constexpr size_t CONTROL_HDR_LEN = 4;
     constexpr size_t BLOB_HDR_LEN = 14;
 
     LogBlobHeader blob{};
-    if (!is_log_response(data, &blob) && !is_console_command(data, &blob)) {
+    if ((!is_log_response(data, &blob)) && (!is_console_command(data, &blob))) {
         return false;
     }
 
@@ -316,7 +316,7 @@ auto parse_log_message(std::span<uint8_t const> data, LogMessage& msg) noexcept 
     uint32_t const blob_size = static_cast<uint32_t>(blob.blob_size);
     size_t const text_len = (blob_size >= 2) ? (blob_size - 2) : 0;
 
-    if (text_len > 0 && (pos + text_len) <= data.size()) {
+    if ((text_len > 0) && ((pos + text_len) <= data.size())) {
         msg.text = as_string_view(data.subspan(pos, text_len));
     } else {
         msg.text = {};

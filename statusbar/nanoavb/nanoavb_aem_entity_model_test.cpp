@@ -110,7 +110,7 @@ class TestHandler : public AemEntityHandler
     // GET_NAME: entity_name at name_index 0, group_name at name_index 1.
     auto on_get_name(DescriptorId id, uint16_t const name_index) const -> std::optional<AtdeccString> override
     {
-        if (id.ref.descriptor_type == DESCRIPTOR_ENTITY && id.ref.descriptor_index == 0) {
+        if ((id.ref.descriptor_type == DESCRIPTOR_ENTITY) && (id.ref.descriptor_index == 0)) {
             if (name_index == 0) {
                 return AtdeccString{"TestEntity"};
             }
@@ -123,7 +123,7 @@ class TestHandler : public AemEntityHandler
 
     auto on_set_name(DescriptorId id, uint16_t const name_index, AtdeccString const& name) -> uint8_t override
     {
-        if (id.ref.descriptor_type == DESCRIPTOR_ENTITY && id.ref.descriptor_index == 0 && name_index == 1) {
+        if ((id.ref.descriptor_type == DESCRIPTOR_ENTITY) && (id.ref.descriptor_index == 0) && (name_index == 1)) {
             set_group_name_ = name;
             return AEM_STATUS_SUCCESS;
         }
@@ -1886,7 +1886,7 @@ auto make_matrix_body(
 auto response_matrix_values(std::span<uint8_t const> bytes) -> std::vector<int32_t>
 {
     std::vector<int32_t> out;
-    for (size_t off = atdecc::aem::AemMatrixPayloadHeader::LENGTH; off + 4 <= bytes.size(); off += 4) {
+    for (size_t off = atdecc::aem::AemMatrixPayloadHeader::LENGTH; (off + 4) <= bytes.size(); off += 4) {
         ieee::quadlet_t q{0};
         span_load(q, bytes.subspan(off, 4));
         out.push_back(static_cast<int32_t>(q.get()));
@@ -2476,7 +2476,7 @@ auto i32_at(std::span<uint8_t const> bytes, size_t const offset) -> int32_t
 /// The doublet at @p offset of @p bytes; 0 when they end before it.
 auto u16_at(std::span<uint8_t const> bytes, size_t const offset) -> uint16_t
 {
-    if (bytes.size() < offset + 2) {
+    if (bytes.size() < (offset + 2)) {
         return 0;
     }
     ieee::doublet_t raw{};

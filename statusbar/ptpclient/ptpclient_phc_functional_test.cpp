@@ -75,10 +75,10 @@ TEST(ptpclient_phc, real_phcs_cross_timestamp_within_their_brackets)
         }
         EXPECT_TRUE(sample->raw_ns > previous_raw);
         previous_raw = sample->raw_ns;
-        EXPECT_TRUE(sample->uncertainty_ns >= 0 && sample->uncertainty_ns < 100'000);
+        EXPECT_TRUE((sample->uncertainty_ns >= 0) && (sample->uncertainty_ns < 100'000));
         if (phc0 == phcd) {
             // one clock against itself: the pair agrees to within the brackets
-            EXPECT_TRUE(std::abs(sample->phc0_ns - sample->phcd_ns) <= (2 * sample->uncertainty_ns) + 100);
+            EXPECT_TRUE(std::abs(sample->phc0_ns - sample->phcd_ns) <= ((2 * sample->uncertainty_ns) + 100));
         }
         worst = std::max(worst, sample->uncertainty_ns);
     }
@@ -121,13 +121,13 @@ TEST(PhcServo, a_real_phc_is_steered_onto_a_100_ppm_target)
     // Steers a spare PHC: opt-in, as root on the bench (docs/LINUXPTP.md).
     char const* const steered = std::getenv("STATUSBAR_PHC_SERVO_DEVICE");
     char const* const reference = std::getenv("STATUSBAR_PHC0");
-    if (steered == nullptr || reference == nullptr || std::string{steered} == reference) {
+    if ((steered == nullptr) || (reference == nullptr) || (std::string{steered} == reference)) {
         std::println("  skipped: set STATUSBAR_PHC0 and a different STATUSBAR_PHC_SERVO_DEVICE");
         return;
     }
     auto pair = PhcCrossTimestamp::open(reference, steered);
     auto device = PhcDevice::open(steered, PhcDeviceConfig{.writable = true});
-    if (!pair || !device) {
+    if ((!pair) || (!device)) {
         std::println("  skipped: cannot open {} and {}", reference, steered);
         return;
     }
@@ -141,7 +141,7 @@ TEST(PhcServo, a_real_phc_is_steered_onto_a_100_ppm_target)
     EXPECT_TRUE(start.has_value());
     int64_t worst_last_second = 0;
     int steps = 0;
-    for (int i = 0; i < 160 && start; ++i) {
+    for (int i = 0; (i < 160) && start; ++i) {
         auto const now = pair->measure();
         EXPECT_TRUE(now.has_value());
         if (!now) {

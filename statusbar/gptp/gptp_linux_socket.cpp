@@ -227,7 +227,7 @@ auto open_phc_device(int const phc_index) -> int
 auto extract_so_timestamping_ns(struct msghdr const& msg, bool prefer_hw) -> int64_t
 {
     for (auto* cmsg = CMSG_FIRSTHDR(&msg); cmsg != nullptr; cmsg = CMSG_NXTHDR(const_cast<struct msghdr*>(&msg), cmsg)) {
-        if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SO_TIMESTAMPING) {
+        if ((cmsg->cmsg_level == SOL_SOCKET) && (cmsg->cmsg_type == SO_TIMESTAMPING)) {
             auto const* ts = net::cmsg_data_as<struct timespec>(cmsg);
             // ts[0] = software (CLOCK_REALTIME), ts[1] = deprecated, ts[2] = raw hardware
             int const slot = prefer_hw ? 2 : 0;
@@ -238,7 +238,7 @@ auto extract_so_timestamping_ns(struct msghdr const& msg, bool prefer_hw) -> int
 }
 
 auto recv_gptp_frame(int sock_fd, std::span<uint8_t> payload_out, int64_t& rx_ns_out, bool prefer_hw) -> ssize_t
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> frame_buf{};
     uint8_t ctrl_buf[256]{};
 
@@ -255,7 +255,7 @@ auto recv_gptp_frame(int sock_fd, std::span<uint8_t> payload_out, int64_t& rx_ns
     ssize_t n = 0;
     do {
         n = ::recvmsg(sock_fd, &msg, 0);
-    } while (n < 0 && errno == EINTR);
+    } while ((n < 0) && (errno == EINTR));
 
     if (n < 0) {
         return -1;

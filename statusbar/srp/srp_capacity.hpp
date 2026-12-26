@@ -30,6 +30,6 @@ namespace statusbar::srp {
 /// Streams per direction (talker or listener) of one entity.
 inline constexpr size_t MAX_ENTITY_STREAMS = STATUSBAR_MAX_ENTITY_STREAMS;
 
-static_assert(MAX_ENTITY_STREAMS >= 1 && MAX_ENTITY_STREAMS <= 1024, "STATUSBAR_MAX_ENTITY_STREAMS out of range");
+static_assert((MAX_ENTITY_STREAMS >= 1) && (MAX_ENTITY_STREAMS <= 1024), "STATUSBAR_MAX_ENTITY_STREAMS out of range");
 
 }  // namespace statusbar::srp

@@ -49,14 +49,14 @@ auto ptp4l_has_grandmaster(PtpManagementState const& state) noexcept -> bool
         return true;
     }
     // linuxptp reports its grandmaster state (PS_GRAND_MASTER) as MASTER.
-    return state.status == PtpManagementStatus::no_grandmaster &&
+    return (state.status == PtpManagementStatus::no_grandmaster) &&
         std::ranges::any_of(state.port_states, [](std::optional<PortState> const& s) { return s == PortState::master; });
 }
 
 auto followed_grandmaster(PtpManagementState const& state, uint8_t const domain) noexcept -> nanoavb::FollowedGrandmaster
 {
     nanoavb::FollowedGrandmaster followed{.domain_number = domain};
-    if (!state.parent.has_value() || !ptp4l_has_grandmaster(state)) {
+    if ((!state.parent.has_value()) || (!ptp4l_has_grandmaster(state))) {
         return followed;
     }
     describe(followed, *state.parent);
@@ -82,7 +82,7 @@ auto followed_link(PtpManagementState const& state) noexcept -> Ptp4lLink
 
 auto followed_instance(PtpManagementState const& state) noexcept -> std::optional<Ptp4lInstance>
 {
-    if (state.status == PtpManagementStatus::unreachable || !state.default_data_set.has_value()) {
+    if ((state.status == PtpManagementStatus::unreachable) || (!state.default_data_set.has_value())) {
         return std::nullopt;
     }
     auto const& own = *state.default_data_set;

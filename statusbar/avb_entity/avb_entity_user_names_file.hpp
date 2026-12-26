@@ -89,7 +89,7 @@ inline constexpr std::string_view OBJECT_WORD = "object ";
 [[nodiscard]] inline auto take_object(std::string_view const rest, SavedUserNames& names) -> bool
 {
     auto const object = parse_object(rest);
-    if (!object.has_value() || names.objects.size() >= MAX_SAVED_OBJECT_NAMES) {
+    if ((!object.has_value()) || (names.objects.size() >= MAX_SAVED_OBJECT_NAMES)) {
         return false;
     }
     names.objects.push_back(*object);

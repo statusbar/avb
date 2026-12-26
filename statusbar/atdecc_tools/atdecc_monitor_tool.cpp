@@ -139,13 +139,13 @@ auto format_stream_port(Eui64 entity_id, uint16_t unique_id) -> std::string
 /// Returns true iff the packet was a READ_DESCRIPTOR (command or response)
 /// and something was printed.
 auto maybe_print_read_descriptor(std::span<uint8_t const> payload) -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (payload.size() < AemDu::LENGTH) {
         return false;
     }
     AemDu aem{};
     span_load(aem, payload);
-    if (!aem.is_command() && !aem.is_response()) {
+    if ((!aem.is_command()) && (!aem.is_response())) {
         return false;
     }
     if (aem.command_code() != AEM_COMMAND_READ_DESCRIPTOR) {
@@ -260,10 +260,10 @@ MonitorCallbacks make_print_callbacks(bool show_descriptors)
                     // this response; skip the short-form summary here.
                     return;
                 }
-                if (cmd != AEM_COMMAND_READ_DESCRIPTOR || status != AEM_STATUS_SUCCESS) {
+                if ((cmd != AEM_COMMAND_READ_DESCRIPTOR) || (status != AEM_STATUS_SUCCESS)) {
                     return;
                 }
-                if (data.size() < AemReadDescriptorResponsePayload::LENGTH + DescriptorEntity::LENGTH) {
+                if (data.size() < (AemReadDescriptorResponsePayload::LENGTH + DescriptorEntity::LENGTH)) {
                     return;
                 }
                 DescriptorEntity desc{};
@@ -549,7 +549,7 @@ class MonitorPollable : public Pollable
         Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             auto const len = static_cast<size_t>(*result);
@@ -642,7 +642,7 @@ struct MonitorConfig : CommonConfig
 };
 
 auto build_arg_specs(MonitorConfig& config) -> args::ArgumentSpecs
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     args::ArgumentSpecs specs;
     atdecc_tools::add_common_arg_specs(specs, config);
     specs.add_file("pcap", "Read frames from a pcap/pcapng file instead of a live interface", "", [&](auto v) {
@@ -659,7 +659,7 @@ auto build_arg_specs(MonitorConfig& config) -> args::ArgumentSpecs
         "target", "Limit --enumerate to this entity ID (EUI-64); default: all discovered", ieee::Eui64{}, [&](auto v) {
             // Only engage the filter for a real (non-zero) EUI-64 — the arg
             // framework may invoke this with the all-zero default.
-            if (ieee::Eui64{} < v || v < ieee::Eui64{}) {
+            if ((ieee::Eui64{} < v) || (v < ieee::Eui64{})) {
                 config.target = v;
             }
         });
@@ -773,7 +773,7 @@ auto make_enumerator_hooks(MonitorCore*& core_ptr) -> EnumeratorHooks
 {
     EnumeratorHooks hooks{};
     hooks.read_descriptor = [&core_ptr](Eui64 const& t, uint16_t type, uint16_t index) {
-        return core_ptr != nullptr && core_ptr->controller().read_descriptor(t, type, index, sm::Clock::now());
+        return (core_ptr != nullptr) && core_ptr->controller().read_descriptor(t, type, index, sm::Clock::now());
     };
     hooks.on_descriptor = [](Eui64 const& /*target*/, std::span<uint8_t const> body) {
         std::string out;
@@ -838,7 +838,7 @@ class EnumerateSession
             (void)reactor.poll_once(100);
             enumerator_.pump();
             int64_t const now = elapsed_ns();
-            if (enumerator_.finished(now) || now >= deadline) {
+            if (enumerator_.finished(now) || (now >= deadline)) {
                 break;
             }
         }

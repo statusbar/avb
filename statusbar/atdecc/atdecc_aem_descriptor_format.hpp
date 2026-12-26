@@ -295,7 +295,7 @@ auto format_received_stream(OutputIt out, std::span<uint8_t const> const wire, c
 {
     auto stream = load_stream_descriptor(wire);
     auto const sent = received_stream_formats(wire);
-    if (!stream || !sent) {
+    if ((!stream) || (!sent)) {
         return std::format_to(out, "        {} Descriptor: its formats do not lie inside it\n", type_name);
     }
     // The loader has the formats where the 2021 layout keeps them, and as

@@ -96,7 +96,7 @@ class DescriptorStorage
     static constexpr uint32_t MAGIC = 0x41454d31;  // "AEM1"
 
     [[nodiscard]] static auto create(std::span<uint8_t const> blob) noexcept -> StatusValue<DescriptorStorage>
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (blob.size() < DescriptorStorageHeader::LENGTH) {
             return failure(BufferError::insufficient_data);
         }
@@ -118,7 +118,7 @@ class DescriptorStorage
             return failure(BufferError::insufficient_data);
         }
         auto const toc_bytes = toc_count * toc_entry_len;
-        if (!can_add(toc_offset, toc_bytes) || toc_offset + toc_bytes > blob.size()) {
+        if ((!can_add(toc_offset, toc_bytes)) || ((toc_offset + toc_bytes) > blob.size())) {
             return failure(BufferError::insufficient_data);
         }
 
@@ -129,7 +129,7 @@ class DescriptorStorage
             return failure(BufferError::insufficient_data);
         }
         auto const sym_bytes = sym_count * sym_entry_len;
-        if (!can_add(sym_offset, sym_bytes) || sym_offset + sym_bytes > blob.size()) {
+        if ((!can_add(sym_offset, sym_bytes)) || ((sym_offset + sym_bytes) > blob.size())) {
             return failure(BufferError::insufficient_data);
         }
 
@@ -146,12 +146,13 @@ class DescriptorStorage
             DescriptorStorageTocEntry entry{};
             span_load(entry, blob_.subspan(base + (i * DescriptorStorageTocEntry::LENGTH)));
 
-            if (static_cast<uint16_t>(entry.configuration_index) == configuration &&
-                static_cast<uint16_t>(entry.descriptor_type) == type && static_cast<uint16_t>(entry.descriptor_index) == index) {
+            if ((static_cast<uint16_t>(entry.configuration_index) == configuration) &&
+                (static_cast<uint16_t>(entry.descriptor_type) == type) &&
+                (static_cast<uint16_t>(entry.descriptor_index) == index)) {
                 auto const desc_offset = static_cast<size_t>(static_cast<uint32_t>(entry.offset));
                 auto const desc_length = static_cast<size_t>(static_cast<uint16_t>(entry.length));
 
-                if (!can_add(desc_offset, desc_length) || desc_offset + desc_length > blob_.size()) {
+                if ((!can_add(desc_offset, desc_length)) || ((desc_offset + desc_length) > blob_.size())) {
                     return failure(BufferError::insufficient_data);
                 }
                 return success(blob_.subspan(desc_offset, desc_length));
@@ -172,8 +173,9 @@ class DescriptorStorage
             DescriptorStorageSymbolEntry entry{};
             span_load(entry, blob_.subspan(base + (i * DescriptorStorageSymbolEntry::LENGTH)));
 
-            if (static_cast<uint16_t>(entry.configuration_index) == configuration &&
-                static_cast<uint16_t>(entry.descriptor_type) == type && static_cast<uint16_t>(entry.descriptor_index) == index) {
+            if ((static_cast<uint16_t>(entry.configuration_index) == configuration) &&
+                (static_cast<uint16_t>(entry.descriptor_type) == type) &&
+                (static_cast<uint16_t>(entry.descriptor_index) == index)) {
                 return success(static_cast<uint32_t>(entry.symbol));
             }
         }
@@ -213,7 +215,7 @@ class DescriptorStorage
             DescriptorStorageTocEntry entry{};
             span_load(entry, blob_.subspan(base + (i * DescriptorStorageTocEntry::LENGTH)));
             auto const cfg = static_cast<uint16_t>(entry.configuration_index);
-            if (!found || cfg > max_config) {
+            if ((!found) || (cfg > max_config)) {
                 max_config = cfg;
                 found = true;
             }
@@ -266,7 +268,7 @@ class DescriptorStorage
         for (uint32_t i = 0; i < count; ++i) {
             auto const entry = toc_entry(i);
             bool const of_type = static_cast<uint16_t>(entry.descriptor_type) == type;
-            distinct += of_type && !index_seen_before(type, static_cast<uint16_t>(entry.descriptor_index), i) ? 1U : 0U;
+            distinct += of_type && (!index_seen_before(type, static_cast<uint16_t>(entry.descriptor_index), i)) ? 1U : 0U;
         }
         return distinct;
     }
@@ -290,7 +292,7 @@ class DescriptorStorage
     {
         auto const offset = static_cast<size_t>(static_cast<uint32_t>(entry.offset));
         auto const length = static_cast<size_t>(static_cast<uint16_t>(entry.length));
-        bool const inside = can_add(offset, length) && offset + length <= blob_.size();
+        bool const inside = can_add(offset, length) && ((offset + length) <= blob_.size());
         return inside ? blob_.subspan(offset, length) : std::span<uint8_t const>{};
     }
 
@@ -299,7 +301,8 @@ class DescriptorStorage
     {
         for (uint32_t i = 0; i < before; ++i) {
             auto const entry = toc_entry(i);
-            if (static_cast<uint16_t>(entry.descriptor_type) == type && static_cast<uint16_t>(entry.descriptor_index) == index) {
+            if ((static_cast<uint16_t>(entry.descriptor_type) == type) &&
+                (static_cast<uint16_t>(entry.descriptor_index) == index)) {
                 return true;
             }
         }

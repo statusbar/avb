@@ -103,7 +103,7 @@ template <typename Bytes>
         return {};
     }
     auto const entity = storage->get_descriptor(0, atdecc::aem::DESCRIPTOR_ENTITY, 0);
-    bool const whole = entity.has_value() && entity->size() >= DescriptorEntity::LENGTH;
+    bool const whole = entity.has_value() && (entity->size() >= DescriptorEntity::LENGTH);
     return whole ? entity->subspan(offsetof(DescriptorEntity, firmware_version), sizeof(DescriptorEntity::firmware_version))
                  : std::span<uint8_t const>{};
 }

@@ -71,8 +71,8 @@ using ClockSourceKinds = sg14::inplace_vector<ClockSourceKind, MAX_CLOCK_SOURCES
     if (source.clock_source_type == atdecc::aem::CLOCK_SOURCE_TYPE_INPUT_STREAM) {
         return ClockSourceKind::InputStream;
     }
-    bool const at_timing = source.clock_source_type == atdecc::aem::CLOCK_SOURCE_TYPE_EXTERNAL &&
-        source.clock_source_location_type == atdecc::aem::DESCRIPTOR_TIMING;
+    bool const at_timing = (source.clock_source_type == atdecc::aem::CLOCK_SOURCE_TYPE_EXTERNAL) &&
+        (source.clock_source_location_type == atdecc::aem::DESCRIPTOR_TIMING);
     return at_timing ? ClockSourceKind::Gptp : ClockSourceKind::External;
 }
 
@@ -172,7 +172,7 @@ inline constexpr std::string_view DOMAIN_WORD = "domain ";
     bool seen_magic = false;
     while (!text.empty()) {
         auto const line = listener_bindings_detail::take_line(text);
-        bool const content = !line.empty() && line.front() != '#';
+        bool const content = (!line.empty()) && (line.front() != '#');
         auto const verdict = content ? clock_sources_detail::take_content_line(line, seen_magic, sources) : std::errc{};
         if (verdict != std::errc{}) {
             return failure(verdict);

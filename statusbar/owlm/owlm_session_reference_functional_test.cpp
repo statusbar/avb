@@ -64,7 +64,7 @@ auto interface_with_a_mac() -> std::optional<std::string>
 {
     std::optional<std::string> found{};
     struct if_nameindex* const all = ::if_nameindex();
-    for (struct if_nameindex const* each = all; (each != nullptr) && (each->if_index != 0) && !found; ++each) {
+    for (struct if_nameindex const* each = all; (each != nullptr) && (each->if_index != 0) && (!found); ++each) {
         if (net::read_interface_mac(each->if_name).has_value()) {
             found = each->if_name;
         }
@@ -290,7 +290,7 @@ void follows_a_new_timeline(std::string const& interface, int64_t const wan_time
     int64_t stamp_before_the_move = 0;
 
     rig.run([&]() {
-        if (!moved && (rig.far.received >= 3) && (rig.measured() >= 2)) {
+        if ((!moved) && (rig.far.received >= 3) && (rig.measured() >= 2)) {
             stamp_before_the_move = rig.far.last_stamp;
             sent_at_the_move = rig.session->sent_count();
             measured_at_the_move = rig.measured();

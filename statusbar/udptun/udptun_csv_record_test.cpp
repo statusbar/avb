@@ -65,7 +65,7 @@ namespace {
 auto append_while_room(udptun::CsvSink const& sink, udptun::CsvRing const& ring) -> size_t
 {
     size_t taken = 0;
-    while (ring.can_publish() && taken <= udptun::csv_ring_capacity) {
+    while (ring.can_publish() && (taken <= udptun::csv_ring_capacity)) {
         sink.append(udptun::UdpTunCsvRecord{});
         ++taken;
     }
@@ -89,7 +89,7 @@ TEST(udptun_csv_record_sink, append_publishes_until_ring_full_then_drops)
     udptun::CsvRing ring{};
     itc::TelemetryCounter<uint64_t> dropped{};
     udptun::CsvSink sink{.ring = &ring, .records_dropped = &dropped};
-    EXPECT_TRUE(append_while_room(sink, ring) + 1 >= udptun::csv_ring_capacity);
+    EXPECT_TRUE((append_while_room(sink, ring) + 1) >= udptun::csv_ring_capacity);
     EXPECT_EQ(dropped.load(), uint64_t{0});
     EXPECT_EQ(dropped_after_one_more(sink, dropped), uint64_t{1});
 }

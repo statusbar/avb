@@ -332,7 +332,7 @@ TEST(stereo_io_sm, link_down_after_up)
     entity.on_link_down(now);
     // After link_down, state should change (typically back to Down)
     auto state_after_down = entity.state_string();
-    EXPECT_TRUE(state_after_down != state_after_up || state_after_down == "Down");
+    EXPECT_TRUE((state_after_down != state_after_up) || (state_after_down == "Down"));
 }
 
 TEST(stereo_io_sm, timeout_does_not_crash)

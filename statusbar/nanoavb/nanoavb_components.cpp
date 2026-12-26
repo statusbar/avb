@@ -43,7 +43,7 @@ void GptpAnnounceHandler::on_ready(int64_t now_ns)
 
     while (true) {
         auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-        if (!result || *result <= 0) {
+        if ((!result) || (*result <= 0)) {
             break;
         }
         auto const payload = std::span<uint8_t const>{payload_buf_.data(), static_cast<size_t>(*result)};
@@ -130,7 +130,7 @@ auto parse_announce_path_trace(std::span<uint8_t const> const announce) noexcept
 {
     AsPath path{};
     auto const value = path_trace_value(announce_tlvs(announce));
-    for (size_t at = 0; at + Eui64::LENGTH <= value.size() && path.size() < AsPath::capacity(); at += Eui64::LENGTH) {
+    for (size_t at = 0; ((at + Eui64::LENGTH) <= value.size()) && (path.size() < AsPath::capacity()); at += Eui64::LENGTH) {
         span_load(path.emplace_back(), value.subspan(at));
     }
     return path;
@@ -164,14 +164,14 @@ void GptpAnnounceHandler::follow_path_trace(int64_t const now_ns, gptp::Announce
 {
     // Only the Announces of the grandmaster in force describe the path to it: not those of another
     // domain's, nor those of this host's own gPTP instance before it follows another clock.
-    if (has_grandmaster() && announce.grandmaster_identity == grandmaster_identity_) {
+    if (has_grandmaster() && (announce.grandmaster_identity == grandmaster_identity_)) {
         set_path_trace(now_ns, announced_path(announce, path_trace));
     }
 }
 
 void GptpAnnounceHandler::follow_grandmaster(int64_t const now_ns, FollowedGrandmaster const& followed)
 {
-    if (source_ != GrandmasterSource::followed || followed.identity == grandmaster_identity_) {
+    if ((source_ != GrandmasterSource::followed) || (followed.identity == grandmaster_identity_)) {
         return;
     }
     grandmaster_identity_ = followed.identity;
@@ -221,8 +221,8 @@ auto GptpAnnounceHandler::announce_receipt_timeout_ns() const noexcept -> int64_
 void GptpAnnounceHandler::tick(int64_t const now_ns)
 {
     // A followed grandmaster is lost when the follower says so, not by the Announces' timeout.
-    if (source_ == GrandmasterSource::followed || !has_grandmaster() ||
-        now_ns - last_announce_time_ns_ < announce_receipt_timeout_ns()) {
+    if ((source_ == GrandmasterSource::followed) || (!has_grandmaster()) ||
+        ((now_ns - last_announce_time_ns_) < announce_receipt_timeout_ns())) {
         return;
     }
     // The Announces have stopped: nothing is in force to follow. The last
@@ -381,7 +381,7 @@ void AtdeccNetHandler::on_ready(int64_t now_ns)
 
     while (true) {
         auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-        if (!result || *result <= 0) {
+        if ((!result) || (*result <= 0)) {
             break;
         }
         auto const len = static_cast<size_t>(*result);
@@ -517,7 +517,7 @@ void AtdeccNetHandler::tick(int64_t now_ns)
     ++tick_count_;
 
     // Periodic status (wall-clock gated; emitted only when a logger is set).
-    if (logger_.has_value() && now_ns - last_status_ns_ >= STATUS_INTERVAL_NS) {
+    if (logger_.has_value() && ((now_ns - last_status_ns_) >= STATUS_INTERVAL_NS)) {
         last_status_ns_ = now_ns;
         log_status();
     }
@@ -550,7 +550,7 @@ auto AtdeccNetHandler::listener_connections() const -> size_t
     size_t count = 0;
     for (size_t i = 0; i < acmp_listener_.max_streams(); ++i) {
         auto const index = static_cast<uint16_t>(i);
-        bool const milan_settled = milan_listener_ != nullptr && milan_listener_->is_settled(index);
+        bool const milan_settled = (milan_listener_ != nullptr) && milan_listener_->is_settled(index);
         count += (acmp_listener_.is_connected(index) || milan_settled) ? 1U : 0U;
     }
     return count;
@@ -632,7 +632,7 @@ void AtdeccNetHandler::dispatch_acmp(std::span<uint8_t const> const payload, sm:
 
 void AtdeccNetHandler::dispatch_acmp_pdu(atdecc::AcmpCommandResponse const& pdu, sm::TimePoint const now)
 {
-    if (acmp_filter_ && !acmp_filter_(pdu)) {
+    if (acmp_filter_ && (!acmp_filter_(pdu))) {
         return;  // another interface's (Milan v1.3 8.3.2.5)
     }
     if (acmp_arrival_) {
@@ -647,7 +647,7 @@ void AtdeccNetHandler::dispatch_acmp_pdu(atdecc::AcmpCommandResponse const& pdu,
 void AtdeccNetHandler::dispatch_by_profile(atdecc::AcmpCommandResponse const& pdu, sm::TimePoint const now)
 {
     // One ACMP implementation runs: the choice was made at start-up (NanoAvbComponents::use_milan_acmp).
-    if (milan_talker_ != nullptr && milan_listener_ != nullptr) {
+    if ((milan_talker_ != nullptr) && (milan_listener_ != nullptr)) {
         dispatch_milan_acmp(pdu, now);
         return;
     }
@@ -703,7 +703,7 @@ void AtdeccNetHandler::trace_listener_command(atdecc::AcmpCommandResponse const&
     // traffic, and a controller polling some OTHER listener's RX state
     // (seen ~1/s in the LA install) would otherwise flood the journal.
     auto const mt = pdu.message_type();
-    if ((mt != 6 && mt != 8 && mt != 10) || pdu.listener_entity_id != acmp_listener_.entity_id()) {
+    if (((mt != 6) && (mt != 8) && (mt != 10)) || (pdu.listener_entity_id != acmp_listener_.entity_id())) {
         return;
     }
     logger_.value_or(logging::console())
@@ -840,8 +840,9 @@ namespace {
 /// CONNECT_TX), or a talker's response to one.
 [[nodiscard]] constexpr auto is_talker_message(uint8_t const type) noexcept -> bool
 {
-    return type <= atdecc::ACMP_MESSAGE_TYPE_GET_TX_STATE_RESPONSE || type == atdecc::ACMP_MESSAGE_TYPE_GET_TX_CONNECTION_COMMAND ||
-        type == atdecc::ACMP_MESSAGE_TYPE_GET_TX_CONNECTION_RESPONSE;
+    return (type <= atdecc::ACMP_MESSAGE_TYPE_GET_TX_STATE_RESPONSE) ||
+        (type == atdecc::ACMP_MESSAGE_TYPE_GET_TX_CONNECTION_COMMAND) ||
+        (type == atdecc::ACMP_MESSAGE_TYPE_GET_TX_CONNECTION_RESPONSE);
 }
 
 /// ACMP's commands have even message types, their responses odd.
@@ -887,7 +888,7 @@ auto NanoAvbComponents::acmp_received_on(atdecc::AcmpCommandResponse const& pdu,
 {
     auto const type = pdu.message_type();
     auto const us = acmp_talker.entity_id();
-    if (is_talker_message(type) && is_command(type) && pdu.talker_entity_id == us) {
+    if (is_talker_message(type) && is_command(type) && (pdu.talker_entity_id == us)) {
         return talker_stream_interface(pdu.talker_unique_id) == avb_interface;  // to one of our talker streams
     }
     if (pdu.listener_entity_id == us) {
@@ -902,11 +903,11 @@ auto NanoAvbComponents::listener_acmp_received_on(
     atdecc::AcmpCommandResponse const& pdu, uint16_t const avb_interface) const noexcept -> std::optional<bool>
 {
     auto const type = pdu.message_type();
-    bool const controller_command = !is_talker_message(type) && is_command(type);
-    if (controller_command && acmp_is_milan() && pdu.listener_unique_id < listener_interfaces_.size()) {
+    bool const controller_command = (!is_talker_message(type)) && is_command(type);
+    if (controller_command && acmp_is_milan() && (pdu.listener_unique_id < listener_interfaces_.size())) {
         return true;  // a controller's, taken on either interface
     }
-    if (controller_command || (is_talker_message(type) && !is_command(type))) {
+    if (controller_command || (is_talker_message(type) && (!is_command(type)))) {
         return listener_stream_interface(pdu.listener_unique_id) == avb_interface;  // to one of our listener streams
     }
     return std::nullopt;
@@ -915,8 +916,8 @@ auto NanoAvbComponents::listener_acmp_received_on(
 auto NanoAvbComponents::acmp_interface_for(atdecc::AcmpCommandResponse const& pdu) const noexcept -> uint16_t
 {
     auto const type = pdu.message_type();
-    return is_talker_message(type) && !is_command(type) ? talker_stream_interface(pdu.talker_unique_id)
-                                                        : listener_stream_interface(pdu.listener_unique_id);
+    return is_talker_message(type) && (!is_command(type)) ? talker_stream_interface(pdu.talker_unique_id)
+                                                          : listener_stream_interface(pdu.listener_unique_id);
 }
 
 auto NanoAvbComponents::send_acmp(atdecc::AcmpCommandResponse const& pdu) -> bool
@@ -925,7 +926,7 @@ auto NanoAvbComponents::send_acmp(atdecc::AcmpCommandResponse const& pdu) -> boo
     // also the truncated ACMPDU Milan v1.3 5.5.2.2 asks for.
     std::array<uint8_t, atdecc::AcmpDu2021::LENGTH> buf{};
     auto const type = pdu.message_type();
-    bool const to_controller = acmp_arrival_.has_value() && acmp_is_milan() && !is_talker_message(type) && !is_command(type);
+    bool const to_controller = acmp_arrival_.has_value() && acmp_is_milan() && (!is_talker_message(type)) && (!is_command(type));
     auto const out = to_controller ? *acmp_arrival_ : acmp_interface_for(pdu);
     return send_atdecc(out, atdecc::ATDECC_MULTICAST_MAC, atdecc::acmp_serialize_2016(pdu, buf));
 }
@@ -939,7 +940,7 @@ void NanoAvbComponents::set_atdecc_sender(uint16_t const avb_interface, AtdeccSe
 
 auto NanoAvbComponents::send_atdecc(uint16_t const avb_interface, Eui48 const& dest, std::span<uint8_t const> const pdu) -> bool
 {
-    return avb_interface < atdecc_senders_.size() && atdecc_senders_.at(avb_interface) &&
+    return (avb_interface < atdecc_senders_.size()) && atdecc_senders_.at(avb_interface) &&
         atdecc_senders_.at(avb_interface)(dest, pdu);
 }
 
@@ -991,7 +992,7 @@ auto NanoAvbComponentsBuilder::build(sm::TimePoint const now) -> StatusValue<std
     }
 
     // Validate VLAN ID
-    if (default_vlan_id_ == 0 || default_vlan_id_ >= 4095) {
+    if ((default_vlan_id_ == 0) || (default_vlan_id_ >= 4095)) {
         return failure(make_error_code(NanoAvbError::InvalidVlanId));
     }
 

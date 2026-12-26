@@ -189,7 +189,7 @@ TEST(udptun_sweep, a_node_that_only_sends_sends_the_sweep_by_its_time_reference)
     // The reference vouches for its time, so no packet says its time is uncertain.
     EXPECT_TRUE(std::ranges::none_of(packets, &Heard::uncertain));
     // The times are the reference's: within the run, on its timeline.
-    EXPECT_TRUE((packets.front().time >= TAI_AHEAD.count()) && (packets.back().time < TAI_AHEAD.count() + (WAKES * 125'000)));
+    EXPECT_TRUE((packets.front().time >= TAI_AHEAD.count()) && (packets.back().time < (TAI_AHEAD.count() + (WAKES * 125'000))));
     // One packet follows the last with no frame missing: 44 frames at 96 kHz. A packet that starts
     // inside a batch is stamped by whole nanoseconds a frame, so the times are a few nanoseconds off
     // it; one frame is 10'416. On top of that the stamps are steered toward the reference's time at
@@ -422,7 +422,7 @@ TEST(udptun_sweep, a_reference_that_never_vouched_runs_the_sweep_by_its_own_time
     auto const packets = packets_of(run_wakes(*entity, peer, WAKES));
     EXPECT_TRUE(packets.size() >= 4);
     EXPECT_TRUE(std::ranges::all_of(packets, &Heard::uncertain));
-    EXPECT_TRUE((packets.front().time >= TAI_AHEAD.count()) && (packets.back().time < TAI_AHEAD.count() + (WAKES * 125'000)));
+    EXPECT_TRUE((packets.front().time >= TAI_AHEAD.count()) && (packets.back().time < (TAI_AHEAD.count() + (WAKES * 125'000))));
     EXPECT_EQ(entity->tunnel_wakes_uncertain(), static_cast<uint64_t>(WAKES));
     EXPECT_EQ(entity->tunnel_wakes_held(), uint64_t{0});
     EXPECT_TRUE(entity->stop(START + std::chrono::seconds{1}).has_value());

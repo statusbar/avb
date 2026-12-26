@@ -70,7 +70,7 @@ TEST(stun_rendezvous, two_clients_through_helper_pair_and_release_fds)
     }
 
     std::thread server_thread{[&] {
-        for (int i = 0; i < 2'000 && !stop.stop_requested(); ++i) {
+        for (int i = 0; (i < 2'000) && (!stop.stop_requested()); ++i) {
             reactor.poll_once(5);
         }
     }};
@@ -101,7 +101,7 @@ TEST(stun_rendezvous, two_clients_through_helper_pair_and_release_fds)
 
     EXPECT_TRUE(result_a.has_value());
     EXPECT_TRUE(result_b.has_value());
-    if (!result_a.has_value() || !result_b.has_value()) {
+    if ((!result_a.has_value()) || (!result_b.has_value())) {
         return;
     }
 
@@ -138,7 +138,7 @@ TEST(stun_rendezvous, timeout_when_no_peer)
         reactor.add(std::move(p));
     }
     std::thread server_thread{[&] {
-        for (int i = 0; i < 200 && !stop.stop_requested(); ++i) {
+        for (int i = 0; (i < 200) && (!stop.stop_requested()); ++i) {
             reactor.poll_once(5);
         }
     }};

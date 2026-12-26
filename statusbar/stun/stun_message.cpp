@@ -130,13 +130,13 @@ auto decode_header(std::span<uint8_t const> buf, MessageHeader& out) -> std::err
 }
 
 auto AttributeIterator::next(uint16_t& attr_type, std::span<uint8_t const>& value, bool& done_out) -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     done_out = false;
     if (cursor_ == body_.size()) {
         done_out = true;
         return {};
     }
-    if (cursor_ + ATTRIBUTE_HEADER_SIZE > body_.size()) {
+    if ((cursor_ + ATTRIBUTE_HEADER_SIZE) > body_.size()) {
         return make_error_code(StunError::AttributeTruncated);
     }
     if (count_ >= max_attributes_per_message) {
@@ -148,7 +148,7 @@ auto AttributeIterator::next(uint16_t& attr_type, std::span<uint8_t const>& valu
     uint16_t const length = read_u16_be(p + 2);
     size_t const padded = pad4(length);
 
-    if (cursor_ + ATTRIBUTE_HEADER_SIZE + padded > body_.size()) {
+    if ((cursor_ + ATTRIBUTE_HEADER_SIZE + padded) > body_.size()) {
         return make_error_code(StunError::AttributeTruncated);
     }
 
@@ -159,10 +159,10 @@ auto AttributeIterator::next(uint16_t& attr_type, std::span<uint8_t const>& valu
 }
 
 auto append_attribute(std::span<uint8_t> buf, size_t& cursor, uint16_t attr_type, std::span<uint8_t const> value) -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     size_t const padded = pad4(value.size());
     size_t const total = ATTRIBUTE_HEADER_SIZE + padded;
-    if (cursor + total > buf.size()) {
+    if ((cursor + total) > buf.size()) {
         return make_error_code(StunError::BufferTooSmall);
     }
 
@@ -309,8 +309,8 @@ auto xor_mapped_address_attribute_size(statusbar::net::SocketAddress const& addr
 }
 
 auto append_error_code(std::span<uint8_t> buf, size_t& cursor, uint16_t code, std::string_view reason) -> std::error_code
-{
-    if (code < 100U || code > 699U) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((code < 100U) || (code > 699U)) {
         return make_error_code(StunError::InvalidErrorCode);
     }
     auto const class_byte = static_cast<uint8_t>(code / 100U);
@@ -322,7 +322,7 @@ auto append_error_code(std::span<uint8_t> buf, size_t& cursor, uint16_t code, st
     }
 
     std::array<uint8_t, 4 + 256> value_buf{};
-    if (reason.size() > value_buf.size() - 4) {
+    if (reason.size() > (value_buf.size() - 4)) {
         return make_error_code(StunError::InvalidAttributeLength);
     }
     value_buf[0] = 0;
@@ -336,13 +336,13 @@ auto append_error_code(std::span<uint8_t> buf, size_t& cursor, uint16_t code, st
 }
 
 auto decode_error_code(std::span<uint8_t const> value, uint16_t& code, std::span<uint8_t const>& reason) -> std::error_code
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (value.size() < 4) {
         return make_error_code(StunError::InvalidErrorCode);
     }
     auto const class_byte = static_cast<uint16_t>(value[2] & 0x07U);
     auto const number_byte = value[3];
-    if (class_byte < 1U || class_byte > 6U || number_byte > 99U) {
+    if ((class_byte < 1U) || (class_byte > 6U) || (number_byte > 99U)) {
         return make_error_code(StunError::InvalidErrorCode);
     }
     code = static_cast<uint16_t>((class_byte * 100U) + number_byte);

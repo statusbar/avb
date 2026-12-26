@@ -25,7 +25,7 @@ auto wants_help(int argc, char** argv) -> bool
 {
     for (int i = 1; i < argc; ++i) {
         std::string_view const a = argv[i];
-        if (a == "--help" || a == "-h") {
+        if ((a == "--help") || (a == "-h")) {
             return true;
         }
     }

@@ -282,12 +282,12 @@ auto SlaveSession::poll_fds() const -> std::span<int const>
 
 auto SlaveSession::owns_fd(int fd) const -> bool
 {
-    return fd == raw_fd_ && fd >= 0;
+    return (fd == raw_fd_) && (fd >= 0);
 }
 
 void SlaveSession::dispatch(int fd, sm::TimePoint now)
 {
-    if (!owns_fd(fd) || port_ == nullptr) {
+    if ((!owns_fd(fd)) || (port_ == nullptr)) {
         return;
     }
     int64_t rx_ns = 0;
@@ -322,7 +322,7 @@ void SlaveSession::follow_grandmaster()
     auto const& info = port_->grandmaster_info();
     // No grandmaster heard (Announce timed out, say) is not a new timeline:
     // the bridge goes on coasting on the one it had.
-    if (!info.has_value() || info->identity.get() == grandmaster_id_) {
+    if ((!info.has_value()) || (info->identity.get() == grandmaster_id_)) {
         return;
     }
     // The first grandmaster heard is the timeline the bridge is already

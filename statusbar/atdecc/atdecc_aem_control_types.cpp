@@ -137,7 +137,7 @@ ControlTypeEntry const* find_sorted(std::span<ControlTypeEntry const> table, Eui
 {
     auto const it =
         std::ranges::lower_bound(table, t, [](Eui64 const& a, Eui64 const& b) { return a < b; }, &ControlTypeEntry::type);
-    return it != table.end() && it->type == t ? &*it : nullptr;
+    return (it != table.end()) && (it->type == t) ? &*it : nullptr;
 }
 
 }  // namespace
@@ -145,7 +145,8 @@ ControlTypeEntry const* find_sorted(std::span<ControlTypeEntry const> table, Eui
 auto is_standard_control_type(Eui64 const& t) noexcept -> bool
 {
     auto const s = t.span();
-    return s[0] == STANDARD_CONTROL_TYPE_OUI_B0 && s[1] == STANDARD_CONTROL_TYPE_OUI_B1 && s[2] == STANDARD_CONTROL_TYPE_OUI_B2;
+    return (s[0] == STANDARD_CONTROL_TYPE_OUI_B0) && (s[1] == STANDARD_CONTROL_TYPE_OUI_B1) &&
+        (s[2] == STANDARD_CONTROL_TYPE_OUI_B2);
 }
 
 auto standard_control_type_entries() noexcept -> std::span<ControlTypeEntry const>

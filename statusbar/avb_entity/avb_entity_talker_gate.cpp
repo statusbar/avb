@@ -23,9 +23,9 @@ void TalkerGate::note_listener_ready(nanoavb::StreamId const& stream_id, bool co
     uint64_t const sid_u64 = stream_id.to_uint64();
     for (uint16_t idx = 0; idx < static_cast<uint16_t>(listener_ready_.size()); ++idx) {
         auto const s = components_.talker_stream(idx);
-        if (s.has_value() && s->stream_id.to_uint64() == sid_u64) {
+        if (s.has_value() && (s->stream_id.to_uint64() == sid_u64)) {
             bool const was = stamp(idx, ready, now);
-            if (was != ready && logger_) {
+            if ((was != ready) && logger_) {
                 logger_->status(
                     "srp: talker stream {} MSRP listener-ready -> {} ({} gate)",
                     idx,
@@ -38,7 +38,7 @@ void TalkerGate::note_listener_ready(nanoavb::StreamId const& stream_id, bool co
 
 void TalkerGate::note_listener_ready(nanoavb::StreamId const& stream_id, bool const ready)
 {
-    if (told_now_ == RawTimePoint{} && !std::exchange(untold_logged_, true) && logger_) {
+    if ((told_now_ == RawTimePoint{}) && (!std::exchange(untold_logged_, true)) && logger_) {
         logger_->status("srp: the talker gate was told no time (tell_time): a withdrawn Listener opens no grace");
     }
     note_listener_ready(stream_id, ready, told_now_);
@@ -86,7 +86,7 @@ auto TalkerGate::admitted(uint16_t const idx, RawTimePoint const now) const noex
     //       registered, so no separate Talker-attribute check is needed), and
     //   (2) the stream is Started (defaults true), and
     //   (3) MSRP Listener Ready for this stream.
-    if (idx >= stream_started_.size() || !connected_and_started(idx)) {
+    if ((idx >= stream_started_.size()) || (!connected_and_started(idx))) {
         return false;
     }
     return listener_ready_within_grace(idx, now);
@@ -94,7 +94,7 @@ auto TalkerGate::admitted(uint16_t const idx, RawTimePoint const now) const noex
 
 auto TalkerGate::grace_ends(uint16_t const idx) const noexcept -> std::optional<RawTimePoint>
 {
-    if (idx >= listener_ready_.size() || listener_ready_[idx].load(std::memory_order_acquire)) {
+    if ((idx >= listener_ready_.size()) || listener_ready_[idx].load(std::memory_order_acquire)) {
         return std::nullopt;
     }
     return stamp_plus_grace(idx);
@@ -105,7 +105,7 @@ auto TalkerGate::connected_and_started(uint16_t const idx) const noexcept -> boo
     // ACMP connection count is published by the reactor thread (note_acmp_connections)
     // rather than read live from the reactor-mutated connection list here. A
     // Milan talker has no connections to count (set_needs_acmp_connection).
-    bool const connected = !needs_acmp_connection_ || acmp_conn_[idx].load() > 0;
+    bool const connected = (!needs_acmp_connection_) || (acmp_conn_[idx].load() > 0);
     return connected && stream_started_[idx].load(std::memory_order_relaxed);
 }
 
@@ -121,7 +121,7 @@ auto TalkerGate::listener_ready_within_grace(uint16_t const idx, RawTimePoint co
         return false;
     }
     auto const ends = stamp_plus_grace(idx);
-    return ends.has_value() && now < *ends;
+    return ends.has_value() && (now < *ends);
 }
 
 auto TalkerGate::stamp_plus_grace(uint16_t const idx) const noexcept -> std::optional<RawTimePoint>

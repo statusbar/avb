@@ -150,9 +150,9 @@ struct AemControllerContext
     [[nodiscard]] auto find_inflight(AemDu const& response) const -> size_t
     {
         return inflight.find_if([&response](AemInflightCommand const& e) {
-            return e.sent_header.sequence_id == response.sequence_id &&
-                e.sent_header.target_entity_id == response.target_entity_id &&
-                e.sent_header.command_code() == response.command_code();
+            return (e.sent_header.sequence_id == response.sequence_id) &&
+                (e.sent_header.target_entity_id == response.target_entity_id) &&
+                (e.sent_header.command_code() == response.command_code());
         });
     }
 

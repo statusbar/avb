@@ -32,7 +32,7 @@ auto am824_create_midi_quadlet(uint8_t byte_count, uint8_t const* bytes) noexcep
 {
     uint8_t const label = static_cast<uint8_t>(AM824_LABEL_RAW_MIDI + (byte_count & 0x03U));
     uint32_t q = static_cast<uint32_t>(label) << 24;
-    for (uint8_t b = 0; b < byte_count && b < 3; ++b) {
+    for (uint8_t b = 0; (b < byte_count) && (b < 3); ++b) {
         q |= static_cast<uint32_t>(bytes[b]) << (16 - (b * 8));
     }
     return q;

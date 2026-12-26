@@ -59,7 +59,7 @@ inline constexpr size_t BRACKET_CLASSES = BRACKET_CLASS_UPPER_NS.size() + 1;
 [[nodiscard]] constexpr auto bracket_class(int64_t const bracket_ns) noexcept -> size_t
 {
     size_t index = 0;
-    while (index < BRACKET_CLASS_UPPER_NS.size() && bracket_ns > BRACKET_CLASS_UPPER_NS[index]) {
+    while ((index < BRACKET_CLASS_UPPER_NS.size()) && (bracket_ns > BRACKET_CLASS_UPPER_NS[index])) {
         ++index;
     }
     return index;
@@ -78,7 +78,7 @@ inline constexpr realtime::Nanoseconds SPIN_NO_YIELD{10'000};
     realtime::Nanoseconds const to_deadline,
     realtime::Nanoseconds const interval) noexcept -> bool
 {
-    return interval > realtime::Nanoseconds::zero() && since_last_yield > interval && to_deadline > SPIN_NO_YIELD;
+    return (interval > realtime::Nanoseconds::zero()) && (since_last_yield > interval) && (to_deadline > SPIN_NO_YIELD);
 }
 
 /// Diagnostic snapshot of the time-bridge sampler. Lets a consumer see WHY the
@@ -454,7 +454,7 @@ class PtpTimeBridge : public PtpTimeBridgeBase
     /// two clock reads around it. A failed PHC read is not this.
     [[nodiscard]] auto phc_read_too_long(Reading const& reading) const noexcept -> bool
     {
-        return reading.phc.has_value() && std::abs(reading.raw_after_phc - reading.raw_before_phc) > params_.max_bracket_ns;
+        return reading.phc.has_value() && (std::abs(reading.raw_after_phc - reading.raw_before_phc) > params_.max_bracket_ns);
     }
 
     /// One reading for observe(), the usual way with an interfered read: @p take is asked for a reading, and
@@ -510,7 +510,7 @@ class PtpTimeBridge : public PtpTimeBridgeBase
         // bound of another.
         uint64_t const timeline = load_epoch();
         realtime::ClockQuality quality = fit_quality_.load();
-        bool const vouched = was_ever_healthy() && quality.epoch == timeline;
+        bool const vouched = was_ever_healthy() && (quality.epoch == timeline);
         quality.epoch = timeline;
         quality.bound_at_sync = vouched ? quality.bound_at_sync : realtime::UNBOUNDED_ACCURACY;
         return quality;

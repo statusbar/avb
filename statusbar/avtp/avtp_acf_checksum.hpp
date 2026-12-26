@@ -55,7 +55,7 @@ struct AcfChecksumMessage
     /// Valid when typed ACF_CHECKSUM with the one-quadlet length
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
     {
-        return header.msg_type() == AcfMsgType::checksum && header.msg_length() == MSG_LENGTH_QUADLETS;
+        return (header.msg_type() == AcfMsgType::checksum) && (header.msg_length() == MSG_LENGTH_QUADLETS);
     }
 
     auto operator<=>(AcfChecksumMessage const& rhs) const noexcept -> std::strong_ordering = default;

@@ -67,7 +67,7 @@ class OlsRatioTracker
         last_offset_ = offset_ns;
         t_ += dt_s;
         samples_.push_back({t_, static_cast<double>(offset_ns - base_)});
-        while (samples_.size() > 1 && (t_ - samples_.front().t) > window_s_) {
+        while ((samples_.size() > 1) && ((t_ - samples_.front().t) > window_s_)) {
             samples_.pop_front();
         }
     }
@@ -252,7 +252,7 @@ class KalmanRatioTracker
         RatioEstimate e;
         e.offset_ns = last_offset_;
         e.filtered_offset_ns = last_offset_;
-        if ((n_ >= 2) && !unsettled()) {  // valid once the frequency has been seeded
+        if ((n_ >= 2) && (!unsettled())) {  // valid once the frequency has been seeded
             fill_tracked(e);
         }
         return e;

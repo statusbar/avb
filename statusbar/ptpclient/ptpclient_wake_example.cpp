@@ -86,7 +86,7 @@ void on_wake(statusbar::StatusValue<statusbar::ptpclient::TimerWakeInfo> const& 
         std::print(stderr, "Warning: Timer error: {}\n", wake_info.error().message());
         return;
     }
-    if (wake_info->wake_count % 10000 == 0) {
+    if ((wake_info->wake_count % 10000) == 0) {
         std::print(
             "Wakes: {:8}  Error: {:+8} ns ({:+.3f} us)\n",
             wake_info->wake_count,

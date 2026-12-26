@@ -43,7 +43,7 @@ TEST(time_setting, a_count_of_a_unit_is_that_many_nanoseconds)
 TEST(time_setting, the_largest_count_that_fits_is_held_and_one_more_is_not)
 {
     constexpr int64_t LAST_MS = MOST / NS_PER_MS;
-    static_assert(udptun::setting_ns(LAST_MS, NS_PER_MS) == LAST_MS * NS_PER_MS);
+    static_assert(udptun::setting_ns(LAST_MS, NS_PER_MS) == (LAST_MS * NS_PER_MS));
     static_assert(!udptun::setting_ns(LAST_MS + 1, NS_PER_MS).has_value());
     static_assert(!udptun::setting_ns(-LAST_MS - 2, NS_PER_MS).has_value());
     static_assert(!udptun::setting_ns(MOST, NS_PER_US).has_value());
@@ -62,7 +62,7 @@ TEST(time_setting, milliseconds_as_microseconds_stop_at_the_largest_count)
     constexpr uint64_t LARGEST = std::numeric_limits<uint64_t>::max();
     static_assert(udptun::microseconds_from_ms(1'000) == 1'000'000);
     static_assert(udptun::microseconds_from_ms(0) == 0);
-    static_assert(udptun::microseconds_from_ms(LARGEST / 1'000) == (LARGEST / 1'000) * 1'000);
+    static_assert(udptun::microseconds_from_ms(LARGEST / 1'000) == ((LARGEST / 1'000) * 1'000));
     static_assert(udptun::microseconds_from_ms((LARGEST / 1'000) + 1) == LARGEST);
     static_assert(udptun::microseconds_from_ms(LARGEST) == LARGEST);
 }

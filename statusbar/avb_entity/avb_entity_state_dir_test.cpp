@@ -66,7 +66,7 @@ auto model_files_in(std::filesystem::path const& dir, std::string const& mark) -
 {
     size_t found = 0;
     for (auto const kind : ENTITY_STATE_KINDS_OF_ONE_MODEL) {
-        found += text_of(dir / kind) == std::string{kind} + mark ? 1U : 0U;
+        found += text_of(dir / kind) == (std::string{kind} + mark) ? 1U : 0U;
     }
     return found;
 }
@@ -185,7 +185,7 @@ TEST(avb_entity_state_dir, files_that_still_fit_an_edited_model_are_carried_over
     }
     EXPECT_FALSE(std::filesystem::exists(dir / "control-values"));
     auto const names = parse_user_names(text_of(dir / "user-names"));
-    EXPECT_TRUE(names.has_value() && names->group.has_value() && names->objects.size() == 1);
+    EXPECT_TRUE(names.has_value() && names->group.has_value() && (names->objects.size() == 1));
     EXPECT_EQ(names->objects[0].descriptor_type, IN);
     EXPECT_TRUE(names->objects[0].name.value == atdecc::aem::AtdeccString{"Keys"}.value);
 

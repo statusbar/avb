@@ -54,7 +54,7 @@ TEST(talker_advertises, what_was_written_reads_back)
     auto const read = parse_talker_advertises(serialize_talker_advertises(streams));
     EXPECT_TRUE(read.has_value());
     EXPECT_EQ(read->size(), size_t{2});
-    EXPECT_TRUE((*read)[0] == STREAM_1 && (*read)[1] == STREAM_2);
+    EXPECT_TRUE(((*read)[0] == STREAM_1) && ((*read)[1] == STREAM_2));
     auto const none = parse_talker_advertises("statusbar-talker-advertises v1\n");
     EXPECT_TRUE(none.has_value() && none->empty());
 }
@@ -89,7 +89,7 @@ TEST(talker_advertises, blank_lines_comments_and_a_carriage_return_are_passed_ov
 {
     auto const read = parse_talker_advertises("# what this entity last declared\r\n\nstatusbar-talker-advertises v1\r\n\n"
                                               "# the audio stream\nstream 2ccf67fffe000001 91e0f0001234 2 416 1 3\r\n");
-    EXPECT_TRUE(read.has_value() && read->size() == 1 && (*read)[0] == STREAM_1);
+    EXPECT_TRUE(read.has_value() && (read->size() == 1) && ((*read)[0] == STREAM_1));
 }
 
 TEST(talker_advertises, a_text_that_is_not_the_file_is_refused_whole)

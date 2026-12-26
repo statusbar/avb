@@ -33,9 +33,9 @@ auto serialize_ed25519_key_exchange(Ed25519KeyExchangePdu const& pdu, span<uint8
 
 auto deserialize_ed25519_key_exchange(span<uint8_t const, ed25519_key_exchange_pdu_wire_size> in)
     -> std::optional<Ed25519KeyExchangePdu>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto raw_type = in[0];
-    if (raw_type < key_exchange_offer || raw_type > key_exchange_accept) {
+    if ((raw_type < key_exchange_offer) || (raw_type > key_exchange_accept)) {
         return std::nullopt;
     }
 
@@ -64,9 +64,9 @@ auto serialize_p256_key_exchange(P256KeyExchangePdu const& pdu, span<uint8_t, p2
 }
 
 auto deserialize_p256_key_exchange(span<uint8_t const, p256_key_exchange_pdu_wire_size> in) -> std::optional<P256KeyExchangePdu>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto raw_type = in[0];
-    if (raw_type < key_exchange_offer || raw_type > key_exchange_accept) {
+    if ((raw_type < key_exchange_offer) || (raw_type > key_exchange_accept)) {
         return std::nullopt;
     }
 

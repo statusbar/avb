@@ -257,7 +257,7 @@ struct AtdeccString
     constexpr void assign(std::string_view const s) noexcept
     {
         size_t i = 0;
-        for (; i < LENGTH && i < s.size(); ++i) {
+        for (; (i < LENGTH) && (i < s.size()); ++i) {
             value[i] = static_cast<uint8_t>(s[i]);
         }
         for (; i < LENGTH; ++i) {
@@ -501,7 +501,7 @@ static_assert(
     "DescriptorConfiguration.descriptor_counts must start immediately after the 74-byte header");
 static_assert(
     sizeof(DescriptorConfiguration) ==
-        DescriptorConfiguration::LENGTH + (DescriptorConfiguration::MAX_DESCRIPTOR_COUNTS * sizeof(DescriptorCountEntry)),
+        (DescriptorConfiguration::LENGTH + (DescriptorConfiguration::MAX_DESCRIPTOR_COUNTS * sizeof(DescriptorCountEntry))),
     "DescriptorConfiguration must have no padding around the inline descriptor_counts array");
 
 //
@@ -616,7 +616,7 @@ static_assert(
     offsetof(DescriptorAudioUnit, sampling_rates) == DescriptorAudioUnit::LENGTH,
     "DescriptorAudioUnit.sampling_rates must start immediately after the 144-byte header");
 static_assert(
-    sizeof(DescriptorAudioUnit) == DescriptorAudioUnit::LENGTH + (DescriptorAudioUnit::MAX_SAMPLING_RATES * sizeof(quadlet_t)),
+    sizeof(DescriptorAudioUnit) == (DescriptorAudioUnit::LENGTH + (DescriptorAudioUnit::MAX_SAMPLING_RATES * sizeof(quadlet_t))),
     "DescriptorAudioUnit must have no padding around the inline sampling_rates array");
 
 //
@@ -859,8 +859,8 @@ struct DescriptorStream
     [[nodiscard]] auto push_redundant_stream(uint16_t const index) noexcept -> bool
     {
         size_t const held = held_redundant_count();
-        if (held >= MAX_REDUNDANT_STREAMS ||
-            (held_format_count() * sizeof(Eui64)) + ((held + 1) * sizeof(doublet_t)) > TRAILER_OCTETS) {
+        if ((held >= MAX_REDUNDANT_STREAMS) ||
+            (((held_format_count() * sizeof(Eui64)) + ((held + 1) * sizeof(doublet_t))) > TRAILER_OCTETS)) {
             return false;
         }
         span_store(make_span(*this, redundant_entry(held)), doublet_t{index});
@@ -910,7 +910,8 @@ struct DescriptorStream
     [[nodiscard]] constexpr auto room_for_another_format() const noexcept -> bool
     {
         size_t const n = number_of_formats.get();
-        return n < MAX_STREAM_FORMATS && ((n + 1) * sizeof(Eui64)) + (held_redundant_count() * sizeof(doublet_t)) <= TRAILER_OCTETS;
+        return (n < MAX_STREAM_FORMATS) &&
+            ((((n + 1) * sizeof(Eui64)) + (held_redundant_count() * sizeof(doublet_t))) <= TRAILER_OCTETS);
     }
 
     /// @p format as format number_of_formats, counted.
@@ -943,7 +944,7 @@ static_assert(
     offsetof(DescriptorStream, stream_formats) == DescriptorStream::LENGTH,
     "DescriptorStream.stream_formats must start immediately after the 138-byte header");
 static_assert(
-    sizeof(DescriptorStream) == DescriptorStream::LENGTH + (DescriptorStream::MAX_STREAM_FORMATS * sizeof(Eui64)),
+    sizeof(DescriptorStream) == (DescriptorStream::LENGTH + (DescriptorStream::MAX_STREAM_FORMATS * sizeof(Eui64))),
     "DescriptorStream must have no padding around the inline stream_formats array");
 
 /// Where the formats of a received STREAM_INPUT or STREAM_OUTPUT descriptor lie.
@@ -994,7 +995,7 @@ struct StreamFormatsExtent
     size_t const claimed = head.number_of_formats.get();
     size_t const offset = head.formats_offset.get();
     size_t const room = stream_formats_room(offset);
-    if (claimed != 0 && (offset < DescriptorStream::MINIMUM_LENGTH || room == 0)) {
+    if ((claimed != 0) && ((offset < DescriptorStream::MINIMUM_LENGTH) || (room == 0))) {
         return std::nullopt;
     }
     return StreamFormatsExtent{.offset = offset, .count = std::min(claimed, room)};
@@ -1045,7 +1046,7 @@ inline void load_redundant_streams(DescriptorStream& d, std::span<uint8_t const>
     size_t const count =
         std::min(static_cast<size_t>(d.number_of_redundant_streams.get()), DescriptorStream::MAX_REDUNDANT_STREAMS);
     d.clear_redundant_streams();
-    if (count == 0 || offset < DescriptorStream::LENGTH || offset + (count * sizeof(doublet_t)) > wire.size()) {
+    if ((count == 0) || (offset < DescriptorStream::LENGTH) || ((offset + (count * sizeof(doublet_t))) > wire.size())) {
         return;
     }
     for (size_t i = 0; i < count; ++i) {
@@ -1068,7 +1069,7 @@ inline void load_redundant_streams(DescriptorStream& d, std::span<uint8_t const>
         return std::nullopt;
     }
     auto const formats = stream_formats_extent(detail::load_stream_head(wire));
-    bool const inside = formats && (formats->count == 0 || formats->end() <= wire.size());
+    bool const inside = formats && ((formats->count == 0) || (formats->end() <= wire.size()));
     return inside ? formats : std::nullopt;
 }
 
@@ -1082,7 +1083,7 @@ inline void load_redundant_streams(DescriptorStream& d, std::span<uint8_t const>
     -> std::optional<Eui64>
 {
     auto const formats = received_stream_formats(wire);
-    if (!formats || index >= formats->count) {
+    if ((!formats) || (index >= formats->count)) {
         return std::nullopt;
     }
     Eui64 format{};
@@ -1626,7 +1627,7 @@ static_assert(
     offsetof(DescriptorAudioMap, mappings) == DescriptorAudioMap::LENGTH,
     "DescriptorAudioMap.mappings must start immediately after the fixed header");
 static_assert(
-    sizeof(DescriptorAudioMap) == DescriptorAudioMap::LENGTH + (DescriptorAudioMap::MAX_MAPPINGS * sizeof(AudioMapping)),
+    sizeof(DescriptorAudioMap) == (DescriptorAudioMap::LENGTH + (DescriptorAudioMap::MAX_MAPPINGS * sizeof(AudioMapping))),
     "DescriptorAudioMap must have no padding around the inline mappings array");
 
 //
@@ -1700,7 +1701,7 @@ static_assert(
     offsetof(DescriptorVideoMap, mappings) == DescriptorVideoMap::LENGTH,
     "DescriptorVideoMap.mappings must start immediately after the fixed header");
 static_assert(
-    sizeof(DescriptorVideoMap) == DescriptorVideoMap::LENGTH + (DescriptorVideoMap::MAX_MAPPINGS * sizeof(VideoMapping)),
+    sizeof(DescriptorVideoMap) == (DescriptorVideoMap::LENGTH + (DescriptorVideoMap::MAX_MAPPINGS * sizeof(VideoMapping))),
     "DescriptorVideoMap must have no padding around the inline mappings array");
 
 //
@@ -1774,7 +1775,7 @@ static_assert(
     offsetof(DescriptorSensorMap, mappings) == DescriptorSensorMap::LENGTH,
     "DescriptorSensorMap.mappings must start immediately after the fixed header");
 static_assert(
-    sizeof(DescriptorSensorMap) == DescriptorSensorMap::LENGTH + (DescriptorSensorMap::MAX_MAPPINGS * sizeof(SensorMapping)),
+    sizeof(DescriptorSensorMap) == (DescriptorSensorMap::LENGTH + (DescriptorSensorMap::MAX_MAPPINGS * sizeof(SensorMapping))),
     "DescriptorSensorMap must have no padding around the inline mappings array");
 
 //
@@ -2199,7 +2200,8 @@ static_assert(
     offsetof(DescriptorClockDomain, clock_sources) == DescriptorClockDomain::LENGTH,
     "DescriptorClockDomain.clock_sources must start immediately after the 76-byte header");
 static_assert(
-    sizeof(DescriptorClockDomain) == DescriptorClockDomain::LENGTH + (DescriptorClockDomain::MAX_CLOCK_SOURCES * sizeof(doublet_t)),
+    sizeof(DescriptorClockDomain) ==
+        (DescriptorClockDomain::LENGTH + (DescriptorClockDomain::MAX_CLOCK_SOURCES * sizeof(doublet_t))),
     "DescriptorClockDomain must have no padding around the inline clock_sources array");
 
 //

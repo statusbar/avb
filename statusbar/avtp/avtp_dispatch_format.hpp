@@ -64,13 +64,13 @@ auto format_eecf_payload_split(OutputIt out, uint8_t enc, size_t encrypted_paylo
     constexpr size_t v_and_t = 33 + 32;
     constexpr size_t ecc2_enc_and_t = 65 + 16;
     constexpr size_t ecc3_enc_and_t = 32 + 16;
-    bool const ecc1_shape = encrypted_payload_size >= v_and_t + 16 && ((encrypted_payload_size - v_and_t) % 16) == 0;
-    if (enc == static_cast<uint8_t>(EecfEncMode::ecc1) && ecc1_shape) {
+    bool const ecc1_shape = (encrypted_payload_size >= (v_and_t + 16)) && (((encrypted_payload_size - v_and_t) % 16) == 0);
+    if ((enc == static_cast<uint8_t>(EecfEncMode::ecc1)) && ecc1_shape) {
         out = std::format_to(out, "       ECC1: V 33 octets, T 32 octets, C {} octets\n", encrypted_payload_size - v_and_t);
-    } else if (enc == static_cast<uint8_t>(EecfEncMode::ecc2) && encrypted_payload_size >= ecc2_enc_and_t) {
+    } else if ((enc == static_cast<uint8_t>(EecfEncMode::ecc2)) && (encrypted_payload_size >= ecc2_enc_and_t)) {
         out =
             std::format_to(out, "       ECC2: enc 65 octets, C {} octets, T 16 octets\n", encrypted_payload_size - ecc2_enc_and_t);
-    } else if (enc == static_cast<uint8_t>(EecfEncMode::ecc3) && encrypted_payload_size >= ecc3_enc_and_t) {
+    } else if ((enc == static_cast<uint8_t>(EecfEncMode::ecc3)) && (encrypted_payload_size >= ecc3_enc_and_t)) {
         out =
             std::format_to(out, "       ECC3: enc 32 octets, C {} octets, T 16 octets\n", encrypted_payload_size - ecc3_enc_and_t);
     }

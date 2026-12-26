@@ -117,7 +117,7 @@ static auto relay_entity_to_controller(LoopbackPortContext& entity_port, NanoAvb
             continue;
         }
         auto const subtype = cap->frame[0];
-        if (subtype == avtp::AvtpSubtype::adp && cap->frame.size() >= sizeof(AdpDu)) {
+        if ((subtype == avtp::AvtpSubtype::adp) && (cap->frame.size() >= sizeof(AdpDu))) {
             AdpDu adp{};
             span_load(adp, std::span<uint8_t const>{cap->frame});
             controller.receive_adp(adp, ENTITY_MAC, now_ns);

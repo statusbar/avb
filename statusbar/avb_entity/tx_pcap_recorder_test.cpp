@@ -54,7 +54,7 @@ auto read_back(std::string const& path) -> std::vector<std::vector<uint8_t>>
     uint64_t ts = 0;
     for (;;) {
         auto const r = reader->read_packet(&ts, pkt);
-        if (!r || !r.value()) {
+        if ((!r) || (!r.value())) {
             break;  // error or clean EOF
         }
         out.emplace_back(pkt.begin(), pkt.end());
@@ -76,7 +76,7 @@ auto read_back_wire_lengths(std::string const& path) -> std::vector<uint32_t>
     uint32_t original = 0;
     for (;;) {
         auto const r = reader->read_packet(&ts, pkt, &original);
-        if (!r || !r.value()) {
+        if ((!r) || (!r.value())) {
             break;
         }
         out.push_back(original);

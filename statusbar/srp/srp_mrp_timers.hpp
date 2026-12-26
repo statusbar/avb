@@ -54,8 +54,8 @@ struct TimerConfig
     /// Every duration positive and the leavealltimer's range not empty.
     [[nodiscard]] constexpr auto valid() const noexcept -> bool
     {
-        return join_time.count() > 0 && leave_time.count() > 0 && periodic_time.count() > 0 && leave_all_time_min.count() > 0 &&
-            leave_all_time_max > leave_all_time_min;
+        return (join_time.count() > 0) && (leave_time.count() > 0) && (periodic_time.count() > 0) &&
+            (leave_all_time_min.count() > 0) && (leave_all_time_max > leave_all_time_min);
     }
 
     friend auto operator==(TimerConfig const&, TimerConfig const&) -> bool = default;

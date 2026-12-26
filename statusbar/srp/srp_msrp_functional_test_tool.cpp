@@ -203,14 +203,14 @@ auto ms_since(TimePoint base, TimePoint t) -> double
 template <class Msrp, class Mvrp>
 auto advance_to(TimePoint now, TimePoint target, Msrp& msrp, Mvrp& mvrp) -> TimePoint
 {
-    while (now < target) {
+    while (now < target) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         auto next = target;
         auto const d_msrp = msrp.next_deadline();
-        if (d_msrp != TimePoint::max() && d_msrp < next) {
+        if ((d_msrp != TimePoint::max()) && (d_msrp < next)) {
             next = d_msrp;
         }
         auto const d_mvrp = mvrp.next_deadline();
-        if (d_mvrp != TimePoint::max() && d_mvrp < next) {
+        if ((d_mvrp != TimePoint::max()) && (d_mvrp < next)) {
             next = d_mvrp;
         }
         if (next <= now) {
@@ -437,10 +437,10 @@ auto run(ToolConfig const& cfg) -> int
             if (ev.kind != ex.kind) {
                 continue;
             }
-            if (!ex.stream_id.empty() && ev.stream_id != ex.stream_id) {
+            if ((!ex.stream_id.empty()) && (ev.stream_id != ex.stream_id)) {
                 continue;
             }
-            if (!ex.detail.empty() && ev.detail.find(ex.detail) == std::string::npos) {
+            if ((!ex.detail.empty()) && (ev.detail.find(ex.detail) == std::string::npos)) {
                 continue;
             }
             auto const dt = std::abs(ev.at_ms - ex.at_ms);
@@ -486,7 +486,7 @@ auto run(ToolConfig const& cfg) -> int
         std::print(stderr, "error: --output is short of {} PDU(s) the file refused\n", stats.capture_writes_refused);
     }
 
-    return unmatched == 0 && stats.capture_writes_refused == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+    return (unmatched == 0) && (stats.capture_writes_refused == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 }  // namespace

@@ -149,7 +149,7 @@ void resolve_config(Config& config)
 }  // namespace
 
 int main(int argc, char** argv)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     Config cli;
     auto specs = build_arg_specs(cli);
     auto cli_result = statusbar::config::parse_cli_args(argc, argv, specs, print_usage, "statusbar-gptp-slave");
@@ -178,13 +178,13 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    while (g_running != 0) {
+    while (g_running != 0) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         struct pollfd pfd{};
         pfd.fd = session.poll_fds()[0];
         pfd.events = POLLIN;
         int const ready = ::poll(&pfd, 1, /*timeout_ms*/ 100);
         auto const now = Clock::now();
-        if (ready > 0 && (pfd.revents & POLLIN) != 0) {
+        if ((ready > 0) && ((pfd.revents & POLLIN) != 0)) {
             session.dispatch(pfd.fd, now);
         }
         session.tick(now);

@@ -393,7 +393,7 @@ TEST(gps_tai_bounded, nothing_is_claimed_until_the_filter_has_a_rate)
     SimClocks sim;
     auto const one = fed_typed(sim, 1, GOOD);
     auto const first = one.tai(GptpClock0::from_ns(sim.master_at(0.0)));
-    EXPECT_TRUE(first.has_value() && !first->is_bounded());
+    EXPECT_TRUE(first.has_value() && (!first->is_bounded()));
     EXPECT_FALSE(one.tai(GptpClock0::from_ns(sim.master_at(0.1)))->is_bounded());
 
     auto const two = fed_typed(sim, 2, GOOD);
@@ -420,7 +420,7 @@ TEST(gps_tai_bounded, a_pair_that_cannot_be_held_is_refused_and_changes_nothing)
     SimClocks sim;
     GpsTaiTranslator empty;
     auto const far = empty.add_sample(GptpClock0::from_ns(INT64_MAX), UtcClock::from_ns(-2), GOOD);
-    EXPECT_TRUE(!far.has_value() && (far.error() == std::errc::result_out_of_range));
+    EXPECT_TRUE((!far.has_value()) && (far.error() == std::errc::result_out_of_range));
     EXPECT_FALSE(empty.has_sample());
 
     auto tr = fed_typed(sim, 80, GOOD);

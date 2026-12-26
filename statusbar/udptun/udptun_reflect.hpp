@@ -166,7 +166,7 @@ template <Codec C>
     while (!stop.stop_requested()) {
         pollfd pfd{.fd = udp.get(), .events = POLLIN, .revents = 0};
         int const rv = ::poll(&pfd, 1, /*timeout_ms*/ 100);
-        if (rv < 0 && errno == EINTR) {
+        if ((rv < 0) && (errno == EINTR)) {
             continue;
         }
         if ((pfd.revents & POLLIN) != 0) {

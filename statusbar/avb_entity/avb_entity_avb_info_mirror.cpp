@@ -46,13 +46,13 @@ AvbInfoMirror::AvbInfoMirror(Config config, SendMulticastFn send_multicast, Send
             }
         };
     callbacks.on_aem_timeout = [this](ieee::Eui64 const target, uint16_t cmd) {
-        if (target == config_.target_entity_id && cmd == AEM_COMMAND_READ_DESCRIPTOR) {
+        if ((target == config_.target_entity_id) && (cmd == AEM_COMMAND_READ_DESCRIPTOR)) {
             reading_ = false;  // retried on the next tick
         }
     };
     callbacks.on_unsolicited =
         [this](ieee::Eui64 const target, uint16_t cmd, uint8_t status, std::span<uint8_t const> data, sm::TimePoint /*now*/) {
-            if (target == config_.target_entity_id && cmd == AEM_COMMAND_GET_AVB_INFO && status == AEM_STATUS_SUCCESS) {
+            if ((target == config_.target_entity_id) && (cmd == AEM_COMMAND_GET_AVB_INFO) && (status == AEM_STATUS_SUCCESS)) {
                 handle_avb_info(data);
             }
         };
@@ -113,14 +113,14 @@ void AvbInfoMirror::tick(sm::TimePoint const now)
     }
     // One descriptor read in flight at a time, index 0 upward until the
     // target says NO_SUCH_DESCRIPTOR (or the table is full).
-    if (!descriptors_done_ && !reading_) {
+    if ((!descriptors_done_) && (!reading_)) {
         if (next_read_index_ >= MAX_INTERFACES) {
             descriptors_done_ = true;
         } else if (controller_.read_descriptor(config_.target_entity_id, DESCRIPTOR_AVB_INTERFACE, next_read_index_, now)) {
             reading_ = true;
         }
     }
-    if (descriptors_done_ && !registered_) {
+    if (descriptors_done_ && (!registered_)) {
         if (controller_.register_unsolicited(config_.target_entity_id, {}, now)) {
             registered_ = true;
         }
@@ -180,19 +180,19 @@ void AvbInfoMirror::handle_response(
 {
     if (cmd == AEM_COMMAND_READ_DESCRIPTOR) {
         handle_read_descriptor(sent, status, data);
-    } else if (cmd == AEM_COMMAND_GET_AVB_INFO && status == AEM_STATUS_SUCCESS) {
+    } else if ((cmd == AEM_COMMAND_GET_AVB_INFO) && (status == AEM_STATUS_SUCCESS)) {
         handle_avb_info(data);
     }
 }
 
 void AvbInfoMirror::handle_read_descriptor(std::span<uint8_t const> sent, uint8_t const status, std::span<uint8_t const> data)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (sent.size() < AemReadDescriptorCommandPayload::LENGTH) {
         return;
     }
     AemReadDescriptorCommandPayload request{};
     span_load(request, sent.first(AemReadDescriptorCommandPayload::LENGTH));
-    if (request.descriptor_type.get() != DESCRIPTOR_AVB_INTERFACE || request.descriptor_index.get() != next_read_index_) {
+    if ((request.descriptor_type.get() != DESCRIPTOR_AVB_INTERFACE) || (request.descriptor_index.get() != next_read_index_)) {
         return;
     }
     reading_ = false;
@@ -218,7 +218,7 @@ void AvbInfoMirror::handle_read_descriptor(std::span<uint8_t const> sent, uint8_
 }
 
 void AvbInfoMirror::handle_avb_info(std::span<uint8_t const> data)
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (data.size() < AemAvbInfoPayload::LENGTH) {
         return;
     }
@@ -235,7 +235,7 @@ void AvbInfoMirror::handle_avb_info(std::span<uint8_t const> data)
     size_t const count = std::min<size_t>(p.msrp_mappings_count.get(), nanoavb::AvbInfo::MAX_MSRP_MAPPINGS);
     for (size_t i = 0; i < count; ++i) {
         auto const at = AemAvbInfoPayload::LENGTH + (i * 4);
-        if (at + 4 > data.size()) {
+        if ((at + 4) > data.size()) {
             break;
         }
         info.msrp_mappings.push_back(
@@ -247,13 +247,13 @@ void AvbInfoMirror::handle_avb_info(std::span<uint8_t const> data)
     bool changed = !iface.info.has_value();
     if (!changed) {
         auto const& old = *iface.info;
-        changed = old.gptp_grandmaster_id != info.gptp_grandmaster_id || old.propagation_delay != info.propagation_delay ||
-            old.gptp_domain_number != info.gptp_domain_number || old.flags != info.flags ||
-            old.msrp_mappings.size() != info.msrp_mappings.size();
-        for (size_t i = 0; !changed && i < info.msrp_mappings.size(); ++i) {
-            changed = old.msrp_mappings[i].traffic_class != info.msrp_mappings[i].traffic_class ||
-                old.msrp_mappings[i].priority != info.msrp_mappings[i].priority ||
-                old.msrp_mappings[i].vlan_id != info.msrp_mappings[i].vlan_id;
+        changed = (old.gptp_grandmaster_id != info.gptp_grandmaster_id) || (old.propagation_delay != info.propagation_delay) ||
+            (old.gptp_domain_number != info.gptp_domain_number) || (old.flags != info.flags) ||
+            (old.msrp_mappings.size() != info.msrp_mappings.size());
+        for (size_t i = 0; (!changed) && (i < info.msrp_mappings.size()); ++i) {
+            changed = (old.msrp_mappings[i].traffic_class != info.msrp_mappings[i].traffic_class) ||
+                (old.msrp_mappings[i].priority != info.msrp_mappings[i].priority) ||
+                (old.msrp_mappings[i].vlan_id != info.msrp_mappings[i].vlan_id);
         }
     }
     iface.info = info;
@@ -285,7 +285,7 @@ void AvbInfoMirrorPort::on_ready(int64_t const now_ns)
     ieee::Eui48 dest_mac{};
     while (true) {
         auto const result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-        if (!result || *result <= 0) {
+        if ((!result) || (*result <= 0)) {
             break;
         }
         mirror_.receive_frame(src_mac, {payload_buf_.data(), static_cast<size_t>(*result)}, reactor_time(now_ns));

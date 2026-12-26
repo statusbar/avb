@@ -22,25 +22,25 @@ static_assert(timespec_to_ns(0, 0) == 0);
 static_assert(timespec_to_ns(1, 0) == 1'000'000'000LL);
 static_assert(timespec_to_ns(0, 1) == 1);
 static_assert(timespec_to_ns(1, 500'000'000) == 1'500'000'000LL);
-static_assert(timespec_to_ns(86400, 123456789) == 86400LL * 1'000'000'000LL + 123456789LL);
+static_assert(timespec_to_ns(86400, 123456789) == (86400LL * 1'000'000'000LL + 123456789LL));
 
 // ns_to_timespec() - constexpr verification via lambda
 static_assert([]() constexpr {
     int64_t sec = 0, nsec = 0;
     ns_to_timespec(0, sec, nsec);
-    return sec == 0 && nsec == 0;
+    return (sec == 0) && (nsec == 0);
 }());
 
 static_assert([]() constexpr {
     int64_t sec = 0, nsec = 0;
     ns_to_timespec(1'500'000'000LL, sec, nsec);
-    return sec == 1 && nsec == 500'000'000;
+    return (sec == 1) && (nsec == 500'000'000);
 }());
 
 static_assert([]() constexpr {
     int64_t sec = 0, nsec = 0;
     ns_to_timespec(-500'000'000LL, sec, nsec);
-    return sec == -1 && nsec == 500'000'000;
+    return (sec == -1) && (nsec == 500'000'000);
 }());
 
 // timespec roundtrip - constexpr verification
@@ -54,20 +54,20 @@ static_assert([]() constexpr {
 // FixedPointSlope - constexpr verification
 static_assert([]() constexpr {
     auto slope = FixedPointSlope::from_double(1.0);
-    return slope.numerator == 1'000'000 && slope.denominator == 1'000'000;
+    return (slope.numerator == 1'000'000) && (slope.denominator == 1'000'000);
 }());
 
 static_assert([]() constexpr {
     auto slope = FixedPointSlope::from_double(1.000001);
     // 1.000001 * 1000000 = 1000001
-    return slope.numerator == 1'000'001 && slope.denominator == 1'000'000;
+    return (slope.numerator == 1'000'001) && (slope.denominator == 1'000'000);
 }());
 
 static_assert([]() constexpr {
     FixedPointSlope slope{999'989, 1'000'000};  // ~-11 ppm
     double d = slope.to_double();
     // Can't compare doubles directly in constexpr, but we can check it compiles
-    return d > 0.99 && d < 1.01;
+    return (d > 0.99) && (d < 1.01);
 }());
 
 // Default constants
@@ -217,8 +217,8 @@ TEST(ptpclient_fit, fit_clamps_rate_high)
 
     EXPECT_TRUE(result.valid);
     // Rate should be clamped to 1.0002 (200 ppm)
-    EXPECT_TRUE(result.slope <= 1.0002 + 1e-9);
-    EXPECT_TRUE(result.slope >= 1.0 - 1e-9);
+    EXPECT_TRUE(result.slope <= (1.0002 + 1e-9));
+    EXPECT_TRUE(result.slope >= (1.0 - 1e-9));
 }
 
 TEST(ptpclient_fit, fit_clamps_rate_low)
@@ -236,8 +236,8 @@ TEST(ptpclient_fit, fit_clamps_rate_low)
 
     EXPECT_TRUE(result.valid);
     // Rate should be clamped to 0.9998 (200 ppm slow)
-    EXPECT_TRUE(result.slope >= 0.9998 - 1e-9);
-    EXPECT_TRUE(result.slope <= 1.0 + 1e-9);
+    EXPECT_TRUE(result.slope >= (0.9998 - 1e-9));
+    EXPECT_TRUE(result.slope <= (1.0 + 1e-9));
 }
 
 TEST(ptpclient_fit, fit_with_noise)
@@ -470,7 +470,7 @@ TEST(ptpclient_timer, reset_stats_starts_the_statistics_afresh)
     timer.reset_stats();  // not running: nothing to reset, and nothing breaks
     EXPECT_EQ(timer.stats().error.count, int64_t{0});
     EXPECT_EQ(timer.wake_headroom().count, int64_t{0});
-    EXPECT_TRUE(timer.missed_cycles() == 0 && timer.recovery_count() == 0);
+    EXPECT_TRUE((timer.missed_cycles() == 0) && (timer.recovery_count() == 0));
 }
 
 //

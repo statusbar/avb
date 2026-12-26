@@ -40,7 +40,7 @@ constexpr int64_t LATE_LIMIT = MS / 10;
 TEST(avb_entity_start_gate, holds_until_gptp_is_live)
 {
     auto g = gate();
-    for (int64_t t = 0; t < 10'000 * MS; t += 500 * MS) {
+    for (int64_t t = 0; t < (10'000 * MS); t += 500 * MS) {
         EXPECT_EQ(g.action(t, std::nullopt), PacketAction::hold);
         EXPECT_EQ(g.action(t, 0), PacketAction::hold);
     }

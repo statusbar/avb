@@ -580,7 +580,7 @@ struct Am824Pdu
 
     /// Check if this is a valid AM824 packet
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         // Check subtype
         if (stream_header.subtype != AvtpSubtype::iec_61883_iidc) {
             return false;
@@ -611,7 +611,7 @@ struct Am824Pdu
         // source packet; FN != 0 splits a source packet across CIPs), which the flat
         // audio_payload_length()/sample_count() model here cannot parse. Reject
         // rather than silently misinterpret the payload.
-        if (cip_header.sph() || cip_header.fn() != 0) {
+        if (cip_header.sph() || (cip_header.fn() != 0)) {
             return false;
         }
         // Check channel count

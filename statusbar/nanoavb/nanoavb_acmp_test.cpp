@@ -739,7 +739,7 @@ TEST(nanoavb_acmp_listener, a_connect_for_the_source_a_sink_is_on_is_asked_of_th
     EXPECT_TRUE(talker_answers(ACMP_STATUS_TALKER_NO_BANDWIDTH));
 
     EXPECT_EQ(handed_streams.size(), size_t{2});  // the connect and its SUCCESS repeat, not the refusal
-    EXPECT_TRUE(handed_streams.size() == 2 && handed_streams[1] == handed_streams[0]);
+    EXPECT_TRUE((handed_streams.size() == 2) && (handed_streams[1] == handed_streams[0]));
     EXPECT_EQ(disconnects, size_t{0});
     EXPECT_TRUE(listener.is_connected(0));
 }
@@ -926,14 +926,14 @@ TEST(nanoavb_acmp_listener, fast_connect_goals_take_turns_so_an_absent_talker_ho
                 answer_present(commands[handled], now);
             }
         }
-        if (connected_at_tick < 0 && listener.is_connected(1)) {
+        if ((connected_at_tick < 0) && listener.is_connected(1)) {
             connected_at_tick = tick;
         }
         now += std::chrono::milliseconds{100};
     }
 
     // Connected once the absent talker's exchange gave way: about 4 s, well within 6 s.
-    EXPECT_TRUE(connected_at_tick >= 0 && connected_at_tick <= 60);
+    EXPECT_TRUE((connected_at_tick >= 0) && (connected_at_tick <= 60));
     EXPECT_TRUE(listener.is_connected(1));
     EXPECT_FALSE(listener.is_connected(0));
     // And the absent talker is still asked in its turns: more than its first exchange's two commands.

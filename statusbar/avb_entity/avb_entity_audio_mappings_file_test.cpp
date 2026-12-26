@@ -57,9 +57,9 @@ TEST(audio_mappings_file, what_was_written_is_read_back_a_port_with_no_mapping_t
     auto const back = parse_audio_mappings(serialize_audio_mappings(saved));
     EXPECT_TRUE(back.has_value());
     EXPECT_EQ(back->size(), size_t{2});
-    EXPECT_TRUE(back->at(0).port_type == DESCRIPTOR_STREAM_PORT_INPUT && back->at(0).port_index == 0);
+    EXPECT_TRUE((back->at(0).port_type == DESCRIPTOR_STREAM_PORT_INPUT) && (back->at(0).port_index == 0));
     EXPECT_TRUE(back->at(0).mappings == saved[0].mappings);
-    EXPECT_TRUE(back->at(1).port_type == DESCRIPTOR_STREAM_PORT_OUTPUT && back->at(1).mappings.empty());
+    EXPECT_TRUE((back->at(1).port_type == DESCRIPTOR_STREAM_PORT_OUTPUT) && back->at(1).mappings.empty());
 
     auto const none = parse_audio_mappings("# no port has saved mappings\nstatusbar-audio-mappings v1\n\n");
     EXPECT_TRUE(none.has_value() && none->empty());

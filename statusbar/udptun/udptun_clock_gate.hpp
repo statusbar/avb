@@ -113,7 +113,7 @@ class ClockGate
         link_verdict_ = config_.has_link ? link_.judge(link, now) : NOTHING_TO_JUDGE;
         utc_verdict_ = config_.tracks_utc ? utc_.judge(utc, now) : NOTHING_TO_JUDGE;
         link_age_ = link.age(now);
-        usable_ = link_verdict_.usable && (!enforces_utc() || utc_verdict_.usable);
+        usable_ = link_verdict_.usable && ((!enforces_utc()) || utc_verdict_.usable);
         return usable_;
     }
 
@@ -166,7 +166,7 @@ class ClockGate
         return accuracy == realtime::UNBOUNDED_ACCURACY ? ClockReport::UNBOUNDED : accuracy.count();
     }
 
-    [[nodiscard]] auto enforces_utc() const noexcept -> bool { return config_.tracks_utc && config_.max_utc_error_ns > 0; }
+    [[nodiscard]] auto enforces_utc() const noexcept -> bool { return config_.tracks_utc && (config_.max_utc_error_ns > 0); }
 
     Config config_{};
     realtime::AccuracyLimit link_{};

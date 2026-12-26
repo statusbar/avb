@@ -124,11 +124,11 @@ TEST(acf, walker_visits_every_message)
     EXPECT_FALSE(walker.done());
 
     auto const a = walker.next();
-    EXPECT_TRUE(a.has_value() && a->msg_type() == AcfMsgType::gpc && a->message.size() == 12U);
+    EXPECT_TRUE(a.has_value() && (a->msg_type() == AcfMsgType::gpc) && (a->message.size() == 12U));
     auto const b = walker.next();
-    EXPECT_TRUE(b.has_value() && b->msg_type() == AcfMsgType::user_first && b->message.size() == 4U);
+    EXPECT_TRUE(b.has_value() && (b->msg_type() == AcfMsgType::user_first) && (b->message.size() == 4U));
     auto const c = walker.next();
-    EXPECT_TRUE(c.has_value() && c->msg_type() == AcfMsgType::serial && c->message.size() == 8U);
+    EXPECT_TRUE(c.has_value() && (c->msg_type() == AcfMsgType::serial) && (c->message.size() == 8U));
     EXPECT_EQ(c->after_header()[5], 0xCCU);
 
     EXPECT_FALSE(walker.next().has_value());
@@ -171,7 +171,7 @@ TEST(acf, next_plain_yields_trailers_as_messages)
     AcfMessageWalker walker{std::span<uint8_t const>(buf)};
     EXPECT_TRUE(walker.next().has_value());
     auto const trailer = walker.next();
-    EXPECT_TRUE(trailer.has_value() && trailer->msg_type() == AcfMsgType::checksum);
+    EXPECT_TRUE(trailer.has_value() && (trailer->msg_type() == AcfMsgType::checksum));
     EXPECT_FALSE(walker.next().has_value());
 }
 
@@ -192,8 +192,8 @@ TEST(acf, next_verified_checksum)
         EXPECT_TRUE(first->ok());
         // The trailer was consumed; the SERIAL message follows with no trailer.
         auto const second = walker.next_verified();
-        EXPECT_TRUE(second.has_value() && second->message.msg_type() == AcfMsgType::serial);
-        EXPECT_TRUE(second->trailer == AcfTrailerStatus::none && second->ok());
+        EXPECT_TRUE(second.has_value() && (second->message.msg_type() == AcfMsgType::serial));
+        EXPECT_TRUE((second->trailer == AcfTrailerStatus::none) && second->ok());
         EXPECT_FALSE(walker.next_verified().has_value());
     }
     {
@@ -206,7 +206,7 @@ TEST(acf, next_verified_checksum)
         EXPECT_FALSE(first->ok());
         // Both the message and its trailer were skipped.
         auto const second = walker.next_verified();
-        EXPECT_TRUE(second.has_value() && second->message.msg_type() == AcfMsgType::serial);
+        EXPECT_TRUE(second.has_value() && (second->message.msg_type() == AcfMsgType::serial));
     }
     {
         // A Checksum message with the wrong length is a malformed trailer.

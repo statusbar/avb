@@ -614,7 +614,7 @@ TEST(mrp_timer_scheduler, the_leavealltimer_runs_ten_to_fifteen_seconds)
     for (int i = 0; i < 200; ++i) {
         ts.arm_leaveall(now);
         auto const wait = ts.next_deadline() - now;
-        EXPECT_TRUE(wait >= std::chrono::milliseconds(10000) && wait < std::chrono::milliseconds(15000));
+        EXPECT_TRUE((wait >= std::chrono::milliseconds(10000)) && (wait < std::chrono::milliseconds(15000)));
         now += std::chrono::seconds(20);
         (void)ts.tick(now);
     }
@@ -632,13 +632,13 @@ TEST(mrp_timer_scheduler, the_leavealltimer_draws_spread_over_its_range)
         for (int i = 0; i < 2000; ++i) {
             ts.arm_leaveall(now);
             auto const wait = std::chrono::duration_cast<std::chrono::milliseconds>(ts.next_deadline() - now);
-            EXPECT_TRUE(wait >= config.leave_all_time_min && wait < config.leave_all_time_max);
+            EXPECT_TRUE((wait >= config.leave_all_time_min) && (wait < config.leave_all_time_max));
             lo = std::min(lo, wait);
             hi = std::max(hi, wait);
         }
         auto const tenth = (config.leave_all_time_max - config.leave_all_time_min) / 10;
-        EXPECT_TRUE(lo < config.leave_all_time_min + tenth);
-        EXPECT_TRUE(hi >= config.leave_all_time_max - tenth);
+        EXPECT_TRUE(lo < (config.leave_all_time_min + tenth));
+        EXPECT_TRUE(hi >= (config.leave_all_time_max - tenth));
     };
     spread(TimerConfig{});
     TimerConfig configured{};

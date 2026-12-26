@@ -183,7 +183,7 @@ class Network
     void run(std::chrono::milliseconds const length)
     {
         for (auto const end = now + length; now < end; now += milliseconds{10}) {
-            if (now.time_since_epoch() % seconds{1} == TimePoint::duration::zero()) {
+            if ((now.time_since_epoch() % seconds{1}) == TimePoint::duration::zero()) {
                 talker.announce(talker_gm, now);
                 listener.announce(listener_gm, now);
             }
@@ -205,7 +205,7 @@ class Network
     auto time_to_settle(std::chrono::milliseconds const limit) -> std::optional<std::chrono::milliseconds>
     {
         auto const from = now;
-        while (!listener.sink().is_settled() && ((now - from) < limit)) {
+        while ((!listener.sink().is_settled()) && ((now - from) < limit)) {
             run(milliseconds{10});
         }
         return listener.sink().is_settled() ? std::optional{std::chrono::duration_cast<milliseconds>(now - from)} : std::nullopt;

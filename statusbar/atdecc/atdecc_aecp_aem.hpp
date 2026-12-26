@@ -352,7 +352,7 @@ struct AemDu
         }
         // Check message type is AEM command or response (0-1)
         uint8_t const mt = message_type();
-        return mt == AECP_MESSAGE_TYPE_AEM_COMMAND || mt == AECP_MESSAGE_TYPE_AEM_RESPONSE;
+        return (mt == AECP_MESSAGE_TYPE_AEM_COMMAND) || (mt == AECP_MESSAGE_TYPE_AEM_RESPONSE);
     }
 };
 
@@ -397,7 +397,7 @@ class AemCommandTracker
     /// Process a received AEM response. Returns the tracking result.
     auto receive_response(uint8_t status, uint16_t sequence_id, TimePoint now) noexcept -> Result
     {
-        if (!active_ || sequence_id != sequence_id_) {
+        if ((!active_) || (sequence_id != sequence_id_)) {
             return Result::Complete;  // Not our command
         }
 
@@ -411,7 +411,7 @@ class AemCommandTracker
     }
 
     /// Check if the tracked command has timed out
-    [[nodiscard]] auto check_timeout(TimePoint now) const noexcept -> bool { return active_ && now >= deadline_; }
+    [[nodiscard]] auto check_timeout(TimePoint now) const noexcept -> bool { return active_ && (now >= deadline_); }
 
     /// Cancel tracking
     void cancel() noexcept { active_ = false; }
@@ -460,7 +460,7 @@ struct PendingAemCommand
     }
 
     /// Check if it's time to send another IN_PROGRESS response
-    [[nodiscard]] auto needs_in_progress(TimePoint now) const noexcept -> bool { return active && now >= next_in_progress; }
+    [[nodiscard]] auto needs_in_progress(TimePoint now) const noexcept -> bool { return active && (now >= next_in_progress); }
 
     /// Mark that an IN_PROGRESS response was sent
     void sent_in_progress(TimePoint now) noexcept

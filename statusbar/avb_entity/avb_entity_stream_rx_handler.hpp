@@ -70,7 +70,10 @@ class StreamRxHandler : public net::Pollable
     /// owns the handler retires it rather than keeping it against a closed
     /// port - or against the port's next open, which gets a handler of its
     /// own and would otherwise be drained twice.
-    [[nodiscard]] auto finished() const noexcept -> bool override { return !port_.valid() || port_.generation() != generation_; }
+    [[nodiscard]] auto finished() const noexcept -> bool override
+    {
+        return (!port_.valid()) || (port_.generation() != generation_);
+    }
 
   private:
     StreamPort& port_;

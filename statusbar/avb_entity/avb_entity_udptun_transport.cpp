@@ -118,7 +118,7 @@ auto UdptunTransport::bind_shared_socket() -> bool
 
 auto UdptunTransport::open_shared_socket() -> bool
 {
-    if (!resolve_shared_peer() || !make_shared_socket() || !bind_shared_socket()) {
+    if ((!resolve_shared_peer()) || (!make_shared_socket()) || (!bind_shared_socket())) {
         return false;
     }
     shared_socket_ = true;
@@ -182,7 +182,7 @@ auto UdptunTransport::start_punch_worker() -> bool
     if (config_.udptun_rendezvous_server.empty()) {
         return false;
     }
-    if (!config_.udptun_enable && !config_.udptun_egress) {
+    if ((!config_.udptun_enable) && (!config_.udptun_egress)) {
         if (ctl_log_) {
             ctl_log_->error("udptun: punch: rendezvous set but neither enable nor egress -- skipping");
         }
@@ -327,7 +327,7 @@ void UdptunTransport::stage_and_hold(
         "punch: paired (window {}) peer={} -- handing socket to media thread", window, logging::embed<48>(peer.to_string()));
     // Hold while the tunnel is up; the media thread sets punch_retry_
     // if RX never starts or a live stream stalls, prompting a fresh punch.
-    while (punch_run_.load() && !punch_retry_.load()) {
+    while (punch_run_.load() && (!punch_retry_.load())) {
         std::this_thread::sleep_for(PUNCH_HOLD_NAP);
     }
     punch_retry_.publish(false);
@@ -428,7 +428,7 @@ void UdptunTransport::repunch_if_gone(TunnelInstant const now)
     // Only the STUN tunnel tears down + re-punches when the peer is gone; DIRECT-SHARED
     // has no worker to re-punch, and its keepalive keeps the pinhole warm so it
     // re-converges on its own when the peer comes back.
-    if (stale || (watch_.dead(now) && !direct_shared_mode_)) {
+    if (stale || (watch_.dead(now) && (!direct_shared_mode_))) {
         teardown_for_repunch();
     }
 }
@@ -438,10 +438,10 @@ void UdptunTransport::service(TunnelInstant const now)
     install_staged(now);
     // A direct shared socket is up from its bind and has no hand-off: its watch starts at the
     // first wake, with the peer taken as heard, so there is no first datagram to wait for.
-    if (direct_shared_mode_ && !watch_.installed() && (fd_.get() >= 0)) {
+    if (direct_shared_mode_ && (!watch_.installed()) && (fd_.get() >= 0)) {
         watch_.install(now, telemetry_.any_rx().load(), /*heard=*/true);
     }
-    if (!watch_.installed() || (fd_.get() < 0)) {
+    if ((!watch_.installed()) || (fd_.get() < 0)) {
         return;  // no active tunnel socket
     }
     send_keepalive_if_due(now);

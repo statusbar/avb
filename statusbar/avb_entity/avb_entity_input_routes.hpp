@@ -51,7 +51,8 @@ using PortMappings = sg14::inplace_vector<nanoavb::DynamicAudioMapping, MAX_ROUT
     std::span<uint16_t const> const cluster_channels, nanoavb::DynamicAudioMapping const& mapping) noexcept
     -> std::optional<uint32_t>
 {
-    if (mapping.cluster_offset >= cluster_channels.size() || mapping.cluster_channel >= cluster_channels[mapping.cluster_offset]) {
+    if ((mapping.cluster_offset >= cluster_channels.size()) ||
+        (mapping.cluster_channel >= cluster_channels[mapping.cluster_offset])) {
         return std::nullopt;
     }
     uint32_t ordinal = mapping.cluster_channel;
@@ -72,8 +73,8 @@ using PortMappings = sg14::inplace_vector<nanoavb::DynamicAudioMapping, MAX_ROUT
     auto sources = no_channel_sources();
     for (auto const& mapping : mappings) {
         auto const ordinal = cluster_channel_ordinal(cluster_channels, mapping);
-        bool const routed = ordinal.has_value() && *ordinal < sources.size() && mapping.stream_channel < NO_SOURCE_CHANNEL;
-        if (routed && mapping.stream_index == stream_index) {
+        bool const routed = ordinal.has_value() && (*ordinal < sources.size()) && (mapping.stream_channel < NO_SOURCE_CHANNEL);
+        if (routed && (mapping.stream_index == stream_index)) {
             sources[*ordinal] = static_cast<uint8_t>(mapping.stream_channel);
         }
     }
@@ -84,7 +85,7 @@ using PortMappings = sg14::inplace_vector<nanoavb::DynamicAudioMapping, MAX_ROUT
 /// from channel k.
 [[nodiscard]] constexpr auto sources_in_order(InputChannelSources const& sources, size_t const channels) noexcept -> bool
 {
-    for (size_t k = 0; k < channels && k < sources.size(); ++k) {
+    for (size_t k = 0; (k < channels) && (k < sources.size()); ++k) {
         if (sources[k] != k) {
             return false;
         }
@@ -102,7 +103,7 @@ using PortMappings = sg14::inplace_vector<nanoavb::DynamicAudioMapping, MAX_ROUT
     PortMappings mappings{};
     uint16_t next_channel = 0;
     for (uint16_t offset = 0; offset < cluster_channels.size(); ++offset) {
-        for (uint16_t channel = 0; channel < cluster_channels[offset] && next_channel < stream_channels; ++channel) {
+        for (uint16_t channel = 0; (channel < cluster_channels[offset]) && (next_channel < stream_channels); ++channel) {
             (void)mappings.try_push_back(
                 {.stream_index = stream_index,
                  .stream_channel = next_channel++,
@@ -116,7 +117,7 @@ using PortMappings = sg14::inplace_vector<nanoavb::DynamicAudioMapping, MAX_ROUT
 /// One frame of @p channels samples of @p silence into @p frame.
 constexpr void fill_silent_frame(std::span<uint8_t> const frame, std::span<uint8_t const> const silence) noexcept
 {
-    for (size_t at = 0; at + silence.size() <= frame.size(); at += silence.size()) {
+    for (size_t at = 0; (at + silence.size()) <= frame.size(); at += silence.size()) {
         std::ranges::copy(silence, frame.begin() + static_cast<std::ptrdiff_t>(at));
     }
 }
@@ -133,7 +134,7 @@ constexpr void route_frame(
     size_t const sample = silence.size();
     fill_silent_frame(to, silence);
     for (size_t k = 0; k < sources.size(); ++k) {
-        if ((size_t{sources[k]} + 1) * sample <= from.size()) {
+        if (((size_t{sources[k]} + 1) * sample) <= from.size()) {
             std::ranges::copy(from.subspan(sources[k] * sample, sample), to.begin() + static_cast<std::ptrdiff_t>(k * sample));
         }
     }
@@ -142,7 +143,7 @@ constexpr void route_frame(
 /// How many frames of @p frame octets @p octets are; 0 when they are not whole frames.
 [[nodiscard]] constexpr auto whole_frames(size_t const octets, size_t const frame) noexcept -> size_t
 {
-    return frame != 0 && octets % frame == 0 ? octets / frame : 0;
+    return (frame != 0) && ((octets % frame) == 0) ? octets / frame : 0;
 }
 
 /// The raw frames of one AVTPDU as the channels of the input: @p audio holds frames of
@@ -161,7 +162,7 @@ constexpr void route_frame(
     size_t const frame_in = silence.size() * carried;
     size_t const frame_out = silence.size() * sources.size();
     size_t const frames = whole_frames(audio.size(), frame_in);
-    if (frames == 0 || frames * frame_out > out.size()) {
+    if ((frames == 0) || ((frames * frame_out) > out.size())) {
         return 0;
     }
     for (size_t f = 0; f < frames; ++f) {
@@ -178,7 +179,7 @@ constexpr void route_frame(
     std::optional<uint16_t> const peer = std::nullopt) noexcept -> bool
 {
     return std::ranges::all_of(mappings, [stream_index, peer](auto const& mapping) {
-        return mapping.stream_index == stream_index || mapping.stream_index == peer;
+        return (mapping.stream_index == stream_index) || (mapping.stream_index == peer);
     });
 }
 

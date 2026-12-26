@@ -82,14 +82,14 @@ namespace {
 {
     auto const& servo = params.servo;
     bool const past = params.restep_threshold_ns >= std::max(servo.first_step_threshold_ns, servo.unlock_threshold_ns);
-    return params.restep_threshold_ns == 0 || (servo.first_step_threshold_ns > 0 && past);
+    return (params.restep_threshold_ns == 0) || ((servo.first_step_threshold_ns > 0) && past);
 }
 
 }  // namespace
 
 auto PhcFollower::create(PhcFollowerParams const& params, std::unique_ptr<PhcFollowerPort> port) -> StatusValue<PhcFollower>
 {
-    if (port == nullptr || params.restep_threshold_ns < 0 || params.restep_count < 1 || !restep_settles(params)) {
+    if ((port == nullptr) || (params.restep_threshold_ns < 0) || (params.restep_count < 1) || (!restep_settles(params))) {
         return failure(std::errc::invalid_argument);
     }
     auto clamped = params;
@@ -126,9 +126,9 @@ auto PhcFollower::state() const noexcept -> PhcServoState
 
 auto PhcFollower::held(int64_t const error_ns) noexcept -> Restep
 {
-    bool const watched = params_.restep_threshold_ns != 0 && servo_.estimated() && refused_steps_ < 2;
-    over_ = watched && std::abs(error_ns) > params_.restep_threshold_ns ? over_ + 1 : 0;
-    return Restep{.hold = over_ > 0 && over_ < params_.restep_count, .restart = over_ >= params_.restep_count};
+    bool const watched = (params_.restep_threshold_ns != 0) && servo_.estimated() && (refused_steps_ < 2);
+    over_ = watched && (std::abs(error_ns) > params_.restep_threshold_ns) ? over_ + 1 : 0;
+    return Restep{.hold = (over_ > 0) && (over_ < params_.restep_count), .restart = over_ >= params_.restep_count};
 }
 
 auto PhcFollower::rate_allowed(double const rate_ppb) const noexcept -> bool

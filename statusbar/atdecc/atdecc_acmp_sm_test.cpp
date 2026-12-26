@@ -1190,8 +1190,8 @@ struct ConnectedSink
     [[nodiscard]] auto holds_the_old_connection() -> bool
     {
         auto const* stream = ctx.get_stream(0);
-        return stream->connected && stream->talker_entity_id == TALKER_ID && stream->talker_unique_id == 0 &&
-            stream->stream_id == OLD_STREAM && stream->stream_dest_mac == OLD_MAC && stream->stream_vlan_id == OLD_VLAN;
+        return stream->connected && (stream->talker_entity_id == TALKER_ID) && (stream->talker_unique_id == 0) &&
+            (stream->stream_id == OLD_STREAM) && (stream->stream_dest_mac == OLD_MAC) && (stream->stream_vlan_id == OLD_VLAN);
     }
 };
 

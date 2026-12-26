@@ -205,14 +205,14 @@ class PduMessageWriter
     [[nodiscard]] auto vector_fits(
         bool const leave_all, size_t const number_of_values, size_t const first_value_size) const noexcept -> Status
     {
-        bool const allowed = number_of_values <= VECTOR_HEADER_NUMBER_OF_VALUES_MASK && (leave_all || number_of_values != 0);
-        if (!allowed || first_value_size != first_value_length_) {
+        bool const allowed = (number_of_values <= VECTOR_HEADER_NUMBER_OF_VALUES_MASK) && (leave_all || (number_of_values != 0));
+        if ((!allowed) || (first_value_size != first_value_length_)) {
             return failure(std::errc::invalid_argument);
         }
         size_t const length = vector_length(number_of_values);
         size_t const list_length = out_.size() - list_begin_ + length + detail_pdu_writer::END_MARK_LENGTH;
-        bool const room = open_ && length + (2 * detail_pdu_writer::END_MARK_LENGTH) <= out_.available_space();
-        return room && list_length <= detail_pdu_writer::MAX_LIST_LENGTH ? success() : failure(BufferError::insufficient_space);
+        bool const room = open_ && ((length + (2 * detail_pdu_writer::END_MARK_LENGTH)) <= out_.available_space());
+        return room && (list_length <= detail_pdu_writer::MAX_LIST_LENGTH) ? success() : failure(BufferError::insufficient_space);
     }
 
     void put_vector_head(bool const leave_all, size_t const number_of_values, std::span<uint8_t const> const first_value) noexcept
@@ -262,7 +262,7 @@ class PduWriter
         size_t const begin = out_.size();
         PduMessageWriter vectors = open_message(attribute_type);
         Status const wrote = std::forward<Body>(body)(vectors);
-        if (!wrote || vectors.vector_count() == 0) {
+        if ((!wrote) || (vectors.vector_count() == 0)) {
             detail_pdu_writer::cut_back(out_, begin);
             return wrote ? PduMessageWrite::Empty : PduMessageWrite::Dropped;
         }
@@ -299,9 +299,9 @@ class PduWriter
     [[nodiscard]] auto open_message(uint8_t const attribute_type) noexcept -> PduMessageWriter
     {
         size_t const first_value_length = format_.first_value_length(attribute_type);
-        bool const four_packed = format_.four_packed_type != 0 && attribute_type == format_.four_packed_type;
-        bool const room = header_length() + (2 * detail_pdu_writer::END_MARK_LENGTH) <= out_.available_space();
-        bool const open = first_value_length != 0 && room;
+        bool const four_packed = (format_.four_packed_type != 0) && (attribute_type == format_.four_packed_type);
+        bool const room = (header_length() + (2 * detail_pdu_writer::END_MARK_LENGTH)) <= out_.available_space();
+        bool const open = (first_value_length != 0) && room;
         if (open) {
             put_header(attribute_type, static_cast<uint8_t>(first_value_length));
         }
@@ -345,7 +345,7 @@ template <class Body>
 [[nodiscard]] auto write_pdu(MutableBuffer& out, PduFormat const& format, Body&& body) -> std::span<uint8_t const>
 {
     out.rewind();
-    if (out.available_space() < sizeof(octet_t) + detail_pdu_writer::END_MARK_LENGTH) {
+    if (out.available_space() < (sizeof(octet_t) + detail_pdu_writer::END_MARK_LENGTH)) {
         return out.get_span();
     }
     detail_pdu_writer::put(out, octet_t{PROTOCOL_VERSION});

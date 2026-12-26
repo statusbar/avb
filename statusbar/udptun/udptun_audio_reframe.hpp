@@ -68,8 +68,8 @@ class AudioReframer
         , frame_bytes_{static_cast<size_t>(cfg.channels) * cfg.bytes_per_sample}
         , packet_bytes_{static_cast<size_t>(cfg.frames_per_packet) * frame_bytes_}
     {
-        STATUSBAR_ASSERT(cfg_.channels > 0 && cfg_.frames_per_packet > 0 && cfg_.bytes_per_sample > 0);
-        STATUSBAR_ASSERT(packet_bytes_ <= MaxPacketBytes && "AudioReframer: packet exceeds MaxPacketBytes");
+        STATUSBAR_ASSERT((cfg_.channels > 0) && (cfg_.frames_per_packet > 0) && (cfg_.bytes_per_sample > 0));
+        STATUSBAR_ASSERT((packet_bytes_ <= MaxPacketBytes) && "AudioReframer: packet exceeds MaxPacketBytes");
     }
 
     [[nodiscard]] auto frame_bytes() const noexcept -> size_t { return frame_bytes_; }

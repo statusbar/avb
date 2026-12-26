@@ -1143,7 +1143,7 @@ TEST(controller_app_text, n_names_the_talker_stream_under_the_cursor)
 
     app.handle_key('n');
     EXPECT_TRUE(app.mode() == ControllerMode::TextEntry);
-    EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->kind == TextEntryKind::StreamName);
+    EXPECT_TRUE((app.text_entry() != nullptr) && (app.text_entry()->kind == TextEntryKind::StreamName));
     EXPECT_TRUE(app.status_message().find("Name of Talker A output 0") != std::string_view::npos);
     type(app, "Keys L");
     EXPECT_TRUE(app.status_message().ends_with(": Keys L_"));
@@ -1181,7 +1181,7 @@ TEST(controller_app_text, capital_n_names_the_entity_of_the_stream_under_the_cur
     ControllerTuiApp app{};
     app.update_entities(make_test_entities());
     app.handle_key('N');
-    EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->kind == TextEntryKind::EntityName);
+    EXPECT_TRUE((app.text_entry() != nullptr) && (app.text_entry()->kind == TextEntryKind::EntityName));
     EXPECT_TRUE(app.status_message().find("Entity name of Talker A") != std::string_view::npos);
     type(app, "Stage left");
     app.handle_key(KEY_ENTER);
@@ -1222,7 +1222,7 @@ TEST(controller_app_text, t_sets_the_max_transit_time_of_the_talker_stream_under
     app.handle_key('j');  // to T0 of Both C
     app.handle_key('j');  // to T1 of Both C
     app.handle_key('t');
-    EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->kind == TextEntryKind::MaxTransitTime);
+    EXPECT_TRUE((app.text_entry() != nullptr) && (app.text_entry()->kind == TextEntryKind::MaxTransitTime));
     EXPECT_TRUE(app.status_message().find("Max transit time of Both C output 1 in ns") != std::string_view::npos);
     type(app, "15x00 000");  // only digits are taken
     EXPECT_TRUE(app.status_message().ends_with(": 1500000_"));
@@ -1255,7 +1255,7 @@ TEST(controller_app_text, t_is_for_a_talker_stream_only_and_an_empty_or_too_larg
     type(app, "0");
     app.handle_key(KEY_ENTER);
     auto const set = action_of(app.take_pending_actions(), ControllerActionKind::SetMaxTransitTime);
-    EXPECT_TRUE(set.has_value() && set->request.max_transit_time_ns == 0);
+    EXPECT_TRUE(set.has_value() && (set->request.max_transit_time_ns == 0));
 }
 
 TEST(controller_app_text, escape_cancels_and_backspace_erases_one_character)
@@ -1383,7 +1383,7 @@ TEST(controller_app_maps, m_reads_the_audio_map_of_a_stream_port_of_the_entity_u
     // In the talker pane the port is an output port.
     app.handle_key('m');
     EXPECT_TRUE(app.mode() == ControllerMode::TextEntry);
-    EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->kind == TextEntryKind::AudioMapPort);
+    EXPECT_TRUE((app.text_entry() != nullptr) && (app.text_entry()->kind == TextEntryKind::AudioMapPort));
     EXPECT_TRUE(app.status_message().find("Audio map of Talker A, output port") != std::string_view::npos);
     type(app, "1x 2:");  // only digits are taken
     EXPECT_TRUE(app.status_message().ends_with(": 12_"));
@@ -1428,7 +1428,7 @@ TEST(controller_app_maps, plus_and_minus_send_a_port_and_its_mappings)
     app.handle_key('j');  // to L0 of Both C
 
     app.handle_key('+');
-    EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->kind == TextEntryKind::AddMappings);
+    EXPECT_TRUE((app.text_entry() != nullptr) && (app.text_entry()->kind == TextEntryKind::AddMappings));
     EXPECT_TRUE(app.status_message().find("Add to Both C input port (port stream:ch:cluster:ch,...)") != std::string_view::npos);
     type(app, "1 1:1:0:0,1:0:1:0x");  // digits, colons, commas and spaces
     EXPECT_TRUE(app.status_message().ends_with(": 1 1:1:0:0,1:0:1:0_"));
@@ -1446,13 +1446,13 @@ TEST(controller_app_maps, plus_and_minus_send_a_port_and_its_mappings)
     // In the talker pane, an output port; a port left out before the space is port 0.
     app.handle_key('h');
     app.handle_key('-');
-    EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->kind == TextEntryKind::RemoveMappings);
+    EXPECT_TRUE((app.text_entry() != nullptr) && (app.text_entry()->kind == TextEntryKind::RemoveMappings));
     EXPECT_TRUE(app.status_message().find("Remove from Talker A output port") != std::string_view::npos);
     type(app, " 0:2:4:0");
     app.handle_key(KEY_ENTER);
     auto const remove = action_of(app.take_pending_actions(), ControllerActionKind::RemoveAudioMappings);
     EXPECT_TRUE(remove.has_value());
-    EXPECT_TRUE(remove->request.desc_type == 0x000f && remove->request.desc_index == 0);
+    EXPECT_TRUE((remove->request.desc_type == 0x000f) && (remove->request.desc_index == 0));
     EXPECT_EQ(remove->request.control_values.size(), size_t{8});
 }
 
@@ -1466,7 +1466,7 @@ TEST(controller_app_maps, a_line_that_is_no_port_and_mappings_sends_nothing_and_
         type(app, bad);
         app.handle_key(KEY_ENTER);
         EXPECT_TRUE(app.mode() == ControllerMode::TextEntry);
-        EXPECT_TRUE(app.text_entry() != nullptr && app.text_entry()->text.empty());
+        EXPECT_TRUE((app.text_entry() != nullptr) && app.text_entry()->text.empty());
         EXPECT_TRUE(app.take_pending_actions().empty());
         app.handle_key(KEY_ESCAPE);
     }
@@ -1493,7 +1493,7 @@ TEST(controller_app_maps, an_audio_map_the_entity_answered_is_shown_and_its_late
         atdecc::AEM_STATUS_SUCCESS,
         {0x00, 0x0e, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0}));
     EXPECT_TRUE(app.mode() == ControllerMode::EntityDetail);
-    EXPECT_TRUE(app.entity_detail() != nullptr && app.entity_detail()->name == "Both C: audio map of STREAM_PORT_INPUT 1");
+    EXPECT_TRUE((app.entity_detail() != nullptr) && (app.entity_detail()->name == "Both C: audio map of STREAM_PORT_INPUT 1"));
     EXPECT_TRUE(app.entity_detail()->lines.front().bold);
     EXPECT_TRUE(
         (detail_lines(app) ==
@@ -1504,8 +1504,8 @@ TEST(controller_app_maps, an_audio_map_the_entity_answered_is_shown_and_its_late
     EXPECT_TRUE(app.status_message().find("2 mappings of STREAM_PORT_INPUT 1") != std::string_view::npos);
     auto const next = action_of(app.take_pending_actions(), ControllerActionKind::GetAudioMap);
     EXPECT_TRUE(next.has_value());
-    EXPECT_TRUE(next->request.talker_entity_id == BOTH_C && next->request.desc_type == 0x000e);
-    EXPECT_TRUE(next->request.desc_index == 1 && next->request.map_index == 1);
+    EXPECT_TRUE((next->request.talker_entity_id == BOTH_C) && (next->request.desc_type == 0x000e));
+    EXPECT_TRUE((next->request.desc_index == 1) && (next->request.map_index == 1));
 
     // Map 1 of 2 is added to the view; there is no map after it to ask for.
     app.handle_event(
@@ -1519,7 +1519,7 @@ TEST(controller_app_maps, an_audio_map_the_entity_answered_is_shown_and_its_late
 
     // Esc leaves the view, as it leaves the descriptors.
     app.handle_key(KEY_ESCAPE);
-    EXPECT_TRUE(app.mode() == ControllerMode::Normal && app.entity_detail() == nullptr);
+    EXPECT_TRUE((app.mode() == ControllerMode::Normal) && (app.entity_detail() == nullptr));
 }
 
 TEST(controller_app_maps, an_output_ports_map_reads_stream_from_cluster_and_an_empty_one_says_so)
@@ -1558,7 +1558,7 @@ TEST(controller_app_maps, a_map_the_entity_refused_or_cut_short_shows_nothing)
         {0x00, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}));
     app.handle_event(
         completed(BOTH_C, atdecc::AEM_COMMAND_GET_AUDIO_MAP, atdecc::AEM_STATUS_SUCCESS, {0x00, 0x0e, 0x00, 0x00, 0x00, 0x00}));
-    EXPECT_TRUE(app.mode() == ControllerMode::Normal && app.entity_detail() == nullptr);
+    EXPECT_TRUE((app.mode() == ControllerMode::Normal) && (app.entity_detail() == nullptr));
     EXPECT_TRUE(app.take_pending_actions().empty());
 }
 
@@ -1572,8 +1572,8 @@ TEST(controller_app_maps, mappings_the_entity_took_have_their_ports_map_read_aga
             BOTH_C, command, atdecc::AEM_STATUS_SUCCESS, {0x00, 0x0e, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0, 1, 0, 0, 0, 0, 0, 0}));
         auto const read = action_of(app.take_pending_actions(), ControllerActionKind::GetAudioMap);
         EXPECT_TRUE(read.has_value());
-        EXPECT_TRUE(read->request.talker_entity_id == BOTH_C && read->request.desc_type == 0x000e);
-        EXPECT_TRUE(read->request.desc_index == 1 && read->request.map_index == 0);
+        EXPECT_TRUE((read->request.talker_entity_id == BOTH_C) && (read->request.desc_type == 0x000e));
+        EXPECT_TRUE((read->request.desc_index == 1) && (read->request.map_index == 0));
     }
     // Mappings the entity refused change nothing: there is nothing new to read.
     app.handle_event(completed(

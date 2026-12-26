@@ -44,7 +44,7 @@ auto LinuxPtpClient::operator=(LinuxPtpClient&& other) noexcept -> LinuxPtpClien
 }
 
 auto LinuxPtpClient::open(std::string_view device_path) noexcept -> Status
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     close();
 
     if (device_path.empty()) {
@@ -61,7 +61,7 @@ auto LinuxPtpClient::open(std::string_view device_path) noexcept -> Status
         if (errno == ENOENT) {
             return failure(PtpError::device_not_found);
         }
-        if (errno == EACCES || errno == EPERM) {
+        if ((errno == EACCES) || (errno == EPERM)) {
             return failure(PtpError::permission_denied);
         }
         return failure(PtpError::device_open_failed);

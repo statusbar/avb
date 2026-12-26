@@ -207,7 +207,7 @@ struct AcfTypedMessageView
 /// pad no larger than its payload.
 template <typename Fixed>
 [[nodiscard]] auto acf_parse_typed(std::span<uint8_t const> const data) noexcept -> std::optional<AcfTypedMessageView<Fixed>>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     if (data.size() < Fixed::LENGTH) {
         return std::nullopt;
     }
@@ -217,7 +217,7 @@ template <typename Fixed>
         return std::nullopt;
     }
     auto const total = fixed.header.msg_length_octets();
-    if (total < Fixed::LENGTH || total > data.size()) {
+    if ((total < Fixed::LENGTH) || (total > data.size())) {
         return std::nullopt;
     }
     auto const padded = data.subspan(Fixed::LENGTH, total - Fixed::LENGTH);
@@ -285,7 +285,8 @@ struct AcfVerifiedMessage
     /// True when no trailer followed or the trailer validated
     [[nodiscard]] constexpr auto ok() const noexcept -> bool
     {
-        return trailer == AcfTrailerStatus::none || trailer == AcfTrailerStatus::checksum_ok || trailer == AcfTrailerStatus::crc_ok;
+        return (trailer == AcfTrailerStatus::none) || (trailer == AcfTrailerStatus::checksum_ok) ||
+            (trailer == AcfTrailerStatus::crc_ok);
     }
 };
 

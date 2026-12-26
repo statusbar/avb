@@ -82,7 +82,7 @@ void emit(MemoryMap const& map, MemoryPart const& part, size_t const depth, std:
     for (auto const* child : children) {
         emit(map, *child, depth + 1, rows);
     }
-    if (!children.empty() && map.own_bytes(part) > 0) {
+    if ((!children.empty()) && (map.own_bytes(part) > 0)) {
         rows.push_back(rest_of(map, part, depth + 1));
     }
 }
@@ -90,7 +90,7 @@ void emit(MemoryMap const& map, MemoryPart const& part, size_t const depth, std:
 /// Whether @p row's bytes are its own (a leaf, or a rest): the rows the totals and a budget count.
 auto counts(std::vector<MemoryMapRow> const& rows, size_t const i) -> bool
 {
-    return i + 1 == rows.size() || rows[i + 1].depth <= rows[i].depth;
+    return ((i + 1) == rows.size()) || (rows[i + 1].depth <= rows[i].depth);
 }
 
 auto kind_cell(MemoryMapRow const& row) -> std::string
@@ -184,7 +184,7 @@ auto budget_lines(std::string_view const budget) -> std::vector<std::pair<std::s
     for (auto const piece : std::views::split(budget, '\n')) {
         std::string_view const line{piece.begin(), piece.end()};
         auto const comma = line.rfind(',');
-        if (!line.empty() && line.front() != '#' && comma != std::string_view::npos) {
+        if ((!line.empty()) && (line.front() != '#') && (comma != std::string_view::npos)) {
             lines.emplace_back(std::string{line.substr(0, comma)}, std::stoull(std::string{line.substr(comma + 1)}));
         }
     }
@@ -266,7 +266,7 @@ auto write_memory_budget(MemoryMap const& map, std::string_view const key, unsig
         std::format("# The most bytes each part may hold of its own (avb/docs/MEMORY_BUDGET.md).\n# build: {}\n", key);
     auto const rows = memory_map_rows(map);
     for (size_t i = 0; i < rows.size(); ++i) {
-        if (counts(rows, i) && rows[i].kind != MemoryKind::platform && rows[i].own > 0) {
+        if (counts(rows, i) && (rows[i].kind != MemoryKind::platform) && (rows[i].own > 0)) {
             size_t const allowed = ((rows[i].own * (100 + headroom_percent) / 100) + 63) / 64 * 64;
             std::format_to(std::back_inserter(out), "{},{}\n", rows[i].path, allowed);
         }
@@ -283,7 +283,7 @@ auto check_memory_budget(MemoryMap const& map, std::string_view const budget, st
     auto const lines = budget_lines(budget);
     auto const rows = memory_map_rows(map);
     for (size_t i = 0; i < rows.size(); ++i) {
-        if (counts(rows, i) && rows[i].kind != MemoryKind::platform && rows[i].own > 0) {
+        if (counts(rows, i) && (rows[i].kind != MemoryKind::platform) && (rows[i].own > 0)) {
             check_row(rows[i], lines, check);
         }
     }

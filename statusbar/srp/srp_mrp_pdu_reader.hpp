@@ -186,12 +186,12 @@ class Reader
             return PduRead::Malformed;
         }
         size_t pos = 1;
-        while (pos + 2 <= pdu_.size() && read_doublet_at(pdu_, pos) != END_MARK) {
+        while (((pos + 2) <= pdu_.size()) && (read_doublet_at(pdu_, pos) != END_MARK)) {
             if (!read_message(pos)) {
                 return PduRead::Malformed;
             }
         }
-        if (pos + 2 <= pdu_.size()) {
+        if ((pos + 2) <= pdu_.size()) {
             return PduRead::Ended;
         }
         return pos == pdu_.size() ? PduRead::RanOut : PduRead::Malformed;
@@ -221,7 +221,7 @@ class Reader
     [[nodiscard]] constexpr auto sized(PduMessage const& message) const noexcept -> bool
     {
         size_t const length = format_.first_value_length(message.attribute_type);
-        return length != 0 && message.attribute_length >= length;
+        return (length != 0) && (message.attribute_length >= length);
     }
 
     //
@@ -233,7 +233,7 @@ class Reader
     /// or the AttributeListLength it gives runs past the PDU.
     [[nodiscard]] constexpr auto counted_message_at(size_t const pos) const noexcept -> std::optional<std::pair<MessageAt, size_t>>
     {
-        if (pos + AttributeListHeader::LENGTH + 2 > pdu_.size()) {
+        if ((pos + AttributeListHeader::LENGTH + 2) > pdu_.size()) {
             return std::nullopt;
         }
         size_t const list_begin = pos + AttributeListHeader::LENGTH + 2;
@@ -268,7 +268,7 @@ class Reader
         }
         size_t pos = at.list_begin;
         ListEnd const end = read_list(at.message, list, pos);
-        return end == ListEnd::EndMark || (end == ListEnd::RanOut && list.size() == pdu_.size());
+        return (end == ListEnd::EndMark) || ((end == ListEnd::RanOut) && (list.size() == pdu_.size()));
     }
 
     //
@@ -278,7 +278,7 @@ class Reader
 
     [[nodiscard]] constexpr auto read_open_message(size_t& pos) -> bool
     {
-        if (pos + AttributeListHeader::LENGTH > pdu_.size()) {
+        if ((pos + AttributeListHeader::LENGTH) > pdu_.size()) {
             return false;
         }
         PduMessage const message = message_at(pos);
@@ -304,7 +304,7 @@ class Reader
     /// One octet left at the end is invalid: it holds no VectorHeader.
     [[nodiscard]] constexpr auto read_list(PduMessage const& message, std::span<uint8_t const> const list, size_t& pos) -> ListEnd
     {
-        while (pos + 2 <= list.size()) {
+        while ((pos + 2) <= list.size()) {
             if (read_doublet_at(list, pos) == END_MARK) {
                 return ListEnd::EndMark;
             }
@@ -333,7 +333,7 @@ class Reader
     /// Whether the application takes @p vector (PduFormat::vector_is_valid).
     [[nodiscard]] constexpr auto taken(PduVector const& vector) const noexcept -> bool
     {
-        return format_.vector_is_valid == nullptr || format_.vector_is_valid(vector);
+        return (format_.vector_is_valid == nullptr) || format_.vector_is_valid(vector);
     }
 
     [[nodiscard]] static constexpr auto vector_header_at(
@@ -360,7 +360,7 @@ class Reader
 
     [[nodiscard]] constexpr auto field_sizes(PduVectorHeader const& header) const noexcept -> FieldSizes
     {
-        bool const four = format_.four_packed_type != 0 && header.attribute_type == format_.four_packed_type;
+        bool const four = (format_.four_packed_type != 0) && (header.attribute_type == format_.four_packed_type);
         return FieldSizes{
             .first_value = header.attribute_length,
             .three_packed = threepacked_octet_count(header.number_of_values),
@@ -373,7 +373,7 @@ class Reader
         PduVectorHeader const& header, std::span<uint8_t const> const list, size_t& pos) const noexcept -> std::optional<PduVector>
     {
         FieldSizes const sizes = field_sizes(header);
-        if (pos + sizes.total() > list.size()) {
+        if ((pos + sizes.total()) > list.size()) {
             return std::nullopt;
         }
         auto const fields = list.subspan(pos, sizes.total());

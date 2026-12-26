@@ -45,8 +45,8 @@ TEST(udptun_told_tai, the_pair_told_is_carried_forward_and_back_on_raw)
     ToldTunnelTai told{};
     told.tell(UP, SESSION);
     EXPECT_TRUE(told.at(UP) == SESSION);
-    EXPECT_TRUE(told.at(UP + Nanoseconds{15'000'000'000}) == SESSION + Nanoseconds{15'000'000'000});
-    EXPECT_TRUE(told.at(UP - Nanoseconds{1}) == SESSION - Nanoseconds{1});
+    EXPECT_TRUE(told.at(UP + Nanoseconds{15'000'000'000}) == (SESSION + Nanoseconds{15'000'000'000}));
+    EXPECT_TRUE(told.at(UP - Nanoseconds{1}) == (SESSION - Nanoseconds{1}));
 }
 
 // A wake with no time leaves the pair told before as it is, and before any pair there is still none.
@@ -67,7 +67,7 @@ TEST(udptun_told_tai, a_later_pair_replaces_the_one_before)
     ToldTunnelTai told{};
     told.tell(UP, SESSION);
     told.tell(UP + Nanoseconds{1'000'000}, std::optional{SESSION + Nanoseconds{6'000'000}});  // the reference stepped 5 ms
-    EXPECT_TRUE(told.at(UP + Nanoseconds{2'000'000}) == SESSION + Nanoseconds{7'000'000});
+    EXPECT_TRUE(told.at(UP + Nanoseconds{2'000'000}) == (SESSION + Nanoseconds{7'000'000}));
 }
 
 TEST(udptun_told_tai, a_pair_whose_difference_cannot_be_held_changes_nothing)
@@ -219,14 +219,14 @@ TEST(udptun_tunnel_tai, a_later_time_keeps_what_the_reference_said_of_it)
 {
     auto const at = realtime::TaiClock::from_ns(1'780'000'000'000'000'000LL);
     auto const slot = avb_entity::TunnelTai::vouched(at).later_by(realtime::Nanoseconds{375'000});
-    EXPECT_TRUE(slot.time == at + realtime::Nanoseconds{375'000});
+    EXPECT_TRUE(slot.time == (at + realtime::Nanoseconds{375'000}));
     EXPECT_TRUE(slot.certain);
     auto const doubted = avb_entity::TunnelTai::doubted(at).later_by(realtime::Nanoseconds{125'000});
-    EXPECT_TRUE(doubted.time == at + realtime::Nanoseconds{125'000});
+    EXPECT_TRUE(doubted.time == (at + realtime::Nanoseconds{125'000}));
     EXPECT_FALSE(doubted.certain);
     EXPECT_FALSE(doubted.held);
     auto const held = avb_entity::TunnelTai::held_at(at).later_by(realtime::Nanoseconds{125'000});
-    EXPECT_TRUE(held.time == at + realtime::Nanoseconds{125'000});
+    EXPECT_TRUE(held.time == (at + realtime::Nanoseconds{125'000}));
     EXPECT_TRUE(held.held);
     EXPECT_FALSE(held.certain);
     EXPECT_FALSE(avb_entity::TunnelTai{}.later_by(realtime::Nanoseconds{125'000}).time.has_value());

@@ -292,7 +292,7 @@ TEST(avtp_crypto_pdu, aef_siv_aes128_roundtrip)
     std::array<uint8_t, 64 + aef_siv_overhead> enc_buf{};
     auto enc_result = aef_encrypt(aef_enc_aes_siv, chain, test_kid, test_plaintext, enc_buf, test_aad, nullptr);
     EXPECT_TRUE(enc_result.has_value());
-    EXPECT_TRUE(enc_result->size() == 64 + aef_siv_overhead);
+    EXPECT_TRUE(enc_result->size() == (64 + aef_siv_overhead));
 
     std::array<uint8_t, 64> dec_buf{};
     auto dec_result = aef_decrypt(aef_enc_aes_siv, chain, test_kid, *enc_result, dec_buf, test_aad);
@@ -326,7 +326,7 @@ TEST(avtp_crypto_pdu, aef_gcm_siv_aes128_roundtrip)
     std::array<uint8_t, 64 + aef_gcm_siv_overhead> enc_buf{};
     auto enc_result = aef_encrypt(aef_enc_aes_gcm_siv, chain, test_kid, test_plaintext, enc_buf, test_aad, &nonce);
     EXPECT_TRUE(enc_result.has_value());
-    EXPECT_TRUE(enc_result->size() == 64 + aef_gcm_siv_overhead);
+    EXPECT_TRUE(enc_result->size() == (64 + aef_gcm_siv_overhead));
 
     std::array<uint8_t, 64> dec_buf{};
     auto dec_result = aef_decrypt(aef_enc_aes_gcm_siv, chain, test_kid, *enc_result, dec_buf, test_aad);
@@ -603,8 +603,8 @@ TEST(avtp_crypto_pdu, aef_invalid_enc)
 
 TEST(avtp_crypto_pdu, aef_size_helpers)
 {
-    EXPECT_TRUE(aef_encrypted_size(aef_enc_aes_siv, 64) == 64 + 16);
-    EXPECT_TRUE(aef_encrypted_size(aef_enc_aes_gcm_siv, 64) == 64 + 28);
+    EXPECT_TRUE(aef_encrypted_size(aef_enc_aes_siv, 64) == (64 + 16));
+    EXPECT_TRUE(aef_encrypted_size(aef_enc_aes_gcm_siv, 64) == (64 + 28));
     EXPECT_TRUE(aef_encrypted_size(2, 64) == 0);
 
     EXPECT_TRUE(aef_plaintext_size(aef_enc_aes_siv, 80) == 64);

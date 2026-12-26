@@ -97,8 +97,8 @@ inline constexpr uint64_t avtp_crypto_timestamp_window_ns = 100'000'000;
 /// either direction. The Listener is told its PTP time; this function never asks a clock.
 [[nodiscard]] constexpr auto avtp_crypto_timestamp_is_acceptable(uint64_t const timestamp, uint64_t const now_ptp_ns) -> bool
 {
-    return timestamp <= now_ptp_ns ? now_ptp_ns - timestamp <= avtp_crypto_timestamp_window_ns
-                                   : timestamp - now_ptp_ns <= avtp_crypto_timestamp_window_ns;
+    return timestamp <= now_ptp_ns ? (now_ptp_ns - timestamp) <= avtp_crypto_timestamp_window_ns
+                                   : (timestamp - now_ptp_ns) <= avtp_crypto_timestamp_window_ns;
 }
 
 /// 17.3.3.2 as amended (A8): a Listener discards a decrypted EECF AVTPDU whose
@@ -152,8 +152,8 @@ constexpr auto eecf_ecc1_encrypted_size(size_t plaintext_size) -> size_t
 /// EECF header can declare.
 constexpr auto eecf_ecc1_payload_size_is_valid(size_t encrypted_payload_size) -> bool
 {
-    return encrypted_payload_size >= eecf_ecc1_overhead + 16 && encrypted_payload_size <= eecf_max_encrypted_payload_size &&
-        ((encrypted_payload_size - eecf_ecc1_overhead) % 16) == 0;
+    return (encrypted_payload_size >= (eecf_ecc1_overhead + 16)) && (encrypted_payload_size <= eecf_max_encrypted_payload_size) &&
+        (((encrypted_payload_size - eecf_ecc1_overhead) % 16) == 0);
 }
 
 /// EECF plaintext (IEEE 1722-2025 17.3.3, shared by every enc value): encryption_timestamp,
@@ -260,8 +260,8 @@ inline constexpr size_t eecf_ecc2_max_encapsulated_avtpdu_size =
     eecf_max_encrypted_payload_size - eecf_timestamp_size - eecf_ecc2_overhead;  // 1399
 inline constexpr size_t eecf_ecc3_max_encapsulated_avtpdu_size =
     eecf_max_encrypted_payload_size - eecf_timestamp_size - eecf_ecc3_overhead;  // 1432
-static_assert(eecf_ecc2_max_encapsulated_avtpdu_size == eecf_mtu - 36 - eecf_ecc2_enc_size);
-static_assert(eecf_ecc3_max_encapsulated_avtpdu_size == eecf_mtu - 36 - eecf_ecc3_enc_size);
+static_assert(eecf_ecc2_max_encapsulated_avtpdu_size == (eecf_mtu - 36 - eecf_ecc2_enc_size));
+static_assert(eecf_ecc3_max_encapsulated_avtpdu_size == (eecf_mtu - 36 - eecf_ecc3_enc_size));
 
 /// Size of the ECC2 / ECC3 encrypted_payload for a plaintext of @p plaintext_size octets.
 constexpr auto eecf_ecc2_encrypted_size(size_t plaintext_size) -> size_t
@@ -277,11 +277,11 @@ constexpr auto eecf_ecc3_encrypted_size(size_t plaintext_size) -> size_t
 /// (C may be empty), and at most what one frame carries.
 constexpr auto eecf_ecc2_payload_size_is_valid(size_t encrypted_payload_size) -> bool
 {
-    return encrypted_payload_size >= eecf_ecc2_overhead && encrypted_payload_size <= eecf_max_encrypted_payload_size;
+    return (encrypted_payload_size >= eecf_ecc2_overhead) && (encrypted_payload_size <= eecf_max_encrypted_payload_size);
 }
 constexpr auto eecf_ecc3_payload_size_is_valid(size_t encrypted_payload_size) -> bool
 {
-    return encrypted_payload_size >= eecf_ecc3_overhead && encrypted_payload_size <= eecf_max_encrypted_payload_size;
+    return (encrypted_payload_size >= eecf_ecc3_overhead) && (encrypted_payload_size <= eecf_max_encrypted_payload_size);
 }
 
 /// The EECF header an ECC2 / ECC3 encrypted_payload of @p encrypted_payload_size octets

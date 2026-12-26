@@ -87,7 +87,7 @@ struct TalkerRig
         });
         talker.set_on_probe([this](uint16_t const index, TimePoint) { log.push_back("probe " + std::to_string(index)); });
         talker.set_dest_mac_valid([this](uint16_t) { return dest_mac_valid; });
-        talker.set_registering_failed([this](uint16_t const index) { return registering_failed && index == 1; });
+        talker.set_registering_failed([this](uint16_t const index) { return registering_failed && (index == 1); });
         EXPECT_TRUE(talker.configure_stream(0, Eui64{1, 1, 1, 1, 1, 1, 0, 0}, Eui48{0x91, 0xE0, 0xF0, 0, 0, 0}, 2).has_value());
         EXPECT_TRUE(talker.configure_stream(1, STREAM, DEST, 2).has_value());
     }
@@ -136,7 +136,8 @@ struct ListenerRig
                 connected_dest = dest;
             },
             [this](uint16_t const index, TimePoint) { disconnected.push_back(index); });
-        listener.set_locked_out([this](Eui64 const& controller) { return lock_holder != Eui64{} && lock_holder != controller; });
+        listener.set_locked_out(
+            [this](Eui64 const& controller) { return (lock_holder != Eui64{}) && (lock_holder != controller); });
         listener.set_gptp_state([this](uint16_t const avb_interface) { return avb_interface == 0 ? gptp : gptp_1; });
         listener.set_talker_registration([this](atdecc::MilanSrpParameters const&) { return registration; });
         listener.set_random_delay([]() { return std::chrono::milliseconds{100}; });
@@ -945,8 +946,8 @@ TEST(nanoavb_milan_listener, its_own_random_delay_stays_within_a_second_and_vari
             EXPECT_TRUE(delay <= atdecc::MILAN_TMR_DELAY_MAX);
         }
         auto const delay_a = *a.sink(0)->context().timer - now;
-        differing += delay_a != *b.sink(0)->context().timer - now ? 1 : 0;
-        varied = varied || (first.has_value() && TimePoint{delay_a} != *first);
+        differing += delay_a != (*b.sink(0)->context().timer - now) ? 1 : 0;
+        varied = varied || (first.has_value() && (TimePoint{delay_a} != *first));
         first = first.has_value() ? first : std::optional{TimePoint{delay_a}};
     }
     EXPECT_TRUE(differing >= 12);  // two entities do not draw the same delays

@@ -187,7 +187,7 @@ TEST(atdecc_ctl_discovery, unknown_entities_lists_the_names_still_missing)
     std::vector<std::string> const names{"node-a", "node-d", "00:01:02:03:04:05:06:07"};
     auto const missing = unknown_entities(names, entities);
     EXPECT_EQ(missing.size(), size_t{2});
-    EXPECT_TRUE(missing.size() == 2 && missing[0] == "node-d" && missing[1] == "00:01:02:03:04:05:06:07");
+    EXPECT_TRUE((missing.size() == 2) && (missing[0] == "node-d") && (missing[1] == "00:01:02:03:04:05:06:07"));
 
     entities.push_back(make_entity(Eui64{0, 0, 0, 0, 0, 0, 0, 2}, "node-d"));
     EXPECT_TRUE(unknown_entities(names, entities) == std::vector<std::string>{"00:01:02:03:04:05:06:07"});
@@ -748,7 +748,7 @@ TEST(ctl_value_commands, set_name_names_the_descriptor_its_name_index_and_the_na
 
     // The entity's group name: ENTITY by default, name 1.
     auto const group = action_of({.command = "set-name", .name_index = 1, .name = "Band"});
-    EXPECT_TRUE(group.has_value() && group->request.desc_type == 0x0000 && group->request.name_index == 1);
+    EXPECT_TRUE(group.has_value() && (group->request.desc_type == 0x0000) && (group->request.name_index == 1));
     // An empty name is a name: the default one back.
     auto const empty = action_of({.command = "set-name", .name = std::string{}});
     EXPECT_TRUE(empty.has_value() && empty->request.control_values.empty());
@@ -787,7 +787,7 @@ TEST(ctl_value_commands, the_max_transit_time_commands_name_the_stream_output_an
     EXPECT_TRUE(fault_of({.command = "set-max-transit-time"}).find("--max-transit-time-ns is required") != std::string::npos);
 
     auto const get = action_of({.command = "get-max-transit-time", .descriptor = 3});
-    EXPECT_TRUE(get.has_value() && get->kind == ControllerActionKind::GetMaxTransitTime && get->request.desc_index == 3);
+    EXPECT_TRUE(get.has_value() && (get->kind == ControllerActionKind::GetMaxTransitTime) && (get->request.desc_index == 3));
 }
 
 TEST(ctl_value_commands, the_answer_is_said_with_the_name_or_the_time_the_entity_gave)
@@ -884,7 +884,7 @@ TEST(ctl_audio_map_commands, each_command_sends_its_aem_command)
 TEST(ctl_audio_map_commands, a_command_names_its_stream_port_an_input_port_unless_told_otherwise)
 {
     auto const get = action_of({.command = "get-audio-map", .descriptor = 1, .map_index = 2});
-    EXPECT_TRUE(get.has_value() && get->kind == ControllerActionKind::GetAudioMap);
+    EXPECT_TRUE(get.has_value() && (get->kind == ControllerActionKind::GetAudioMap));
     EXPECT_TRUE(get->request.talker_entity_id == VALUE_TARGET);
     EXPECT_EQ(get->request.desc_type, atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT);  // the option left at ENTITY
     EXPECT_EQ(get->request.desc_index, 1);
@@ -892,9 +892,9 @@ TEST(ctl_audio_map_commands, a_command_names_its_stream_port_an_input_port_unles
     EXPECT_TRUE(get->request.control_values.empty());
 
     auto const out = action_of({.command = "get-audio-map", .descriptor_type = "STREAM_PORT_OUTPUT"});
-    EXPECT_TRUE(out.has_value() && out->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT);
+    EXPECT_TRUE(out.has_value() && (out->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT));
     auto const in = action_of({.command = "get-audio-map", .descriptor_type = "stream_port_input"});
-    EXPECT_TRUE(in.has_value() && in->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT);
+    EXPECT_TRUE(in.has_value() && (in->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT));
 
     EXPECT_TRUE(
         fault_of({.command = "get-audio-map", .descriptor_type = "STREAM_INPUT"}).find("STREAM_PORT_INPUT") != std::string::npos);
@@ -910,15 +910,15 @@ TEST(ctl_audio_map_commands, a_command_names_its_stream_port_an_input_port_unles
 TEST(ctl_audio_map_commands, an_add_or_a_remove_carries_its_mappings_as_they_go_on_the_wire)
 {
     auto const add = action_of({.command = "add-audio-mappings", .descriptor = 1, .mappings = "1:1:0:0,1:0:1:0"});
-    EXPECT_TRUE(add.has_value() && add->kind == ControllerActionKind::AddAudioMappings);
-    EXPECT_TRUE(add->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT && add->request.desc_index == 1);
+    EXPECT_TRUE(add.has_value() && (add->kind == ControllerActionKind::AddAudioMappings));
+    EXPECT_TRUE((add->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_INPUT) && (add->request.desc_index == 1));
     std::vector<uint8_t> const wire{0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0};
     EXPECT_TRUE(std::ranges::equal(add->request.control_values, wire));
 
     auto const remove = action_of(
         {.command = "remove-audio-mappings", .descriptor_type = "STREAM_PORT_OUTPUT", .descriptor = 3, .mappings = "0:2:4:0"});
-    EXPECT_TRUE(remove.has_value() && remove->kind == ControllerActionKind::RemoveAudioMappings);
-    EXPECT_TRUE(remove->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT && remove->request.desc_index == 3);
+    EXPECT_TRUE(remove.has_value() && (remove->kind == ControllerActionKind::RemoveAudioMappings));
+    EXPECT_TRUE((remove->request.desc_type == atdecc::aem::DESCRIPTOR_STREAM_PORT_OUTPUT) && (remove->request.desc_index == 3));
     EXPECT_EQ(remove->request.control_values.size(), size_t{8});
 
     for (std::string_view const command : {"add-audio-mappings", "remove-audio-mappings"}) {

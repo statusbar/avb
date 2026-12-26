@@ -17,8 +17,8 @@ namespace statusbar::avtp {
 
 auto am824_deserialize_interleaved(
     std::span<uint8_t const> payload, uint8_t channel_count, uint8_t sample_count, std::span<float> output) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -60,8 +60,8 @@ auto am824_deserialize_planar(
     uint8_t sample_count,
     std::span<float* const> channel_buffers,
     size_t buffer_capacity) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -104,8 +104,8 @@ auto am824_deserialize_channel(
     uint8_t sample_count,
     uint8_t channel_index,
     std::span<float> output) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -141,8 +141,8 @@ auto am824_deserialize_channel(
 
 auto am824_serialize_interleaved(
     std::span<float const> input, uint8_t channel_count, uint8_t sample_count, std::span<uint8_t> payload) noexcept -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 
@@ -179,8 +179,8 @@ auto am824_serialize_interleaved(
 auto am824_serialize_planar(
     std::span<float const* const> channel_buffers, uint8_t channel_count, uint8_t sample_count, std::span<uint8_t> payload) noexcept
     -> size_t
-{
-    if (channel_count == 0 || sample_count == 0) {
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    if ((channel_count == 0) || (sample_count == 0)) {
         return 0;
     }
 

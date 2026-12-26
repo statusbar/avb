@@ -74,8 +74,8 @@ auto controls_refused(DescriptorStorage const& storage, DescriptorStorageHandler
     storage.for_each_descriptor(
         atdecc::aem::DESCRIPTOR_CONTROL, [&](uint16_t const configuration, uint16_t const index, std::span<uint8_t const>) {
             size_t const n = configuration == 0 ? handler.current_control_values(index, values) : 0;
-            bool const taken =
-                n == 0 || handler.restore_control_values(index, std::span<uint8_t const>{values}.first(n)) == AEM_STATUS_SUCCESS;
+            bool const taken = (n == 0) ||
+                (handler.restore_control_values(index, std::span<uint8_t const>{values}.first(n)) == AEM_STATUS_SUCCESS);
             refused += taken ? 0U : 1U;
         });
     return refused;

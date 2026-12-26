@@ -53,14 +53,14 @@ auto AvtpAudioStreamDecoder::initialize_from_payload(std::span<uint8_t const> pa
 }
 
 auto AvtpAudioStreamDecoder::initialize_aaf(avtp::AafPdu const& pdu) -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     format_.aaf_format = pdu.get_format();
     format_.aaf_rate = pdu.nsr();
     format_.aaf_bit_depth = pdu.get_bit_depth();
     format_.channel_count = pdu.channels_per_frame();
     format_.sample_rate_hz = avtp::aaf_sample_rate_hz(format_.aaf_rate);
 
-    if (format_.sample_rate_hz == 0 || format_.channel_count == 0 || avtp::aaf_bytes_per_sample(format_.aaf_format) == 0) {
+    if ((format_.sample_rate_hz == 0) || (format_.channel_count == 0) || (avtp::aaf_bytes_per_sample(format_.aaf_format) == 0)) {
         if (diagnostic_) {
             diagnostic_(std::format(
                 "first AAF packet has unusable format (format={}, nsr={}, channels={})",
@@ -88,8 +88,8 @@ constexpr uint32_t CLASS_A_PACKETS_PER_SECOND = 8000;
 /// that many channels, or empty when they are no whole number of channels or the rate no whole number of frames.
 auto channels_for_length(size_t const length, size_t const bps, uint32_t const rate_hz) -> std::string
 {
-    size_t const frames = rate_hz % CLASS_A_PACKETS_PER_SECOND == 0 ? rate_hz / CLASS_A_PACKETS_PER_SECOND : 0;
-    if (frames == 0 || length == 0 || length % (frames * bps) != 0) {
+    size_t const frames = (rate_hz % CLASS_A_PACKETS_PER_SECOND) == 0 ? rate_hz / CLASS_A_PACKETS_PER_SECOND : 0;
+    if ((frames == 0) || (length == 0) || ((length % (frames * bps)) != 0)) {
         return {};
     }
     return std::format("; its length is {} channels of {} frames", length / (frames * bps), frames);
@@ -101,8 +101,8 @@ auto AvtpAudioStreamDecoder::aaf_header_is_decodable(avtp::AafPdu const& pdu) ->
 {
     size_t const frame_octets = size_t{format_.channel_count} * avtp::aaf_bytes_per_sample(format_.aaf_format);
     size_t const length = pdu.get_stream_data_length();
-    if (aaf_ctx_ && frame_octets != 0 && length % frame_octets == 0 &&
-        avtp::aaf_samples_in_packet<AAF_DECODE_MAX_CHANNELS, AAF_DECODE_MAX_SAMPLES>(*aaf_ctx_, length) != 0) {
+    if (aaf_ctx_ && (frame_octets != 0) && ((length % frame_octets) == 0) &&
+        (avtp::aaf_samples_in_packet<AAF_DECODE_MAX_CHANNELS, AAF_DECODE_MAX_SAMPLES>(*aaf_ctx_, length) != 0)) {
         return true;
     }
     format_.kind = StreamKind::unknown;  // un-initialize so caller can retry
@@ -112,7 +112,7 @@ auto AvtpAudioStreamDecoder::aaf_header_is_decodable(avtp::AafPdu const& pdu) ->
 
 void AvtpAudioStreamDecoder::notify_impossible_header(avtp::AafPdu const& pdu)
 {
-    if (!diagnostic_ || impossible_header_notified_) {
+    if ((!diagnostic_) || impossible_header_notified_) {
         return;
     }
     impossible_header_notified_ = true;
@@ -135,7 +135,7 @@ auto AvtpAudioStreamDecoder::initialize_am824(avtp::Am824Pdu const& pdu) -> bool
     format_.channel_count = pdu.channel_count();
     format_.sample_rate_hz = avtp::am824_sample_rate_hz(format_.am824_rate);
 
-    if (format_.sample_rate_hz == 0 || format_.channel_count == 0) {
+    if ((format_.sample_rate_hz == 0) || (format_.channel_count == 0)) {
         if (diagnostic_) {
             diagnostic_(std::format(
                 "first AM824 packet has unusable format (rate={}, channels={})",
@@ -151,13 +151,13 @@ auto AvtpAudioStreamDecoder::initialize_am824(avtp::Am824Pdu const& pdu) -> bool
 }
 
 auto AvtpAudioStreamDecoder::decode_aaf_payload(std::span<uint8_t const> payload, uint64_t gptp_now_ns) -> FeedResult
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Format validity is established by initialize_aaf() — it emplaces
     // aaf_ctx_ and rejects a zero channel_count / bytes-per-sample — and
     // feed() only dispatches here when format_.kind == aaf. Re-check
     // locally so the invariant is explicit and self-defending.
     size_t const bytes_per_frame = size_t{format_.channel_count} * avtp::aaf_bytes_per_sample(format_.aaf_format);
-    if (!aaf_ctx_ || bytes_per_frame == 0) {
+    if ((!aaf_ctx_) || (bytes_per_frame == 0)) {
         return FeedResult{.status = FeedStatus::format_error};
     }
 
@@ -223,7 +223,7 @@ auto AvtpAudioStreamDecoder::decode_aaf_payload(std::span<uint8_t const> payload
         .frames = got_frames,
         .gptp_pts_ns = pts_ns,
     };
-    if (sink_ && !sink_(out)) {
+    if (sink_ && (!sink_(out))) {
         return FeedResult{.status = FeedStatus::sink_error, .sequence_gap_observed = gap_seen};
     }
 
@@ -250,7 +250,7 @@ auto AvtpAudioStreamDecoder::decode_am824_payload(std::span<uint8_t const> paylo
     // dispatches here when format_.kind == am824_mbla. Re-check locally
     // so the invariant is explicit and self-defending.
     size_t const bytes_per_frame = size_t{format_.channel_count} * avtp::Am824Pdu::BYTES_PER_SAMPLE;
-    if (!am824_ctx_ || bytes_per_frame == 0) {
+    if ((!am824_ctx_) || (bytes_per_frame == 0)) {
         return FeedResult{.status = FeedStatus::format_error};
     }
     auto const pdu = am824_header_of(payload);
@@ -258,7 +258,7 @@ auto AvtpAudioStreamDecoder::decode_am824_payload(std::span<uint8_t const> paylo
     // frame is padded past the declared audio, and padding decoded as quadlets is
     // silent samples that walk the DBC and presentation time ahead one block a packet.
     auto const audio = avtp::am824_get_audio_payload(pdu, payload);
-    if (audio.size() / bytes_per_frame == 0) {
+    if ((audio.size() / bytes_per_frame) == 0) {
         return FeedResult{};
     }
     return deliver_am824(pdu, audio, audio.size() / bytes_per_frame, gptp_now_ns);
@@ -314,7 +314,7 @@ auto AvtpAudioStreamDecoder::finish_packet(DecodedPacket const& decoded) -> Feed
         .frames = decoded.got_frames,
         .gptp_pts_ns = decoded.pts_ns,
     };
-    if (sink_ && !sink_(out)) {
+    if (sink_ && (!sink_(out))) {
         return FeedResult{.status = FeedStatus::sink_error, .sequence_gap_observed = decoded.gap_seen};
     }
     ++packets_decoded_;

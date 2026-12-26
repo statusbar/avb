@@ -129,7 +129,7 @@ class AcmpControllerHandler : public Pollable
         Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             auto const len = static_cast<size_t>(*result);
@@ -155,7 +155,7 @@ class AcmpControllerHandler : public Pollable
         // Overall deadline: exit if the talker/listener never responded, so the
         // tool never hangs waiting for a response (or for Ctrl-C) that won't come.
         constexpr int64_t OVERALL_TIMEOUT_NS = 5'000'000'000;
-        if (!done_ && (now_ns - start_ns_) > OVERALL_TIMEOUT_NS) {
+        if ((!done_) && ((now_ns - start_ns_) > OVERALL_TIMEOUT_NS)) {
             std::print("[CTRL] No response within 5s; giving up.\n");
             finish(2);
         }
@@ -340,7 +340,7 @@ class AcmpControllerHandler : public Pollable
 };
 
 auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     statusbar::args::ArgumentSpecs specs;
 
     specs.add_device(
@@ -352,16 +352,16 @@ auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
         {"CONNECT", "DISCONNECT", "CONNECT_TX", "DISCONNECT_TX"},
         "CONNECT",
         [&](auto v) {
-            if (v == "CONNECT" || v == "connect") {
+            if ((v == "CONNECT") || (v == "connect")) {
                 config.do_connect = true;
                 config.message_type = ACMP_MESSAGE_TYPE_CONNECT_RX_COMMAND;
-            } else if (v == "DISCONNECT" || v == "disconnect") {
+            } else if ((v == "DISCONNECT") || (v == "disconnect")) {
                 config.do_connect = false;
                 config.message_type = ACMP_MESSAGE_TYPE_DISCONNECT_RX_COMMAND;
-            } else if (v == "CONNECT_TX" || v == "connect-tx") {
+            } else if ((v == "CONNECT_TX") || (v == "connect-tx")) {
                 config.do_connect = true;
                 config.message_type = ACMP_MESSAGE_TYPE_CONNECT_TX_COMMAND;
-            } else if (v == "DISCONNECT_TX" || v == "disconnect-tx") {
+            } else if ((v == "DISCONNECT_TX") || (v == "disconnect-tx")) {
                 config.do_connect = false;
                 config.message_type = ACMP_MESSAGE_TYPE_DISCONNECT_TX_COMMAND;
             } else {
@@ -374,7 +374,7 @@ auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
         "talker-entity-id", "Talker Entity ID (EUI-64)", config.talker_entity_id, [&](auto v) { config.talker_entity_id = v; });
 
     specs.add<int64_t>("talker-uid", "Talker Unique ID (0-65535)", 0, [&](auto v) {
-        if (v < 0 || v > 65535) {
+        if ((v < 0) || (v > 65535)) {
             std::print(stderr, "Error: Invalid talker unique ID '{}' (must be 0-65535)\n", v);
             statusbar::throw_or_abort(std::errc::invalid_argument);
         }
@@ -386,7 +386,7 @@ auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
     });
 
     specs.add<int64_t>("listener-uid", "Listener Unique ID (0-65535)", 0, [&](auto v) {
-        if (v < 0 || v > 65535) {
+        if ((v < 0) || (v > 65535)) {
             std::print(stderr, "Error: Invalid listener unique ID '{}' (must be 0-65535)\n", v);
             statusbar::throw_or_abort(std::errc::invalid_argument);
         }
@@ -419,7 +419,7 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
 }  // namespace
 
 auto main(int argc, char** argv) -> int
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     // Build config and specs with bindings
     Config config;
     auto specs = build_arg_specs(config);
@@ -437,7 +437,7 @@ auto main(int argc, char** argv) -> int
         return EXIT_FAILURE;
     }
 
-    if (!config.talker_entity_id.is_set() || !config.listener_entity_id.is_set()) {
+    if ((!config.talker_entity_id.is_set()) || (!config.listener_entity_id.is_set())) {
         std::print(stderr, "Error: --talker-entity-id and --listener-entity-id are required\n\n");
         print_usage(argv[0], specs);
         return EXIT_FAILURE;

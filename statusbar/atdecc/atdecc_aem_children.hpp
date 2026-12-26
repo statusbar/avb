@@ -48,13 +48,13 @@ using DescriptorRanges = statusbar::sg14::inplace_vector<DescriptorRange, MAX_CH
 /// Whether @p type is AUDIO_UNIT, VIDEO_UNIT or SENSOR_UNIT.
 [[nodiscard]] constexpr auto is_unit_descriptor(uint16_t const type) noexcept -> bool
 {
-    return type == DESCRIPTOR_AUDIO_UNIT || type == DESCRIPTOR_VIDEO_UNIT || type == DESCRIPTOR_SENSOR_UNIT;
+    return (type == DESCRIPTOR_AUDIO_UNIT) || (type == DESCRIPTOR_VIDEO_UNIT) || (type == DESCRIPTOR_SENSOR_UNIT);
 }
 
 /// Whether @p type is STREAM_PORT_INPUT or STREAM_PORT_OUTPUT.
 [[nodiscard]] constexpr auto is_stream_port_descriptor(uint16_t const type) noexcept -> bool
 {
-    return type == DESCRIPTOR_STREAM_PORT_INPUT || type == DESCRIPTOR_STREAM_PORT_OUTPUT;
+    return (type == DESCRIPTOR_STREAM_PORT_INPUT) || (type == DESCRIPTOR_STREAM_PORT_OUTPUT);
 }
 
 /// The runs of descriptors that @p descriptor owns, the empty ones left out.
@@ -127,7 +127,7 @@ class DescriptorChildWalk
     {
         for (uint32_t offset = 0; offset < range.count; ++offset) {
             uint32_t const index = uint32_t{range.base} + offset;
-            if (index >= index_limit_ || !take_step()) {
+            if ((index >= index_limit_) || (!take_step())) {
                 return;
             }
             fn(static_cast<uint16_t>(index));

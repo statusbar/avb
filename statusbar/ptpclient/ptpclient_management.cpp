@@ -143,15 +143,15 @@ struct Tlv
 /// (any minorVersionPTP and transportSpecific) whose messageLength holds a TLV header and fits.
 [[nodiscard]] auto parse_header(std::span<uint8_t const> const bytes) noexcept -> StatusValue<gptp::MessageHeader>
 {
-    if (bytes.size() < TLV_OFFSET + TlvHeaderPayload::LENGTH) {
+    if (bytes.size() < (TLV_OFFSET + TlvHeaderPayload::LENGTH)) {
         return bad_message();
     }
     auto const header = load<gptp::MessageHeader>(bytes);
-    if (header.message_type() != MESSAGE_TYPE_MANAGEMENT || header.version_ptp() != gptp::VERSION_PTP) {
+    if ((header.message_type() != MESSAGE_TYPE_MANAGEMENT) || (header.version_ptp() != gptp::VERSION_PTP)) {
         return bad_message();
     }
     size_t const length = header.message_length;
-    if (length < TLV_OFFSET + TlvHeaderPayload::LENGTH || length > bytes.size()) {
+    if ((length < (TLV_OFFSET + TlvHeaderPayload::LENGTH)) || (length > bytes.size())) {
         return bad_message();
     }
     return header;
@@ -162,7 +162,7 @@ struct Tlv
 {
     auto const tlv = load<TlvHeaderPayload>(message.subspan(TLV_OFFSET));
     size_t const length = tlv.length_field;
-    if (length < 2 || TLV_OFFSET + TlvHeaderPayload::LENGTH + length > message.size()) {
+    if ((length < 2) || ((TLV_OFFSET + TlvHeaderPayload::LENGTH + length) > message.size())) {
         return bad_message();
     }
     return Tlv{.type = tlv.tlv_type, .value = message.subspan(TLV_OFFSET + TlvHeaderPayload::LENGTH, length)};
@@ -250,7 +250,7 @@ void copy_interface_name(PortPropertiesNp& properties, std::span<uint8_t const> 
 {
     auto const p = load<PortPropertiesNpPayload>(data);
     size_t const text_length = p.interface_length;
-    if (PortPropertiesNp::SIZE + text_length > data.size()) {
+    if ((PortPropertiesNp::SIZE + text_length) > data.size()) {
         return bad_message();
     }
     PortPropertiesNp properties{
@@ -400,7 +400,7 @@ auto build_management_message(
     ManagementAddressing const& addressing) noexcept -> size_t
 {
     size_t const length = MANAGEMENT_GET_SIZE + data.size() + (data.size() % 2);
-    if (out.size() < length || length > UINT16_MAX) {
+    if ((out.size() < length) || (length > UINT16_MAX)) {
         return 0;
     }
     store_ptp_header(out, length, addressing);
@@ -467,7 +467,7 @@ auto clock_synchronized(PtpManagementState const& state) noexcept -> bool
     if (state.status == PtpManagementStatus::locked) {
         return in(PortState::slave);
     }
-    return state.status == PtpManagementStatus::no_grandmaster && in(PortState::master) && !in(PortState::uncalibrated);
+    return (state.status == PtpManagementStatus::no_grandmaster) && in(PortState::master) && (!in(PortState::uncalibrated));
 }
 
 void PtpManagementClient::notify_error(std::error_code const error)
@@ -481,7 +481,7 @@ void PtpManagementClient::notify_error(std::error_code const error)
 void PtpManagementClient::handle(std::span<uint8_t const> const bytes, int64_t const now_ns)
 {
     auto message = parse_management_message(bytes);
-    if (!message || message->action != ManagementAction::response) {
+    if ((!message) || (message->action != ManagementAction::response)) {
         return;
     }
     notify_answer(*message, now_ns);
@@ -496,7 +496,7 @@ void PtpManagementClient::notify_answer(ManagementMessage const& message, int64_
     state_.error = {};
     // A port's PORT_DATA_SET notification may carry its own transportSpecific, not the UDS
     // port's: only a clock data set's answer makes ptp4l reachable and sets the one to use.
-    if (!reachable_ && message.management_id != management_id::port_data_set) {
+    if ((!reachable_) && (message.management_id != management_id::port_data_set)) {
         reachable_ = true;
         transport_specific_ = message.transport_specific;
         fetch_all(now_ns);
@@ -518,7 +518,7 @@ void PtpManagementClient::apply(ManagementMessage const& message, int64_t const 
     } else if (auto const* properties = std::get_if<TimePropertiesDataSet>(&message.data)) {
         state_.time_properties = *properties;
     } else if (auto const* port = std::get_if<PortPropertiesNp>(&message.data)) {
-        if (!config_.port_interface.empty() && port->interface_name() == config_.port_interface) {
+        if ((!config_.port_interface.empty()) && (port->interface_name() == config_.port_interface)) {
             state_.port = port->port_identity;
         }
     } else if (auto const* port_data = std::get_if<PortDataSet>(&message.data)) {
@@ -539,17 +539,17 @@ namespace {
 /// Whether the priorities and clockQuality @p parent gives its grandmaster are @p own's.
 [[nodiscard]] auto grandmaster_is_as(ParentDataSet const& parent, DefaultDataSet const& own) noexcept -> bool
 {
-    return parent.grandmaster_priority1 == own.priority1 && parent.grandmaster_clock_class == own.clock_class &&
-        parent.grandmaster_clock_accuracy == own.clock_accuracy &&
-        parent.grandmaster_offset_scaled_log_variance == own.offset_scaled_log_variance &&
-        parent.grandmaster_priority2 == own.priority2;
+    return (parent.grandmaster_priority1 == own.priority1) && (parent.grandmaster_clock_class == own.clock_class) &&
+        (parent.grandmaster_clock_accuracy == own.clock_accuracy) &&
+        (parent.grandmaster_offset_scaled_log_variance == own.offset_scaled_log_variance) &&
+        (parent.grandmaster_priority2 == own.priority2);
 }
 
 /// Whether the clockQuality of @p settings is @p own's.
 [[nodiscard]] auto quality_is_as(GrandmasterSettingsNp const& settings, DefaultDataSet const& own) noexcept -> bool
 {
-    return settings.clock_class == own.clock_class && settings.clock_accuracy == own.clock_accuracy &&
-        settings.offset_scaled_log_variance == own.offset_scaled_log_variance;
+    return (settings.clock_class == own.clock_class) && (settings.clock_accuracy == own.clock_accuracy) &&
+        (settings.offset_scaled_log_variance == own.offset_scaled_log_variance);
 }
 
 }  // namespace
@@ -557,7 +557,7 @@ namespace {
 void PtpManagementClient::apply_parent(ParentDataSet const& parent, gptp::ClockIdentity const& sender)
 {
     // A new parent (a notification): what ptp4l pushes nothing for may have changed with it.
-    if (state_.parent && state_.parent->grandmaster_identity.get() != parent.grandmaster_identity.get()) {
+    if (state_.parent && (state_.parent->grandmaster_identity.get() != parent.grandmaster_identity.get())) {
         std::array<uint16_t, 2> const ids{management_id::current_data_set, management_id::time_properties_data_set};
         send_gets(ids);
     }
@@ -567,7 +567,7 @@ void PtpManagementClient::apply_parent(ParentDataSet const& parent, gptp::ClockI
     state_.status = self ? PtpManagementStatus::no_grandmaster : PtpManagementStatus::locked;
     // ptp4l as the grandmaster gives its parent data set its own priorities and clockQuality (IEEE 1588-2019
     // Table 30), and a change of them is notified there.
-    fetch_own_data_set_unless(!self || !state_.default_data_set || grandmaster_is_as(parent, *state_.default_data_set));
+    fetch_own_data_set_unless((!self) || (!state_.default_data_set) || grandmaster_is_as(parent, *state_.default_data_set));
 }
 
 void PtpManagementClient::fetch_own_data_set_unless(bool const agrees)
@@ -580,13 +580,13 @@ void PtpManagementClient::fetch_own_data_set_unless(bool const agrees)
 
 void PtpManagementClient::apply_port_data_set(PortDataSet const& port_data)
 {
-    if (uint16_t const number = port_data.port_identity.port_number.get(); number >= 1 && number <= MAX_PTP4L_PORTS) {
+    if (uint16_t const number = port_data.port_identity.port_number.get(); (number >= 1) && (number <= MAX_PTP4L_PORTS)) {
         notify_port_state(state_.port_states.at(number - 1U), port_data.port_state);
     }
     if (state_.port != port_data.port_identity) {
         return;
     }
-    if (state_.port_state && *state_.port_state != port_data.port_state) {
+    if (state_.port_state && (*state_.port_state != port_data.port_state)) {
         notify_followed_port_state(port_data.port_state);
     }
     keep_followed_port(port_data);
@@ -607,7 +607,7 @@ void PtpManagementClient::notify_followed_port_state(PortState const now)
 {
     // linuxptp leaves asCapable as it was on a DISABLED or FAULTY port (port_disable): not asCapable
     // there (IEEE 802.1AS-2020 Clause 10.2.5.1). Any other change may reset it without a notification.
-    if (now == PortState::disabled || now == PortState::faulty) {
+    if ((now == PortState::disabled) || (now == PortState::faulty)) {
         state_.as_capable = state_.as_capable ? std::optional{AsCapable::not_capable} : std::nullopt;
         return;
     }
@@ -622,7 +622,7 @@ void PtpManagementClient::apply_cmlds(CmldsInfoNp const& cmlds, gptp::SourcePort
     }
     cmlds_seen_ = true;
     // An answer for a DISABLED or FAULTY port carries the asCapable linuxptp kept from before.
-    bool const down = state_.port_state == PortState::disabled || state_.port_state == PortState::faulty;
+    bool const down = (state_.port_state == PortState::disabled) || (state_.port_state == PortState::faulty);
     state_.as_capable = down ? AsCapable::not_capable : cmlds.as_capable;
     state_.peer_mean_path_delay_ns = time_interval_ns(cmlds.mean_link_delay_scaled);
 }
@@ -631,7 +631,7 @@ void PtpManagementClient::notify_port_state(std::optional<PortState>& held, Port
 {
     // A linuxptp before 4.2 echoes the PARENT_DATA_SET notify bit without honouring it: a port's
     // state change asks for the parent, which a new grandmaster brings with it.
-    if (state_.subscribed && held && *held != now) {
+    if (state_.subscribed && held && (*held != now)) {
         std::array<uint16_t, 1> const parent{management_id::parent_data_set};
         send_gets(parent);
     }
@@ -642,9 +642,9 @@ void PtpManagementClient::apply_settings(GrandmasterSettingsNp const& settings)
 {
     // The clockQuality of the settings is the clockQuality of ptp4l's own data set: linuxptp keeps one value
     // for both. Settings that say another than the data set held have changed it.
-    fetch_own_data_set_unless(!state_.default_data_set || quality_is_as(settings, *state_.default_data_set));
+    fetch_own_data_set_unless((!state_.default_data_set) || quality_is_as(settings, *state_.default_data_set));
     state_.grandmaster_settings = settings;
-    if (settings_ && settings != *settings_) {
+    if (settings_ && (settings != *settings_)) {
         send_settings();  // ptp4l holds others: it restarted, or another client set them
         return;
     }
@@ -667,13 +667,13 @@ void PtpManagementClient::apply_subscription(SubscribeEventsNp const& held, int6
 
 void PtpManagementClient::publish_if_changed()
 {  // NOLINT(statusbar-block-statements): one reported field per statement
-    if (state_.status == reported_status_ && state_.grandmaster == reported_grandmaster_ && state_.error == reported_error_ &&
-        state_.peer_mean_path_delay_ns == reported_peer_delay_ns_ && state_.port_state == reported_port_state_ &&
-        state_.as_capable == reported_as_capable_ && state_.port_states == reported_port_states_ &&
-        state_.delay_mechanism == reported_delay_mechanism_ && state_.grandmaster_settings == reported_settings_ &&
-        state_.refused == reported_refused_ && state_.subscribed == reported_subscribed_ &&
-        state_.time_properties == reported_time_properties_ && state_.default_data_set == reported_default_data_set_ &&
-        state_.port_intervals == reported_port_intervals_) {
+    if ((state_.status == reported_status_) && (state_.grandmaster == reported_grandmaster_) && (state_.error == reported_error_) &&
+        (state_.peer_mean_path_delay_ns == reported_peer_delay_ns_) && (state_.port_state == reported_port_state_) &&
+        (state_.as_capable == reported_as_capable_) && (state_.port_states == reported_port_states_) &&
+        (state_.delay_mechanism == reported_delay_mechanism_) && (state_.grandmaster_settings == reported_settings_) &&
+        (state_.refused == reported_refused_) && (state_.subscribed == reported_subscribed_) &&
+        (state_.time_properties == reported_time_properties_) && (state_.default_data_set == reported_default_data_set_) &&
+        (state_.port_intervals == reported_port_intervals_)) {
         return;
     }
     reported_default_data_set_ = state_.default_data_set;
@@ -704,7 +704,7 @@ void PtpManagementClient::tick(int64_t const now_ns)
         probe_if_due(now_ns);
         return;
     }
-    if (now_ns - last_answer_ns_ > silence_ns()) {
+    if ((now_ns - last_answer_ns_) > silence_ns()) {
         forget(now_ns);
         return;
     }
@@ -773,7 +773,7 @@ void PtpManagementClient::poll_if_due(int64_t const now_ns)
     // PORT_PROPERTIES_NP until it names the followed port; without notifications (no subscription), every
     // port's PORT_DATA_SET, CMLDS_INFO_NP and PARENT_DATA_SET too. Subscribed, the followed port's CMLDS_INFO_NP
     // brings its peer delay, once one has come (a ptp4l before 4.3 sends none: its PORT_DATA_SET is polled).
-    bool const follows = !config_.port_interface.empty() && state_.port;
+    bool const follows = (!config_.port_interface.empty()) && state_.port;
     std::array<uint16_t, 6> const ids{
         management_id::default_data_set,
         management_id::time_properties_data_set,
@@ -784,9 +784,9 @@ void PtpManagementClient::poll_if_due(int64_t const now_ns)
     std::array<bool, 6> const wanted{
         true,
         true,
-        !config_.port_interface.empty() && !state_.port,
-        !state_.subscribed || (follows && !cmlds_seen_),
-        follows && !state_.subscribed,
+        (!config_.port_interface.empty()) && (!state_.port),
+        (!state_.subscribed) || (follows && (!cmlds_seen_)),
+        follows && (!state_.subscribed),
         !state_.subscribed};
     for (size_t i = 0; i < ids.size(); ++i) {
         if (wanted.at(i)) {
@@ -875,8 +875,8 @@ namespace {
 /// The address of ptp4l's socket in @p config, checking the rest of @p config.
 [[nodiscard]] auto server_address(PtpManagementConfig const& config) -> StatusValue<net::SocketAddress>
 {
-    if (config.poll_period_ns <= 0 || config.retry_period_ns <= 0 || config.subscription_duration_s < 3 ||
-        config.subscription_duration_s == UINT16_MAX) {
+    if ((config.poll_period_ns <= 0) || (config.retry_period_ns <= 0) || (config.subscription_duration_s < 3) ||
+        (config.subscription_duration_s == UINT16_MAX)) {
         return failure(std::errc::invalid_argument);
     }
     auto server = net::SocketAddress::local(config.uds_address);  // absolute, no NUL, fits
@@ -893,7 +893,7 @@ namespace {
     if (!fd.valid()) {
         return failure(net::errno_code());
     }
-    if (::fcntl(fd.get(), F_SETFD, FD_CLOEXEC) != 0 || !net::set_nonblocking(fd.get())) {
+    if ((::fcntl(fd.get(), F_SETFD, FD_CLOEXEC) != 0) || (!net::set_nonblocking(fd.get()))) {
         return failure(net::errno_code());
     }
     return fd;
@@ -937,7 +937,7 @@ namespace {
 /// Whether @p error says ptp4l's socket is gone (it exited, or is restarting).
 [[nodiscard]] auto server_gone(std::error_code const error) noexcept -> bool
 {
-    return error == std::errc::no_such_file_or_directory || error == std::errc::connection_refused;
+    return (error == std::errc::no_such_file_or_directory) || (error == std::errc::connection_refused);
 }
 
 }  // namespace
@@ -966,7 +966,7 @@ auto PtpManagementClient::send_as(
     ManagementAddressing const addressing{
         .domain = config_.domain, .sequence_id = sequence_++, .source = source_, .transport_specific = transport_specific};
     size_t const length = build_management_message(message, action, management_id, data, addressing);
-    if (length != 0 && ::sendto(fd_.get(), message.data(), length, 0, server_.sockaddr(), server_.length()) >= 0) {
+    if ((length != 0) && (::sendto(fd_.get(), message.data(), length, 0, server_.sockaddr(), server_.length()) >= 0)) {
         return success();
     }
     return failure(notify_send_error(length == 0 ? std::make_error_code(std::errc::message_size) : net::errno_code()));
@@ -975,7 +975,7 @@ auto PtpManagementClient::send_as(
 auto PtpManagementClient::notify_send_error(std::error_code const error) -> std::error_code
 {
     bool const gone = server_gone(error);
-    if (gone && state_.error && !server_gone(state_.error)) {
+    if (gone && state_.error && (!server_gone(state_.error))) {
         // The socket being gone is why ptp4l is unreachable: it replaces an earlier error that is
         // not (EAGAIN from a send that met ptp4l's full queue).
         state_.error = {};
@@ -997,7 +997,7 @@ void PtpManagementClient::on_ready(int64_t const now_ns)
         if (error == EINTR) {
             continue;
         }
-        if (error != EAGAIN && error != EWOULDBLOCK) {
+        if ((error != EAGAIN) && (error != EWOULDBLOCK)) {
             // A dead socket would only spin the reactor: stop.
             finished_ = true;
             state_.error = net::errno_code(error);

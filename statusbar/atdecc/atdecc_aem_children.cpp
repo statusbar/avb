@@ -145,10 +145,10 @@ constexpr std::array OWNERS{
     return is_unit_descriptor(unit_type) ? static_cast<uint16_t>(unit_type - DESCRIPTOR_AUDIO_UNIT) : uint16_t{0};
 }
 
-static_assert(DESCRIPTOR_VIDEO_UNIT - DESCRIPTOR_AUDIO_UNIT == DESCRIPTOR_VIDEO_CLUSTER - DESCRIPTOR_AUDIO_CLUSTER);
-static_assert(DESCRIPTOR_SENSOR_UNIT - DESCRIPTOR_AUDIO_UNIT == DESCRIPTOR_SENSOR_CLUSTER - DESCRIPTOR_AUDIO_CLUSTER);
-static_assert(DESCRIPTOR_VIDEO_UNIT - DESCRIPTOR_AUDIO_UNIT == DESCRIPTOR_VIDEO_MAP - DESCRIPTOR_AUDIO_MAP);
-static_assert(DESCRIPTOR_SENSOR_UNIT - DESCRIPTOR_AUDIO_UNIT == DESCRIPTOR_SENSOR_MAP - DESCRIPTOR_AUDIO_MAP);
+static_assert((DESCRIPTOR_VIDEO_UNIT - DESCRIPTOR_AUDIO_UNIT) == (DESCRIPTOR_VIDEO_CLUSTER - DESCRIPTOR_AUDIO_CLUSTER));
+static_assert((DESCRIPTOR_SENSOR_UNIT - DESCRIPTOR_AUDIO_UNIT) == (DESCRIPTOR_SENSOR_CLUSTER - DESCRIPTOR_AUDIO_CLUSTER));
+static_assert((DESCRIPTOR_VIDEO_UNIT - DESCRIPTOR_AUDIO_UNIT) == (DESCRIPTOR_VIDEO_MAP - DESCRIPTOR_AUDIO_MAP));
+static_assert((DESCRIPTOR_SENSOR_UNIT - DESCRIPTOR_AUDIO_UNIT) == (DESCRIPTOR_SENSOR_MAP - DESCRIPTOR_AUDIO_MAP));
 
 }  // namespace
 
@@ -161,7 +161,7 @@ auto child_descriptor_ranges(std::span<uint8_t const> const descriptor) -> Descr
 
 auto range_under_unit(DescriptorRange range, uint16_t const unit_type) noexcept -> DescriptorRange
 {
-    if (range.type == DESCRIPTOR_AUDIO_CLUSTER || range.type == DESCRIPTOR_AUDIO_MAP) {
+    if ((range.type == DESCRIPTOR_AUDIO_CLUSTER) || (range.type == DESCRIPTOR_AUDIO_MAP)) {
         range.type = static_cast<uint16_t>(range.type + unit_type_offset(unit_type));
     }
     return range;

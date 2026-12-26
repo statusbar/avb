@@ -107,8 +107,8 @@ struct ControllerContext
     [[nodiscard]] auto find_inflight(AcmpCommandResponse const& resp) const noexcept -> size_t
     {
         return inflight_.find_if([&resp](InflightCommand const& e) {
-            return e.command.controller_entity_id == resp.controller_entity_id && e.command.sequence_id == resp.sequence_id &&
-                (e.command.message_type() + 1) == resp.message_type();
+            return (e.command.controller_entity_id == resp.controller_entity_id) && (e.command.sequence_id == resp.sequence_id) &&
+                ((e.command.message_type() + 1) == resp.message_type());
         });
     }
 

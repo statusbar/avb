@@ -259,7 +259,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     auto restore_object_name(uint16_t const descriptor_type, uint16_t const descriptor_index, AtdeccString const& name) -> bool
     {
         DescriptorRef const ref{.configuration_index = 0, .descriptor_type = descriptor_type, .descriptor_index = descriptor_index};
-        return manages_object_name_field(ref, 0) && apply_object_name_override(ref, name) == atdecc::AEM_STATUS_SUCCESS;
+        return manages_object_name_field(ref, 0) && (apply_object_name_override(ref, name) == atdecc::AEM_STATUS_SUCCESS);
     }
 
     /// The RAM override for (type, index), or nullptr when unset.
@@ -267,7 +267,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         -> AtdeccString const*
     {
         for (auto const& s : object_names_) {
-            if (s.descriptor_type == descriptor_type && s.descriptor_index == descriptor_index) {
+            if ((s.descriptor_type == descriptor_type) && (s.descriptor_index == descriptor_index)) {
                 return &s.name;
             }
         }
@@ -341,7 +341,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         // READ_DESCRIPTOR agrees with GET_STREAM_FORMAT: reflect a runtime
         // SET_STREAM_FORMAT over the blob's authored current_format.
         if (auto const* state = find_stream_state(id.ref.descriptor_type, id.ref.descriptor_index);
-            state != nullptr && state->has_format) {
+            (state != nullptr) && state->has_format) {
             desc.current_format = state->format;
         }
         return true;
@@ -530,38 +530,39 @@ class DescriptorStorageHandler : public AemEntityHandler
     // SET); the stored value keeps GET_CONTROL and polling controllers honest.
 
     auto on_set_descriptor_value(uint16_t command_type, DescriptorId id, std::span<uint8_t const> value) -> uint8_t override
-    {
-        if (command_type == atdecc::AEM_COMMAND_SET_CONTROL && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL) {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+        if ((command_type == atdecc::AEM_COMMAND_SET_CONTROL) && (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL)) {
             // Generic CONTROL built-in (kit phase 4): validate, offer to the
             // change callback, store. IDENTIFY additionally mirrors into
             // identify_value_ (the identify_changed indicator + accessor).
             auto const status = set_control(id.ref, value);
-            if (status == atdecc::AEM_STATUS_SUCCESS && is_identify_control(id.ref) && !value.empty()) {
+            if ((status == atdecc::AEM_STATUS_SUCCESS) && is_identify_control(id.ref) && (!value.empty())) {
                 identify_value_ = value[0];
             }
             return status;
         }
-        if (command_type == atdecc::AEM_COMMAND_SET_SIGNAL_SELECTOR &&
-            id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_SIGNAL_SELECTOR) {
+        if ((command_type == atdecc::AEM_COMMAND_SET_SIGNAL_SELECTOR) &&
+            (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_SIGNAL_SELECTOR)) {
             return set_signal_selector(id.ref, value);
         }
-        if (command_type == atdecc::AEM_COMMAND_SET_MATRIX && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MATRIX) {
+        if ((command_type == atdecc::AEM_COMMAND_SET_MATRIX) && (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MATRIX)) {
             return set_matrix(id.ref, value);
         }
-        if (command_type == atdecc::AEM_COMMAND_SET_MIXER && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MIXER) {
+        if ((command_type == atdecc::AEM_COMMAND_SET_MIXER) && (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MIXER)) {
             return set_mixer(id.ref, value);
         }
-        if (command_type == atdecc::AEM_COMMAND_SET_CLOCK_SOURCE &&
-            id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CLOCK_DOMAIN) {
+        if ((command_type == atdecc::AEM_COMMAND_SET_CLOCK_SOURCE) &&
+            (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CLOCK_DOMAIN)) {
             return set_clock_source(id.ref, value);
         }
-        if (command_type == atdecc::AEM_COMMAND_SET_STREAM_FORMAT && is_stream_descriptor(id.ref.descriptor_type)) {
+        if ((command_type == atdecc::AEM_COMMAND_SET_STREAM_FORMAT) && is_stream_descriptor(id.ref.descriptor_type)) {
             return set_stream_format(id.ref, value);
         }
-        if (command_type == atdecc::AEM_COMMAND_SET_SAMPLING_RATE && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_AUDIO_UNIT) {
+        if ((command_type == atdecc::AEM_COMMAND_SET_SAMPLING_RATE) &&
+            (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_AUDIO_UNIT)) {
             return set_sampling_rate(id.ref, value);
         }
-        if ((command_type == atdecc::AEM_COMMAND_START_STREAMING || command_type == atdecc::AEM_COMMAND_STOP_STREAMING) &&
+        if (((command_type == atdecc::AEM_COMMAND_START_STREAMING) || (command_type == atdecc::AEM_COMMAND_STOP_STREAMING)) &&
             is_stream_descriptor(id.ref.descriptor_type)) {
             return set_streaming(id.ref, command_type == atdecc::AEM_COMMAND_START_STREAMING);
         }
@@ -570,13 +571,13 @@ class DescriptorStorageHandler : public AemEntityHandler
 
     auto on_get_descriptor_value(uint16_t command_type, DescriptorId id, std::span<uint8_t const> request, std::span<uint8_t> out)
         -> size_t override
-    {
-        if (command_type == atdecc::AEM_COMMAND_GET_CONTROL && is_identify_control(id.ref) && !out.empty()) {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+        if ((command_type == atdecc::AEM_COMMAND_GET_CONTROL) && is_identify_control(id.ref) && (!out.empty())) {
             out[0] = identify_value_;
             return 1;
         }
-        if (command_type == atdecc::AEM_COMMAND_GET_SIGNAL_SELECTOR &&
-            id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_SIGNAL_SELECTOR && out.size() >= SELECTOR_VALUE_WIRE_SIZE) {
+        if ((command_type == atdecc::AEM_COMMAND_GET_SIGNAL_SELECTOR) &&
+            (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_SIGNAL_SELECTOR) && (out.size() >= SELECTOR_VALUE_WIRE_SIZE)) {
             if (auto const current = current_selector_source(id.ref)) {
                 // The source triple + reserved tail of AemSignalSelectorPayload
                 // (the generic framing supplies the descriptor type/index head).
@@ -586,14 +587,14 @@ class DescriptorStorageHandler : public AemEntityHandler
             }
             return 0;  // no such selector in the blob
         }
-        if (command_type == atdecc::AEM_COMMAND_GET_MATRIX && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MATRIX) {
+        if ((command_type == atdecc::AEM_COMMAND_GET_MATRIX) && (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MATRIX)) {
             return get_matrix(id.ref, request, out);
         }
-        if (command_type == atdecc::AEM_COMMAND_GET_MIXER && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MIXER) {
+        if ((command_type == atdecc::AEM_COMMAND_GET_MIXER) && (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_MIXER)) {
             return get_mixer(id.ref, out);
         }
-        if (command_type == atdecc::AEM_COMMAND_GET_CLOCK_SOURCE &&
-            id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CLOCK_DOMAIN && out.size() >= CLOCK_SOURCE_VALUE_WIRE_SIZE) {
+        if ((command_type == atdecc::AEM_COMMAND_GET_CLOCK_SOURCE) &&
+            (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CLOCK_DOMAIN) && (out.size() >= CLOCK_SOURCE_VALUE_WIRE_SIZE)) {
             if (auto const current = current_clock_source(id.ref)) {
                 // The clock_source_index + reserved tail of AemClockSourcePayload
                 // (the generic framing supplies the descriptor type/index head).
@@ -605,7 +606,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             }
             return 0;  // no such CLOCK_DOMAIN in the blob
         }
-        if (command_type == atdecc::AEM_COMMAND_GET_CONTROL && id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL) {
+        if ((command_type == atdecc::AEM_COMMAND_GET_CONTROL) && (id.ref.descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL)) {
             return get_control(id.ref, out);  // generic CONTROL built-in (kit phase 4)
         }
         return AemEntityHandler::on_get_descriptor_value(command_type, id, request, out);
@@ -642,7 +643,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             return state->source;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorSignalSelector::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorSignalSelector::LENGTH)) {
             return std::nullopt;
         }
         SignalSource current{};
@@ -679,7 +680,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             return state->clock_source_index;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorClockDomain::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorClockDomain::LENGTH)) {
             return std::nullopt;
         }
         atdecc::doublet_t cs{};
@@ -761,7 +762,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         -> size_t
     {
         auto* const state = find_or_init_matrix_state(ref);
-        if (state == nullptr || column >= state->width || row >= state->height || out.size() < state->elem_size) {
+        if ((state == nullptr) || (column >= state->width) || (row >= state->height) || (out.size() < state->elem_size)) {
             return 0;
         }
         size_t const elem = state->elem_size;
@@ -794,7 +795,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto mixer_value(DescriptorRef ref, std::span<uint8_t> out) noexcept -> size_t
     {
         auto* const state = find_or_init_mixer_state(ref);
-        if (state == nullptr || out.size() < state->elem_size) {
+        if ((state == nullptr) || (out.size() < state->elem_size)) {
             return 0;
         }
         span_copy(out.first(state->elem_size), make_const_span(state->value, {.start = 0, .length = state->elem_size}));
@@ -827,11 +828,11 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto current_stream_format(DescriptorRef ref) noexcept -> std::optional<ieee::Eui64>
     {
         if (auto const* state = find_stream_state(ref.descriptor_type, ref.descriptor_index);
-            state != nullptr && state->has_format) {
+            (state != nullptr) && state->has_format) {
             return state->format;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < STREAM_CURRENT_FORMAT_FIELD + 8) {
+        if ((!blob.has_value()) || (blob->size() < (STREAM_CURRENT_FORMAT_FIELD + 8))) {
             return std::nullopt;
         }
         ieee::Eui64 authored{};
@@ -845,7 +846,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto stream_format_listed(DescriptorRef ref, ieee::Eui64 const& format) const noexcept -> bool
     {
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        return blob.has_value() && blob->size() >= atdecc::aem::DescriptorStream::MINIMUM_LENGTH &&
+        return blob.has_value() && (blob->size() >= atdecc::aem::DescriptorStream::MINIMUM_LENGTH) &&
             stream_format_supported(*blob, format);
     }
 
@@ -884,7 +885,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto is_streaming(uint16_t const descriptor_type, uint16_t const descriptor_index) const noexcept -> bool
     {
         auto const* state = find_stream_state(descriptor_type, descriptor_index);
-        return state == nullptr || !state->stopped;
+        return (state == nullptr) || (!state->stopped);
     }
 
     /// Called when SET_SAMPLING_RATE carries an authored rate for an
@@ -919,7 +920,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             return state->rate;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < AUDIO_UNIT_CURRENT_RATE_FIELD + 4) {
+        if ((!blob.has_value()) || (blob->size() < (AUDIO_UNIT_CURRENT_RATE_FIELD + 4))) {
             return std::nullopt;
         }
         ieee::quadlet_t rate{0};
@@ -969,7 +970,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         size_t const count = read_u16(blob, count_field);
         for (size_t i = 0; i < count; ++i) {
             size_t const off = offset + (i * sizeof(T));
-            if (off + sizeof(T) > blob.size()) {
+            if ((off + sizeof(T)) > blob.size()) {
                 break;
             }
             T candidate{};
@@ -1017,7 +1018,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] static constexpr auto by_stream(uint16_t const descriptor_type, uint16_t const descriptor_index) noexcept
     {
         return [descriptor_type, descriptor_index](auto const& s) noexcept {
-            return s.descriptor_type == descriptor_type && s.descriptor_index == descriptor_index;
+            return (s.descriptor_type == descriptor_type) && (s.descriptor_index == descriptor_index);
         };
     }
 
@@ -1029,7 +1030,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             return false;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorControl::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorControl::LENGTH)) {
             return false;
         }
         ieee::Eui64 control_type{};
@@ -1061,12 +1062,12 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// Apply a SET_SIGNAL_SELECTOR value ({signal_type, signal_index,
     /// signal_output}) to the selector at @p ref.
     [[nodiscard]] auto set_signal_selector(DescriptorRef ref, std::span<uint8_t const> value) -> uint8_t
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (value.size() < SignalSource::LENGTH) {
             return atdecc::AEM_STATUS_BAD_ARGUMENTS;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorSignalSelector::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorSignalSelector::LENGTH)) {
             return atdecc::AEM_STATUS_NO_SUCH_DESCRIPTOR;
         }
         SignalSource requested{};
@@ -1120,12 +1121,12 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// Apply a SET_CLOCK_SOURCE value (clock_source_index doublet) to the
     /// CLOCK_DOMAIN at @p ref.
     [[nodiscard]] auto set_clock_source(DescriptorRef ref, std::span<uint8_t const> value) -> uint8_t
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (value.size() < 2) {
             return atdecc::AEM_STATUS_BAD_ARGUMENTS;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorClockDomain::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorClockDomain::LENGTH)) {
             return atdecc::AEM_STATUS_NO_SUCH_DESCRIPTOR;
         }
         atdecc::doublet_t requested{};
@@ -1162,8 +1163,8 @@ class DescriptorStorageHandler : public AemEntityHandler
     {
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
         atdecc::doublet_t const requested{clock_source_index};
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorClockDomain::LENGTH ||
-            !blob_list_contains(*blob, CLOCK_DOMAIN_SOURCES_OFFSET_FIELD, CLOCK_DOMAIN_SOURCES_COUNT_FIELD, requested)) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorClockDomain::LENGTH) ||
+            (!blob_list_contains(*blob, CLOCK_DOMAIN_SOURCES_OFFSET_FIELD, CLOCK_DOMAIN_SOURCES_COUNT_FIELD, requested))) {
             return false;
         }
         auto* const state = find_or_push_state(
@@ -1229,7 +1230,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto control_value_type(uint16_t const descriptor_index) const -> std::optional<uint16_t>
     {
         auto const blob = storage_.get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, descriptor_index);
-        bool const whole = blob.has_value() && blob->size() >= atdecc::aem::DescriptorControl::LENGTH;
+        bool const whole = blob.has_value() && (blob->size() >= atdecc::aem::DescriptorControl::LENGTH);
         return whole ? std::optional<uint16_t>{control_base_type(*blob)} : std::nullopt;
     }
 
@@ -1253,7 +1254,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         -> std::optional<atdecc::aem::ControlUnits>
     {
         auto const blob = storage_.get_descriptor(0, atdecc::aem::DESCRIPTOR_CONTROL, descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorControl::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorControl::LENGTH)) {
             return std::nullopt;
         }
         size_t const values_offset = control_field(*blob, CONTROL_VALUES_OFFSET_FIELD);
@@ -1322,7 +1323,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto find_control_state(uint16_t const descriptor_index) const noexcept -> ControlState const*
     {
         auto const* const state = find_state(control_states_, by_index(descriptor_index));
-        return state != nullptr && state->held ? state : nullptr;
+        return (state != nullptr) && state->held ? state : nullptr;
     }
 
     /// The values @p state holds.
@@ -1398,7 +1399,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] static auto current_layout(uint16_t const base) noexcept -> std::optional<CurrentLayout>
     {
         bool const linear = atdecc::aem::is_linear_value_type(base);
-        if (!linear && !atdecc::aem::is_array_value_type(base)) {
+        if ((!linear) && (!atdecc::aem::is_array_value_type(base))) {
             return std::nullopt;
         }
         size_t const elem = atdecc::aem::control_value_element_size(base);
@@ -1433,9 +1434,9 @@ class DescriptorStorageHandler : public AemEntityHandler
         auto const base =
             static_cast<uint16_t>(control_field(blob, CONTROL_VALUE_TYPE_FIELD) & atdecc::aem::CONTROL_VALUE_TYPE_MASK);
         size_t const values_offset = control_field(blob, CONTROL_VALUES_OFFSET_FIELD);
-        bool const detailed = atdecc::aem::is_linear_value_type(base) && values_offset >= atdecc::aem::DescriptorControl::LENGTH;
+        bool const detailed = atdecc::aem::is_linear_value_type(base) && (values_offset >= atdecc::aem::DescriptorControl::LENGTH);
         size_t const elem = detailed ? atdecc::aem::control_value_element_size(base) : 0;
-        return elem == 0 || linear_values_allowed(base, elem, blob.subspan(std::min(values_offset, blob.size())), value);
+        return (elem == 0) || linear_values_allowed(base, elem, blob.subspan(std::min(values_offset, blob.size())), value);
     }
 
     /// The doublet at @p field of the CONTROL descriptor @p blob.
@@ -1454,7 +1455,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         std::span<uint8_t const> const value) noexcept -> bool
     {
         size_t const item = atdecc::aem::linear_entry_size(elem);
-        for (size_t i = 0; (i + 1) * elem <= value.size() && (i + 1) * item <= details.size(); ++i) {
+        for (size_t i = 0; (((i + 1) * elem) <= value.size()) && (((i + 1) * item) <= details.size()); ++i) {
             if (!atdecc::aem::linear_value_allowed(base, elem, details.subspan(i * item, item), value.subspan(i * elem, elem))) {
                 return false;
             }
@@ -1488,11 +1489,11 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto takes_measured_values(DescriptorRef ref, std::span<uint8_t const> value) const -> bool
     {
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorControl::LENGTH || !is_read_only_control(*blob)) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorControl::LENGTH) || (!is_read_only_control(*blob))) {
             return false;
         }
         auto const expected = expected_control_value_size(*blob);
-        return value.size() <= MAX_CONTROL_VALUE_BYTES && (!expected.has_value() || value.size() == *expected);
+        return (value.size() <= MAX_CONTROL_VALUE_BYTES) && ((!expected.has_value()) || (value.size() == *expected));
     }
 
     /// Why @p value cannot be the current values of the CONTROL at @p ref (SUCCESS when it can): no
@@ -1503,10 +1504,10 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto control_value_refusal(DescriptorRef ref, std::span<uint8_t const> value) const -> uint8_t
     {
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorControl::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorControl::LENGTH)) {
             return atdecc::AEM_STATUS_NO_SUCH_DESCRIPTOR;
         }
-        if (auto const expected = expected_control_value_size(*blob); expected.has_value() && value.size() != *expected) {
+        if (auto const expected = expected_control_value_size(*blob); expected.has_value() && (value.size() != *expected)) {
             return atdecc::AEM_STATUS_BAD_ARGUMENTS;
         }
         if (value.size() > MAX_CONTROL_VALUE_BYTES) {
@@ -1519,7 +1520,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto store_control_value(uint16_t const descriptor_index, std::span<uint8_t const> value) -> uint8_t
     {
         auto* const state = find_state(control_states_, by_index(descriptor_index));
-        if (state == nullptr || value.size() > state->room) {
+        if ((state == nullptr) || (value.size() > state->room)) {
             return atdecc::AEM_STATUS_NO_RESOURCES;
         }
         std::ranges::copy(value, control_bytes_.begin() + state->offset);
@@ -1538,7 +1539,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             return copy_whole(held_values(*state), out);
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        bool const whole = blob.has_value() && blob->size() >= atdecc::aem::DescriptorControl::LENGTH;
+        bool const whole = blob.has_value() && (blob->size() >= atdecc::aem::DescriptorControl::LENGTH);
         return whole ? authored_current_values(*blob, out) : 0;
     }
 
@@ -1561,8 +1562,8 @@ class DescriptorStorageHandler : public AemEntityHandler
         auto const layout = current_layout(control_base_type(blob));
         size_t const n = control_field(blob, CONTROL_NUMBER_OF_VALUES_FIELD);
         size_t const first = control_field(blob, CONTROL_VALUES_OFFSET_FIELD) + (layout.has_value() ? layout->first : 0);
-        if (!layout.has_value() || n == 0 || out.size() < n * layout->elem ||
-            first + ((n - 1) * layout->stride) + layout->elem > blob.size()) {
+        if ((!layout.has_value()) || (n == 0) || (out.size() < (n * layout->elem)) ||
+            ((first + ((n - 1) * layout->stride) + layout->elem) > blob.size())) {
             return 0;
         }
         for (size_t i = 0; i < n; ++i) {
@@ -1582,10 +1583,10 @@ class DescriptorStorageHandler : public AemEntityHandler
         auto const* state = find_control_state(ref.descriptor_index);
         auto const layout =
             current_layout(static_cast<uint16_t>(desc.control_value_type.get() & atdecc::aem::CONTROL_VALUE_TYPE_MASK));
-        if (state == nullptr || !layout.has_value()) {
+        if ((state == nullptr) || (!layout.has_value())) {
             return;
         }
-        if (state->length == size_t{desc.number_of_values.get()} * layout->elem) {
+        if (state->length == (size_t{desc.number_of_values.get()} * layout->elem)) {
             overlay_current(desc, held_values(*state), *layout);
         }
     }
@@ -1602,7 +1603,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             atdecc::aem::DescriptorControl::LENGTH + layout.first;
         for (size_t i = 0; (i * layout.elem) < current.size(); ++i) {
             size_t const at = first + (i * layout.stride);
-            if (at + layout.elem > trailer.size()) {
+            if ((at + layout.elem) > trailer.size()) {
                 return;
             }
             std::ranges::copy(current.subspan(i * layout.elem, layout.elem), trailer.subspan(at).begin());
@@ -1667,7 +1668,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         auto const value_type = matrix_value_type(desc);
         size_t const elem = atdecc::aem::control_value_element_size(value_type);
         size_t const bytes = size_t{read_u16(desc, MATRIX_WIDTH_FIELD)} * read_u16(desc, MATRIX_HEIGHT_FIELD) * elem;
-        bool const kept = atdecc::aem::is_linear_value_type(value_type) && bytes <= MAX_MATRIX_VALUE_BYTES;
+        bool const kept = atdecc::aem::is_linear_value_type(value_type) && (bytes <= MAX_MATRIX_VALUE_BYTES);
         return kept ? static_cast<uint32_t>(bytes) : 0;
     }
 
@@ -1699,11 +1700,11 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] auto find_or_init_matrix_state(DescriptorRef ref) noexcept -> MatrixState*
     {
         auto* const state = find_state(matrix_states_, by_index(ref.descriptor_index));
-        if (state == nullptr || state->seeded) {
+        if ((state == nullptr) || state->seeded) {
             return state;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || !has_room_for_grid(*state, *blob)) {
+        if ((!blob.has_value()) || (!has_room_for_grid(*state, *blob))) {
             return nullptr;
         }
         seed_matrix(*state, *blob);
@@ -1714,7 +1715,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     [[nodiscard]] static auto has_room_for_grid(MatrixState const& state, std::span<uint8_t const> const desc) noexcept -> bool
     {
         uint32_t const room = matrix_grid_room(desc);
-        return room != 0 && room <= state.room;
+        return (room != 0) && (room <= state.room);
     }
 
     /// The value type of the MATRIX descriptor @p desc, without its r and u bits.
@@ -1740,10 +1741,10 @@ class DescriptorStorageHandler : public AemEntityHandler
     static void seed_matrix_cells(std::span<uint8_t> const grid, std::span<uint8_t const> const desc, size_t const elem) noexcept
     {
         size_t const current_offset = read_u16(desc, MATRIX_VALUES_OFFSET_FIELD) + atdecc::aem::linear_entry_current_offset(elem);
-        if (current_offset + elem > desc.size()) {
+        if ((current_offset + elem) > desc.size()) {
             return;
         }
-        for (size_t cell = 0; (cell + 1) * elem <= grid.size(); ++cell) {
+        for (size_t cell = 0; ((cell + 1) * elem) <= grid.size(); ++cell) {
             span_copy(grid.subspan(cell * elem, elem), desc.subspan(current_offset, elem));
         }
     }
@@ -1813,8 +1814,8 @@ class DescriptorStorageHandler : public AemEntityHandler
     {
         auto const& r = request.region;
         size_t const cells = size_t{r.width} * r.height;
-        return r.width != 0 && r.height != 0 && r.column + r.width <= state.width && r.row + r.height <= state.height &&
-            request.direction <= atdecc::aem::AemMatrixPayloadHeader::DIRECTION_VERTICAL && request.item_offset < cells;
+        return (r.width != 0) && (r.height != 0) && ((r.column + r.width) <= state.width) && ((r.row + r.height) <= state.height) &&
+            (request.direction <= atdecc::aem::AemMatrixPayloadHeader::DIRECTION_VERTICAL) && (request.item_offset < cells);
     }
 
     /// The cells of @p request's region after its item_offset.
@@ -1849,7 +1850,8 @@ class DescriptorStorageHandler : public AemEntityHandler
         -> uint8_t
     {
         size_t const elem = state.elem_size;
-        if (!region_fits(state, request) || request.value_count == 0 || values.size() < size_t{request.value_count} * elem) {
+        if ((!region_fits(state, request)) || (request.value_count == 0) ||
+            (values.size() < (size_t{request.value_count} * elem))) {
             return atdecc::AEM_STATUS_BAD_ARGUMENTS;
         }
         if (!on_matrix_changed_) {
@@ -1890,12 +1892,12 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// actual returned count) followed by the region's current values.
     [[nodiscard]] auto get_matrix(DescriptorRef ref, std::span<uint8_t const> request, std::span<uint8_t> out) noexcept -> size_t
     {
-        if (request.size() < MATRIX_REGION_HEADER_SIZE || out.size() < MATRIX_REGION_HEADER_SIZE) {
+        if ((request.size() < MATRIX_REGION_HEADER_SIZE) || (out.size() < MATRIX_REGION_HEADER_SIZE)) {
             return 0;
         }
         auto* const state = find_or_init_matrix_state(ref);
         auto const asked = read_region_request(request);
-        if (state == nullptr || !region_fits(*state, asked)) {
+        if ((state == nullptr) || (!region_fits(*state, asked))) {
             return 0;
         }
         // value_count 0 reads the whole (remaining) region.
@@ -1913,7 +1915,7 @@ class DescriptorStorageHandler : public AemEntityHandler
         std::span<uint8_t> const out) noexcept -> size_t
     {
         size_t const elem = state.elem_size;
-        if (out.size() < MATRIX_REGION_HEADER_SIZE + (count * elem)) {
+        if (out.size() < (MATRIX_REGION_HEADER_SIZE + (count * elem))) {
             return 0;
         }
         span_copy(out.first(MATRIX_REGION_HEADER_SIZE), header.first(MATRIX_REGION_HEADER_SIZE));
@@ -1964,25 +1966,25 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// is not linear. New states seed from the authored linear entry's
     /// `current` field.
     [[nodiscard]] auto find_or_init_mixer_state(DescriptorRef ref) noexcept -> MixerState*
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (auto* const s = find_state(mixer_states_, by_index(ref.descriptor_index))) {
             return s;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorMixer::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorMixer::LENGTH)) {
             return nullptr;
         }
         auto const value_type =
             static_cast<uint16_t>(read_u16(*blob, MIXER_CONTROL_VALUE_TYPE_FIELD) & atdecc::aem::CONTROL_VALUE_TYPE_MASK);
         auto const elem = atdecc::aem::control_value_element_size(value_type);
-        if (!atdecc::aem::is_linear_value_type(value_type) || elem == 0 || elem > MAX_MIXER_VALUE_BYTES) {
+        if ((!atdecc::aem::is_linear_value_type(value_type)) || (elem == 0) || (elem > MAX_MIXER_VALUE_BYTES)) {
             return nullptr;
         }
         MixerState state{.descriptor_index = ref.descriptor_index, .elem_size = static_cast<uint8_t>(elem), .value = {}};
         // Seed from the authored linear entry's `current` field.
         size_t const value_offset = read_u16(*blob, MIXER_VALUE_OFFSET_FIELD);
         size_t const current_offset = value_offset + atdecc::aem::linear_entry_current_offset(elem);
-        if (current_offset + elem <= blob->size()) {
+        if ((current_offset + elem) <= blob->size()) {
             span_copy(make_span(state.value, {.start = 0, .length = elem}), blob->subspan(current_offset, elem));
         }
         return mixer_states_.try_push_back(state);
@@ -2033,7 +2035,8 @@ class DescriptorStorageHandler : public AemEntityHandler
 
     [[nodiscard]] static auto is_stream_descriptor(uint16_t const descriptor_type) noexcept -> bool
     {
-        return descriptor_type == atdecc::aem::DESCRIPTOR_STREAM_INPUT || descriptor_type == atdecc::aem::DESCRIPTOR_STREAM_OUTPUT;
+        return (descriptor_type == atdecc::aem::DESCRIPTOR_STREAM_INPUT) ||
+            (descriptor_type == atdecc::aem::DESCRIPTOR_STREAM_OUTPUT);
     }
 
     [[nodiscard]] auto find_stream_state(uint16_t const descriptor_type, uint16_t const descriptor_index) const noexcept
@@ -2050,7 +2053,7 @@ class DescriptorStorageHandler : public AemEntityHandler
             return s;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorStream::MINIMUM_LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorStream::MINIMUM_LENGTH)) {
             return nullptr;
         }
         return stream_states_.try_push_back(
@@ -2079,12 +2082,12 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// Apply a SET_STREAM_FORMAT (Clause 7.4.9). @p value is the payload
     /// after the 4-byte descriptor header: the requested 8-byte format.
     [[nodiscard]] auto set_stream_format(DescriptorRef ref, std::span<uint8_t const> value) -> uint8_t
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (value.size() < sizeof(ieee::Eui64)) {
             return atdecc::AEM_STATUS_BAD_ARGUMENTS;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorStream::MINIMUM_LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorStream::MINIMUM_LENGTH)) {
             return atdecc::AEM_STATUS_NO_SUCH_DESCRIPTOR;
         }
         ieee::Eui64 format{};
@@ -2150,12 +2153,12 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// after the 4-byte descriptor header: the requested 4-byte rate,
     /// validated against the AUDIO_UNIT's authored sampling_rates.
     [[nodiscard]] auto set_sampling_rate(DescriptorRef ref, std::span<uint8_t const> value) -> uint8_t
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         if (value.size() < 4) {
             return atdecc::AEM_STATUS_BAD_ARGUMENTS;
         }
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
-        if (!blob.has_value() || blob->size() < atdecc::aem::DescriptorAudioUnit::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < atdecc::aem::DescriptorAudioUnit::LENGTH)) {
             return atdecc::AEM_STATUS_NO_SUCH_DESCRIPTOR;
         }
         ieee::quadlet_t requested{0};
@@ -2163,8 +2166,8 @@ class DescriptorStorageHandler : public AemEntityHandler
 
         ieee::quadlet_t authored{0};
         span_load(authored, blob->subspan(AUDIO_UNIT_CURRENT_RATE_FIELD, 4));
-        if (authored != requested &&
-            !blob_list_contains(*blob, AUDIO_UNIT_RATES_OFFSET_FIELD, AUDIO_UNIT_RATES_COUNT_FIELD, requested)) {
+        if ((authored != requested) &&
+            (!blob_list_contains(*blob, AUDIO_UNIT_RATES_OFFSET_FIELD, AUDIO_UNIT_RATES_COUNT_FIELD, requested))) {
             return atdecc::AEM_STATUS_NOT_SUPPORTED;
         }
 
@@ -2208,15 +2211,15 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// user names are managed.
     [[nodiscard]] auto manages_group_name_field(DescriptorRef const ref, uint16_t const name_index) const noexcept -> bool
     {
-        return manage_user_names_ && ref.descriptor_type == atdecc::aem::DESCRIPTOR_ENTITY && ref.descriptor_index == 0 &&
-            name_index == 1;
+        return manage_user_names_ && (ref.descriptor_type == atdecc::aem::DESCRIPTOR_ENTITY) && (ref.descriptor_index == 0) &&
+            (name_index == 1);
     }
 
     /// The group name in force: the one a SET_NAME gave, else the authored one.
     [[nodiscard]] auto group_name() const noexcept -> std::optional<AtdeccString>
     {
         DescriptorEntity entity{};
-        if (group_name_.has_value() || !load(DescriptorRef{.descriptor_type = atdecc::aem::DESCRIPTOR_ENTITY}, entity)) {
+        if (group_name_.has_value() || (!load(DescriptorRef{.descriptor_type = atdecc::aem::DESCRIPTOR_ENTITY}, entity))) {
             return group_name_;
         }
         return entity.group_name;
@@ -2225,7 +2228,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// @p status of a name change, the owner told when it took.
     auto told_names_changed(uint8_t const status) -> uint8_t
     {
-        if (status == atdecc::AEM_STATUS_SUCCESS && on_names_changed_) {
+        if ((status == atdecc::AEM_STATUS_SUCCESS) && on_names_changed_) {
             on_names_changed_();
         }
         return status;
@@ -2258,8 +2261,8 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// descriptor_index 0, name_index 0) and built-in management is enabled.
     [[nodiscard]] auto manages_entity_name_field(DescriptorRef const ref, uint16_t const name_index) const noexcept -> bool
     {
-        return manage_entity_name_ && ref.descriptor_type == atdecc::aem::DESCRIPTOR_ENTITY && ref.descriptor_index == 0 &&
-            name_index == 0;
+        return manage_entity_name_ && (ref.descriptor_type == atdecc::aem::DESCRIPTOR_ENTITY) && (ref.descriptor_index == 0) &&
+            (name_index == 0);
     }
 
     // ---- Managed object_names (see the public section) --------------------
@@ -2268,8 +2271,9 @@ class DescriptorStorageHandler : public AemEntityHandler
     /// built-in management renames.
     [[nodiscard]] static constexpr auto object_name_renameable(uint16_t const descriptor_type) noexcept -> bool
     {
-        return descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL || descriptor_type == atdecc::aem::DESCRIPTOR_SIGNAL_SELECTOR ||
-            descriptor_type == atdecc::aem::DESCRIPTOR_MATRIX || descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL_BLOCK;
+        return (descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL) ||
+            (descriptor_type == atdecc::aem::DESCRIPTOR_SIGNAL_SELECTOR) || (descriptor_type == atdecc::aem::DESCRIPTOR_MATRIX) ||
+            (descriptor_type == atdecc::aem::DESCRIPTOR_CONTROL_BLOCK);
     }
 
     /// True when built-in object-name management answers for @p ref's
@@ -2279,7 +2283,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     {
         bool const managed = (manage_object_names_ && object_name_renameable(ref.descriptor_type)) ||
             (manage_user_names_ && user_named(ref.descriptor_type));
-        return managed && name_index == 0 &&
+        return managed && (name_index == 0) &&
             storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index).has_value();
     }
 
@@ -2289,7 +2293,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     {
         auto const blob = storage_.get_descriptor(ref.configuration_index, ref.descriptor_type, ref.descriptor_index);
         constexpr size_t OBJECT_NAME_AT = 4;
-        if (!blob.has_value() || blob->size() < OBJECT_NAME_AT + AtdeccString::LENGTH) {
+        if ((!blob.has_value()) || (blob->size() < (OBJECT_NAME_AT + AtdeccString::LENGTH))) {
             return std::nullopt;
         }
         AtdeccString name{};
@@ -2308,7 +2312,7 @@ class DescriptorStorageHandler : public AemEntityHandler
     auto apply_object_name_override(DescriptorRef const ref, AtdeccString const& name) -> uint8_t
     {
         auto* const it = std::find_if(object_names_.begin(), object_names_.end(), [&](ObjectNameState const& s) {
-            return s.descriptor_type == ref.descriptor_type && s.descriptor_index == ref.descriptor_index;
+            return (s.descriptor_type == ref.descriptor_type) && (s.descriptor_index == ref.descriptor_index);
         });
         if (name.length() == 0) {
             // Empty name: clear back to the authored object_name.

@@ -101,7 +101,7 @@ inline constexpr std::array<CounterName, 8> STREAM_OUTPUT_COUNTER_NAMES{{
     if (slot < names.size()) {
         return std::string{names[slot].name};
     }
-    if (slot >= 24 && slot < 32) {
+    if ((slot >= 24) && (slot < 32)) {
         return std::format("ENTITY_SPECIFIC_{}", 32 - slot);
     }
     return std::format("counter[{}]", slot);
@@ -111,7 +111,7 @@ inline constexpr std::array<CounterName, 8> STREAM_OUTPUT_COUNTER_NAMES{{
 [[nodiscard]] constexpr auto counter_is_error(uint16_t const descriptor_type, size_t const slot) noexcept -> bool
 {
     auto const names = counter_names(descriptor_type);
-    return slot < names.size() && names[slot].is_error;
+    return (slot < names.size()) && names[slot].is_error;
 }
 
 /// The name of a descriptor type that has counters, for a report: STREAM_INPUT, AVB_INTERFACE and so on; the type

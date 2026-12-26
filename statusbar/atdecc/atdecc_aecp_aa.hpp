@@ -187,8 +187,8 @@ auto aa_parse_tlvs(uint16_t tlv_count, std::span<uint8_t const> tlv_data, Func c
 {
     size_t offset = 0;
 
-    for (uint16_t i = 0; i < tlv_count; ++i) {
-        if (offset + AaTlvHeader::LENGTH > tlv_data.size()) {
+    for (uint16_t i = 0; i < tlv_count; ++i) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+        if ((offset + AaTlvHeader::LENGTH) > tlv_data.size()) {
             return failure(make_error_code(AtdeccError::truncated));
         }
 
@@ -198,7 +198,7 @@ auto aa_parse_tlvs(uint16_t tlv_count, std::span<uint8_t const> tlv_data, Func c
 
         // Validate memory_data fits in remaining buffer
         auto const length = header.length();
-        if (offset + length > tlv_data.size()) {
+        if ((offset + length) > tlv_data.size()) {
             return failure(make_error_code(AtdeccError::truncated));
         }
 

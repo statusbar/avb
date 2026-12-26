@@ -149,39 +149,39 @@ struct AecpDuCommon
     /// Check if this is an AEM message
     [[nodiscard]] constexpr auto is_aem() const noexcept
     {
-        return message_type() == AECP_MESSAGE_TYPE_AEM_COMMAND || message_type() == AECP_MESSAGE_TYPE_AEM_RESPONSE;
+        return (message_type() == AECP_MESSAGE_TYPE_AEM_COMMAND) || (message_type() == AECP_MESSAGE_TYPE_AEM_RESPONSE);
     }
 
     /// Check if this is an Address Access message
     [[nodiscard]] constexpr auto is_address_access() const noexcept
     {
-        return message_type() == AECP_MESSAGE_TYPE_ADDRESS_ACCESS_COMMAND ||
-            message_type() == AECP_MESSAGE_TYPE_ADDRESS_ACCESS_RESPONSE;
+        return (message_type() == AECP_MESSAGE_TYPE_ADDRESS_ACCESS_COMMAND) ||
+            (message_type() == AECP_MESSAGE_TYPE_ADDRESS_ACCESS_RESPONSE);
     }
 
     /// Check if this is an AVC message
     [[nodiscard]] constexpr auto is_avc() const noexcept
     {
-        return message_type() == AECP_MESSAGE_TYPE_AVC_COMMAND || message_type() == AECP_MESSAGE_TYPE_AVC_RESPONSE;
+        return (message_type() == AECP_MESSAGE_TYPE_AVC_COMMAND) || (message_type() == AECP_MESSAGE_TYPE_AVC_RESPONSE);
     }
 
     /// Check if this is a Vendor Unique message
     [[nodiscard]] constexpr auto is_vendor_unique() const noexcept
     {
-        return message_type() == AECP_MESSAGE_TYPE_VENDOR_UNIQUE_COMMAND ||
-            message_type() == AECP_MESSAGE_TYPE_VENDOR_UNIQUE_RESPONSE;
+        return (message_type() == AECP_MESSAGE_TYPE_VENDOR_UNIQUE_COMMAND) ||
+            (message_type() == AECP_MESSAGE_TYPE_VENDOR_UNIQUE_RESPONSE);
     }
 
     /// Check if this is an HDCP APM message
     [[nodiscard]] constexpr auto is_hdcp_apm() const noexcept
     {
-        return message_type() == AECP_MESSAGE_TYPE_HDCP_APM_COMMAND || message_type() == AECP_MESSAGE_TYPE_HDCP_APM_RESPONSE;
+        return (message_type() == AECP_MESSAGE_TYPE_HDCP_APM_COMMAND) || (message_type() == AECP_MESSAGE_TYPE_HDCP_APM_RESPONSE);
     }
 
     /// Check if this is an Extended message
     [[nodiscard]] constexpr auto is_extended() const noexcept
     {
-        return message_type() == AECP_MESSAGE_TYPE_EXTENDED_COMMAND || message_type() == AECP_MESSAGE_TYPE_EXTENDED_RESPONSE;
+        return (message_type() == AECP_MESSAGE_TYPE_EXTENDED_COMMAND) || (message_type() == AECP_MESSAGE_TYPE_EXTENDED_RESPONSE);
     }
 
     // Initialization
@@ -230,7 +230,7 @@ struct AecpDuCommon
         }
         // Check message type is valid (0-9 or 14-15)
         uint8_t const mt = message_type();
-        return mt <= 9 || mt >= 14;
+        return (mt <= 9) || (mt >= 14);
     }
 };
 

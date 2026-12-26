@@ -165,8 +165,8 @@ struct AcfByteBusMessage
             return false;
         }
         auto const octets = header.msg_length_octets();
-        return octets >= LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS) &&
-            octets <= LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS);
+        return (octets >= (LENGTH + (MIN_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS))) &&
+            (octets <= (LENGTH + (MAX_PAYLOAD_QUADLETS * ACF_QUADLET_OCTETS)));
     }
 
     auto operator<=>(AcfByteBusMessage const& rhs) const noexcept -> std::strong_ordering = default;

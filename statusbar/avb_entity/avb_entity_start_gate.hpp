@@ -57,7 +57,7 @@ class StartGate
     /// gPTP has gone live (@p live) or is no longer, told at @p uptime_ns.
     void gptp_live(bool const live, int64_t const uptime_ns) noexcept
     {
-        if (live && !live_) {
+        if (live && (!live_)) {
             changed_at_ = uptime_ns;
         }
         live_ = live;
@@ -69,7 +69,7 @@ class StartGate
     /// Whether the media may run at @p uptime_ns.
     [[nodiscard]] auto settled(int64_t const uptime_ns) const noexcept -> bool
     {
-        return live_ && changed_at_ && uptime_ns - *changed_at_ >= config_.settle_ns;
+        return live_ && changed_at_ && ((uptime_ns - *changed_at_) >= config_.settle_ns);
     }
 
     /// What to do at @p uptime_ns with the packet due @p late_ns ago (negative: not yet due),
@@ -80,7 +80,7 @@ class StartGate
             anchored_ = false;
             return PacketAction::hold;
         }
-        if (!anchored_ || !late_ns) {
+        if ((!anchored_) || (!late_ns)) {
             anchored_ = true;
             return PacketAction::anchor;
         }

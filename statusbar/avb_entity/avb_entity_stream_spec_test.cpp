@@ -355,7 +355,7 @@ auto talker_specs_of(uint16_t const interfaces, std::span<Output const> const ou
 
 auto refused(StatusValue<StreamSpecs> const& specs) -> bool
 {
-    return !specs.has_value() && specs.error() == std::make_error_code(std::errc::invalid_argument);
+    return (!specs.has_value()) && (specs.error() == std::make_error_code(std::errc::invalid_argument));
 }
 
 }  // namespace
@@ -367,7 +367,7 @@ TEST(stream_spec_redundancy, a_pair_names_each_other_across_the_two_interfaces)
         Output{.interface = 0, .peers = {1}}, Output{.interface = 1, .peers = {0}}, Output{.interface = 0}};
     auto const specs = talker_specs_of(2, outputs);
     EXPECT_TRUE(specs.has_value());
-    if (!specs || specs->size() != 3) {
+    if ((!specs) || (specs->size() != 3)) {
         EXPECT_TRUE(false);
         return;
     }
@@ -419,10 +419,10 @@ TEST(stream_spec_capacity, a_table_of_max_entity_streams_loads_and_one_more_is_r
 {
     std::vector<Output> outputs(MAX_ENTITY_STREAMS);
     auto const full = talker_specs_of(1, outputs);
-    EXPECT_TRUE(full.has_value() && full->size() == MAX_ENTITY_STREAMS);
+    EXPECT_TRUE(full.has_value() && (full->size() == MAX_ENTITY_STREAMS));
     outputs.emplace_back();
     auto const over = talker_specs_of(1, outputs);
-    EXPECT_TRUE(!over.has_value() && over.error() == std::make_error_code(std::errc::result_out_of_range));
+    EXPECT_TRUE((!over.has_value()) && (over.error() == std::make_error_code(std::errc::result_out_of_range)));
 }
 
 // A frame held for its departure has room for the largest AVTPDU the outputs on its interface send: the
@@ -443,7 +443,7 @@ TEST(stream_spec_frames, a_held_frame_has_room_for_the_largest_its_interface_sen
     auto const bridge = atdecc::aem::DescriptorStorage::create(std::span<uint8_t const>{bridge_blob});
     auto const bridge_specs = talker_stream_specs(*bridge, 0);
     auto const both = largest_talker_frames(*bridge_specs, *bridge, 0);
-    EXPECT_TRUE(both[0] > 0 && both[1] > 0);
+    EXPECT_TRUE((both[0] > 0) && (both[1] > 0));
 }
 
 TEST_MAIN(statusbar_avb_entity, avb_entity_stream_spec_test)

@@ -47,7 +47,7 @@ class SavePacer
     /// A yes is the save: the caller saves, and the period runs from @p now_ns.
     [[nodiscard]] constexpr auto take_due(int64_t const now_ns) noexcept -> bool
     {
-        bool const due = waiting_ && (!saved_at_ns_.has_value() || now_ns - *saved_at_ns_ >= period_ns_);
+        bool const due = waiting_ && ((!saved_at_ns_.has_value()) || ((now_ns - *saved_at_ns_) >= period_ns_));
         if (due) {
             waiting_ = false;
             saved_at_ns_ = now_ns;

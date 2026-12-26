@@ -272,7 +272,7 @@ auto run_two_on_a_lan(bool const b_declares, int const seconds) -> LanTraffic
     if (b_declares) {
         (void)b.declare_vlan(2, c.now);
     }
-    for (int ms = 0; ms < (seconds + 20) * 1000; ms += 10) {
+    for (int ms = 0; ms < ((seconds + 20) * 1000); ms += 10) {
         counting = ms >= 20'000;
         auto const t = c.advance(std::chrono::milliseconds{10});
         a.tick(t);
@@ -292,7 +292,7 @@ TEST(mvrp_quiet_opportunity, a_listener_does_not_answer_what_it_hears)
     // with an optional In, and A that with an optional Join: three PDUs a
     // second from each, for ever.
     auto const seen = run_two_on_a_lan(/*b_declares=*/false, 60);
-    EXPECT_TRUE(seen.from_a >= 50 && seen.from_a <= 75);
+    EXPECT_TRUE((seen.from_a >= 50) && (seen.from_a <= 75));
     EXPECT_TRUE(seen.from_b <= 8);
     // And A's VLAN never left B's registrar, through every LeaveAll of both.
     EXPECT_EQ(seen.leaves_at_b, 0);
@@ -302,7 +302,7 @@ TEST(mvrp_quiet_opportunity, two_that_declare_the_same_do_not_answer_each_other)
 {
     auto const seen = run_two_on_a_lan(/*b_declares=*/true, 60);
     // Between them about one periodic Join a second, whoever's timer runs first.
-    EXPECT_TRUE(seen.from_a + seen.from_b >= 50 && seen.from_a + seen.from_b <= 90);
+    EXPECT_TRUE(((seen.from_a + seen.from_b) >= 50) && ((seen.from_a + seen.from_b) <= 90));
     EXPECT_EQ(seen.leaves_at_b, 0);
 }
 
@@ -345,11 +345,11 @@ TEST(mvrp_quiet_opportunity, optional_values_ride_a_pdu_that_goes_out_anyway)
     // VID 3 is new and owes its New. VID 2 is quiet, and its optional Join
     // goes in the same PDU: one more vector than a PDU of one VLAN has.
     (void)p.declare_vlan(3, c.now);
-    for (int i = 0; i < 30 && fabric.a_to_b.empty(); ++i) {
+    for (int i = 0; (i < 30) && fabric.a_to_b.empty(); ++i) {
         p.tick(c.advance(std::chrono::milliseconds{10}));
     }
     EXPECT_TRUE(!fabric.a_to_b.empty());
-    EXPECT_TRUE(!fabric.a_to_b.empty() && fabric.a_to_b.front().size() > one_vlan);
+    EXPECT_TRUE((!fabric.a_to_b.empty()) && (fabric.a_to_b.front().size() > one_vlan));
 }
 
 //
@@ -650,7 +650,7 @@ TEST(mvrp_participant, withdraw_notifies_leave)
         b.tick(t);
     }
     EXPECT_EQ(left.size(), 1U);
-    EXPECT_TRUE(left.size() == 1 && left.front() == 200);
+    EXPECT_TRUE((left.size() == 1) && (left.front() == 200));
     EXPECT_FALSE(b.is_vlan_registered(200));
 }
 
@@ -891,15 +891,15 @@ TEST(mvrp_participant, a_leaveall_in_the_same_tick_does_not_expire_the_registrar
     auto const t3 = c.advance(std::chrono::seconds(20));
     b.tick(t3);
     EXPECT_EQ(timer_left.size(), 1U);
-    EXPECT_TRUE(!timer_left.empty() && timer_left.front() == 300);
+    EXPECT_TRUE((!timer_left.empty()) && (timer_left.front() == 300));
     EXPECT_FALSE(b.has_vlan(300));
     EXPECT_TRUE(b.has_vlan(200));
-    EXPECT_TRUE(b.next_deadline() <= t3 + std::chrono::milliseconds(1000));
+    EXPECT_TRUE(b.next_deadline() <= (t3 + std::chrono::milliseconds(1000)));
 
     // Nobody re-declares 200 within LeaveTime: now it goes too.
     b.tick(c.advance(std::chrono::milliseconds(1000)));
     EXPECT_EQ(timer_left.size(), 2U);
-    EXPECT_TRUE(timer_left.size() == 2 && timer_left.back() == 200);
+    EXPECT_TRUE((timer_left.size() == 2) && (timer_left.back() == 200));
     EXPECT_FALSE(b.has_vlan(200));
 }
 
@@ -924,7 +924,7 @@ auto vectors_carried(std::vector<uint8_t> const& pdu) -> std::vector<statusbar::
 auto first_vector_has_leave_all(std::vector<uint8_t> const& pdu) -> bool
 {
     auto const vectors = vectors_carried(pdu);
-    return !vectors.empty() && vectors.front().leave_all;
+    return (!vectors.empty()) && vectors.front().leave_all;
 }
 
 }  // namespace
@@ -993,7 +993,7 @@ TEST(mvrp_participant, a_leaveall_with_declarations_sets_the_flag_on_the_first_v
             // Two VLANs, two vectors of one value each: only the first flagged.
             auto const vectors = vectors_carried(pdu);
             EXPECT_EQ(vectors.size(), 2U);
-            EXPECT_TRUE(vectors.size() == 2 && !vectors[1].leave_all && vectors[1].number_of_values == 1);
+            EXPECT_TRUE((vectors.size() == 2) && (!vectors[1].leave_all) && (vectors[1].number_of_values == 1));
         }
     }
     EXPECT_EQ(flagged_pdus, size_t{1});
@@ -1056,7 +1056,7 @@ TEST(mvrp_print, format_mvrp_of_declare_pdu)
     EXPECT_TRUE(!out.empty());
     // Expect something that identifies this as an MVRP PDU and names the VID.
     EXPECT_TRUE(out.find("MVRP") != std::string::npos);
-    EXPECT_TRUE(out.find("VlanIdentifier") != std::string::npos || out.find("vid=") != std::string::npos);
+    EXPECT_TRUE((out.find("VlanIdentifier") != std::string::npos) || (out.find("vid=") != std::string::npos));
 }
 
 TEST(mvrp_print, format_mvrp_empty_payload)
@@ -1211,7 +1211,7 @@ TEST(mvrp_participant, a_link_restart_forgets_the_vlans_and_declares_again_with_
 
     auto const t2 = c.advance(std::chrono::milliseconds(1));
     b.restart_port(t2);
-    EXPECT_TRUE(leave_vid.has_value() && *leave_vid == 200);
+    EXPECT_TRUE(leave_vid.has_value() && (*leave_vid == 200));
     EXPECT_FALSE(b.is_vlan_registered(200));
     EXPECT_TRUE(std::ranges::any_of(fab.b_to_a, [](auto const& pdu) { return first_vector_has_leave_all(pdu); }));
     fab.deliver_b_to_a(a, t2);  // a's Registrar for 2 back to Lv, its Applicant re-declares 200

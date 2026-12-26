@@ -187,8 +187,8 @@ TEST(gptp_time_bridge_quality, when_syncs_stop_the_line_coasts_and_the_uncertain
     int64_t const after_thirty_s = at_loss.uncertainty(raw_after(30'000'000'000)).count();
     EXPECT_TRUE(bridge.quality() == at_loss);
     // 15 ppm for 375 ms is 5.6 us; for 30 s, 450 us.
-    EXPECT_TRUE(after_three >= 5'600 && after_three <= 5'700 + at_loss.bound_at_sync.count());
-    EXPECT_TRUE(after_thirty_s >= 450'000 && after_thirty_s <= 451'000 + at_loss.bound_at_sync.count());
+    EXPECT_TRUE((after_three >= 5'600) && (after_three <= (5'700 + at_loss.bound_at_sync.count())));
+    EXPECT_TRUE((after_thirty_s >= 450'000) && (after_thirty_s <= (451'000 + at_loss.bound_at_sync.count())));
 
     // The line itself still converts, with the rate and offset it had: a
     // crystal that really held its 30 ppm is converted to within a few ns
@@ -239,9 +239,9 @@ TEST(gptp_time_bridge_quality, a_rate_seen_moving_raises_the_drift_bound)
     // Ten seconds at 30 ppm, then the crystal warms and runs at 34 ppm.
     int64_t master = MASTER_EPOCH_NS;
     int64_t app = APP_EPOCH_NS;
-    for (int i = 0; i < 20 * 8; ++i) {
+    for (int i = 0; i < (20 * 8); ++i) {
         master += SYNC_INTERVAL_NS;
-        app += SYNC_INTERVAL_NS + (SYNC_INTERVAL_NS * (i < 10 * 8 ? 30 : 34) / 1'000'000);
+        app += SYNC_INTERVAL_NS + (SYNC_INTERVAL_NS * (i < (10 * 8) ? 30 : 34) / 1'000'000);
         anchor(bridge, app, master);
     }
     // The fitted rate moved by a few ppm inside the window: the held rate
@@ -351,8 +351,8 @@ TEST(gptp_time_bridge_quality, the_offset_only_line_is_known_to_the_rate_offset_
     EXPECT_TRUE(offset_only.bound_at_sync >= Nanoseconds{3'700});
     EXPECT_TRUE(offset_only.bound_at_sync <= Nanoseconds{3'800});
     // And it drifts at the whole rate offset on top of the holdover figure.
-    EXPECT_TRUE(offset_only.drift_bound_ppb >= realtime::DEFAULT_HOLDOVER_DRIFT_PPB + uint32_t{29'900});
-    EXPECT_TRUE(offset_only.drift_bound_ppb <= realtime::DEFAULT_HOLDOVER_DRIFT_PPB + uint32_t{30'100});
+    EXPECT_TRUE(offset_only.drift_bound_ppb >= (realtime::DEFAULT_HOLDOVER_DRIFT_PPB + uint32_t{29'900}));
+    EXPECT_TRUE(offset_only.drift_bound_ppb <= (realtime::DEFAULT_HOLDOVER_DRIFT_PPB + uint32_t{30'100}));
 }
 
 TEST(gptp_time_bridge_quality, when_syncs_stop_the_offset_only_bound_covers_what_that_line_really_does)
@@ -369,7 +369,7 @@ TEST(gptp_time_bridge_quality, when_syncs_stop_the_offset_only_bound_covers_what
     int64_t const app_later = app_at(master_later, app_ppm);
     auto const raw_later = MonotonicRawClock::from_ns(app_later);
     int64_t const offset_error = abs_ns(to_gptp_ns(bridge, app_later) - master_later);
-    EXPECT_TRUE(offset_error >= 199'000 && offset_error <= 201'000);
+    EXPECT_TRUE((offset_error >= 199'000) && (offset_error <= 201'000));
 
     // The rated line's bound says 75 us and would pass a 100 us limit. It
     // is not that line's error a user of to_gptp() has.

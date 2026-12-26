@@ -140,7 +140,7 @@ TEST(media_rate, the_typed_rate_is_the_ratio_to_the_nearest_step)
     }
     double const step = 1.0 / static_cast<double>(int64_t{1} << 34);
     EXPECT_TRUE(t.rate().scaled() > 300'000);  // 20 ppm is 343'597 steps
-    EXPECT_TRUE(std::abs((static_cast<double>(t.rate().scaled()) * step) - (t.r() - 1.0)) <= step / 2);
+    EXPECT_TRUE(std::abs((static_cast<double>(t.rate().scaled()) * step) - (t.r() - 1.0)) <= (step / 2));
 }
 
 TEST(media_rate, configure_resets_running_state)
@@ -337,7 +337,7 @@ TEST(media_rate_order, a_run_of_pairs_before_the_last_is_a_new_timeline)
     EXPECT_TRUE(r_before > 1.00004);
 
     uint64_t const back = 2 * HOUR;  // the new grandmaster's time: 98 hours earlier
-    for (uint32_t i = 0; i + 1 < MediaClockRateTracker::NEW_TIMELINE_PAIRS; ++i) {
+    for (uint32_t i = 0; (i + 1) < MediaClockRateTracker::NEW_TIMELINE_PAIRS; ++i) {
         uint64_t const gptp = back + (i * QUARTER_S);
         EXPECT_FALSE(t.observe(gptp, gptp + AHEAD, USABLE).has_value());
         EXPECT_TRUE(t.r() == r_before);

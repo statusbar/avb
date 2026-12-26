@@ -77,7 +77,7 @@ class DeadlineTimer
     /// number of ticks consumed. Otherwise returns 0 without changes.
     [[nodiscard]] constexpr auto consume_due(int64_t now_ns) noexcept -> int
     {
-        if (!armed() || now_ns < next_ns_) {
+        if ((!armed()) || (now_ns < next_ns_)) {
             return 0;
         }
         int64_t const overdue_ns = now_ns - next_ns_;
@@ -133,7 +133,7 @@ class DeadlineTimer
     std::optional<DeadlineTimer::time_point> const a, std::optional<DeadlineTimer::time_point> const b) noexcept
     -> std::optional<DeadlineTimer::time_point>
 {
-    if (!a.has_value() || !b.has_value()) {
+    if ((!a.has_value()) || (!b.has_value())) {
         return a.has_value() ? a : b;
     }
     return std::min(*a, *b);

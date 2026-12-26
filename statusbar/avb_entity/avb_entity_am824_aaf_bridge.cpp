@@ -28,22 +28,23 @@ namespace {
 
 [[nodiscard]] auto is_audio(StreamSpec const& spec) -> bool
 {
-    return spec.format.kind == StreamKind::am824 || spec.format.kind == StreamKind::aaf;
+    return (spec.format.kind == StreamKind::am824) || (spec.format.kind == StreamKind::aaf);
 }
 
 /// Whether a lane carries @p rate: a whole number of samples a Class A packet, and no more than a block holds.
 [[nodiscard]] auto lane_carries(uint32_t const rate) -> bool
 {
     uint32_t const samples = rate / AvbEntityAm824AafBridge::CLASS_A_PACKETS_PER_SEC;
-    return samples > 0 && samples <= BridgeLane::MAX_BLOCK_FRAMES && rate % AvbEntityAm824AafBridge::CLASS_A_PACKETS_PER_SEC == 0;
+    return (samples > 0) && (samples <= BridgeLane::MAX_BLOCK_FRAMES) &&
+        ((rate % AvbEntityAm824AafBridge::CLASS_A_PACKETS_PER_SEC) == 0);
 }
 
 /// Whether every audio stream of @p specs runs at @p rate, the outputs with the bridge's channels.
 [[nodiscard]] auto audio_agrees(StreamSpecs const& specs, uint32_t const rate, bool const outputs) -> bool
 {
     return std::ranges::all_of(specs, [rate, outputs](StreamSpec const& spec) {
-        bool const channels = !outputs || spec.format.channels == AvbEntityAm824AafBridge::CHANNELS;
-        return !is_audio(spec) || (spec.format.sample_rate_hz == rate && channels);
+        bool const channels = (!outputs) || (spec.format.channels == AvbEntityAm824AafBridge::CHANNELS);
+        return (!is_audio(spec)) || ((spec.format.sample_rate_hz == rate) && channels);
     });
 }
 
@@ -69,7 +70,7 @@ using BridgeStreams = sg14::inplace_vector<BridgeStream, MAX_ENTITY_STREAMS>;
 [[nodiscard]] auto peer_of(StreamSpecs const& specs, StreamSpec const& spec) -> StreamSpec const*
 {
     auto const peer = std::ranges::find_if(specs, [&spec](StreamSpec const& other) {
-        return spec.redundant_peer == other.index && other.format.kind == spec.format.kind;
+        return (spec.redundant_peer == other.index) && (other.format.kind == spec.format.kind);
     });
     return peer != specs.end() ? &*peer : nullptr;
 }
@@ -89,7 +90,7 @@ using BridgeStreams = sg14::inplace_vector<BridgeStream, MAX_ENTITY_STREAMS>;
     BridgeStreams found{};
     for (auto const& spec : specs) {
         auto const* const peer = spec.format.kind == kind ? peer_of(specs, spec) : nullptr;
-        if (spec.format.kind != kind || (peer != nullptr && !is_primary(spec, *peer))) {
+        if ((spec.format.kind != kind) || ((peer != nullptr) && (!is_primary(spec, *peer)))) {
             continue;
         }
         found.push_back({.primary = spec.index, .secondary = peer != nullptr ? std::optional{peer->index} : std::nullopt});
@@ -103,7 +104,7 @@ using BridgeStreams = sg14::inplace_vector<BridgeStream, MAX_ENTITY_STREAMS>;
     AvbEntityAm824AafBridge::Routes& routes, StreamKind const from, BridgeStreams const& inputs, BridgeStreams const& outputs)
     -> bool
 {
-    if (inputs.size() != outputs.size() || routes.size() + inputs.size() > routes.capacity()) {
+    if ((inputs.size() != outputs.size()) || ((routes.size() + inputs.size()) > routes.capacity())) {
         return false;
     }
     for (size_t i = 0; i < inputs.size(); ++i) {
@@ -125,7 +126,7 @@ using BridgeStreams = sg14::inplace_vector<BridgeStream, MAX_ENTITY_STREAMS>;
     bool const all =
         add_routes(routes, StreamKind::am824, streams_of(listener, StreamKind::am824), streams_of(talker, StreamKind::aaf)) &&
         add_routes(routes, StreamKind::aaf, streams_of(listener, StreamKind::aaf), streams_of(talker, StreamKind::am824));
-    if (!all || !lane_carries(rate) || !audio_agrees(talker, rate, true) || !audio_agrees(listener, rate, false)) {
+    if ((!all) || (!lane_carries(rate)) || (!audio_agrees(talker, rate, true)) || (!audio_agrees(listener, rate, false))) {
         routes.clear();
     }
     return routes;
@@ -191,7 +192,7 @@ struct BridgePlan
 {
     auto talker = talker_stream_specs(storage, 0);
     auto listener = listener_stream_specs(storage, 0);
-    if (!talker || !listener) {
+    if ((!talker) || (!listener)) {
         return failure(!talker ? talker.error() : listener.error());
     }
     auto const routes = routes_of(*talker, *listener);
@@ -404,7 +405,7 @@ void AvbEntityAm824AafBridge::transmit(
 auto AvbEntityAm824AafBridge::audio_for(uint16_t const index) const noexcept -> std::span<float const>
 {
     for (auto const& r : lanes_) {
-        if (r.route.output == index || r.route.output_secondary == index) {
+        if ((r.route.output == index) || (r.route.output_secondary == index)) {
             return r.out;
         }
     }

@@ -48,7 +48,7 @@ constexpr uint16_t ENUMERATOR_MAX_DESCRIPTOR_TYPES = 108;        // total AVDECC
 /// The big-endian doublet at `off` in `b`, or 0 when `b` is too short.
 [[nodiscard]] inline auto be16_at(std::span<uint8_t const> b, size_t off) -> uint16_t
 {
-    if (off + 1 >= b.size()) {
+    if ((off + 1) >= b.size()) {
         return 0;
     }
     ieee::doublet_t v{};
@@ -90,7 +90,7 @@ class Enumerator
     void on_entity(atdecc::DiscoveredEntity const& e, int64_t now_ns)
     {
         ieee::Eui64 const id = e.adpdu.entity_id;
-        if (target_filter_ && !eui_eq(id, *target_filter_)) {
+        if (target_filter_ && (!eui_eq(id, *target_filter_))) {
             return;
         }
         last_discovery_ns_ = now_ns;
@@ -113,11 +113,11 @@ class Enumerator
             return;
         }
         release_one();
-        if (!targets_.contains(target) || data.size() < atdecc::aem::AemReadDescriptorResponsePayload::LENGTH) {
+        if ((!targets_.contains(target)) || (data.size() < atdecc::aem::AemReadDescriptorResponsePayload::LENGTH)) {
             return;
         }
         auto const body = data.subspan(atdecc::aem::AemReadDescriptorResponsePayload::LENGTH);
-        if (status != atdecc::AEM_STATUS_SUCCESS || body.size() < 4) {
+        if ((status != atdecc::AEM_STATUS_SUCCESS) || (body.size() < 4)) {
             trace("[enum] error resp: status={} data_len={}", status, data.size());
             return;
         }
@@ -137,7 +137,7 @@ class Enumerator
     /// controller's in-flight list mid-dispatch.
     void pump()
     {
-        while (outstanding_ < MAX_INFLIGHT && !queue_.empty()) {
+        while ((outstanding_ < MAX_INFLIGHT) && (!queue_.empty())) {
             auto const [t, type, index] = queue_.front();
             queue_.pop_front();
             bool const ok = hooks_.read_descriptor && hooks_.read_descriptor(t, type, index);
@@ -152,17 +152,17 @@ class Enumerator
 
     [[nodiscard]] auto finished(int64_t now_ns) const -> bool
     {
-        if (targets_.empty() || !queue_.empty() || outstanding_ > 0) {
+        if (targets_.empty() || (!queue_.empty()) || (outstanding_ > 0)) {
             return false;
         }
         for (auto const& [id, st] : targets_) {
-            if (!st.seen_entity || !st.seen_config) {
+            if ((!st.seen_entity) || (!st.seen_config)) {
                 return false;
             }
         }
         // Explicit single target: done as soon as its tree is walked. Otherwise
         // wait out a quiet window so slow-to-advertise entities aren't missed.
-        return target_filter_.has_value() || (now_ns - last_discovery_ns_) > quiet_ns_;
+        return target_filter_.has_value() || ((now_ns - last_discovery_ns_) > quiet_ns_);
     }
 
     [[nodiscard]] auto entity_count() const noexcept -> size_t { return targets_.size(); }
@@ -181,7 +181,7 @@ class Enumerator
     };
     using ReadKey = std::tuple<ieee::Eui64, uint16_t, uint16_t>;
 
-    static auto eui_eq(ieee::Eui64 const& a, ieee::Eui64 const& b) -> bool { return !(a < b) && !(b < a); }
+    static auto eui_eq(ieee::Eui64 const& a, ieee::Eui64 const& b) -> bool { return (!(a < b)) && (!(b < a)); }
 
     template <class... Args>
     void trace(std::format_string<Args...> fmt, Args&&... args) const
@@ -237,7 +237,7 @@ class Enumerator
     void expand_owned(TargetState& state, ieee::Eui64 const& target, std::span<uint8_t const> body)
     {
         state.owned.descriptor(body, [this, &target](uint16_t const type, uint16_t const index) { enqueue(target, type, index); });
-        if (state.owned.exhausted() && !std::exchange(state.told_cut_short, true)) {
+        if (state.owned.exhausted() && (!std::exchange(state.told_cut_short, true))) {
             std::println(
                 stderr,
                 "[enum] entity {}: its descriptors name more owned descriptors than are followed; the walk is cut short",
@@ -274,7 +274,7 @@ class Enumerator
     {
         uint16_t const t = be16_at(body, base);
         uint16_t const cnt = std::min<uint16_t>(be16_at(body, base + 2), ENUMERATOR_MAX_DESCRIPTORS_PER_TYPE);
-        if (t == atdecc::aem::DESCRIPTOR_ENTITY || t == atdecc::aem::DESCRIPTOR_CONFIGURATION) {
+        if ((t == atdecc::aem::DESCRIPTOR_ENTITY) || (t == atdecc::aem::DESCRIPTOR_CONFIGURATION)) {
             return;  // already covered; avoid recursion
         }
         for (uint16_t k = 0; k < cnt; ++k) {

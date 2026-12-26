@@ -57,7 +57,7 @@ inline constexpr uint16_t REDUNDANT_MID_BYTES = 0x0001;
 /// streams (e.g. mid = 0xFFFE).
 [[nodiscard]] constexpr auto is_redundancy_pair_mid(uint16_t mid) noexcept -> bool
 {
-    return mid == PRIMARY_MID_BYTES || mid == REDUNDANT_MID_BYTES;
+    return (mid == PRIMARY_MID_BYTES) || (mid == REDUNDANT_MID_BYTES);
 }
 
 }  // namespace statusbar::owlm

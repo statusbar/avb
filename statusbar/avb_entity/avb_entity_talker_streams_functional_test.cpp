@@ -57,7 +57,7 @@ void kick_until(
         while (auto const tx = port.test_port()->pop_tx()) {
             seen.sequence_numbers.push_back(tx->frame.data()[AVTPDU_AT + 2]);
             seen.samples.push_back(first_sample(*tx));
-            seen.wrong_length += tx->frame.size() - AVTPDU_AT == length ? 0U : 1U;
+            seen.wrong_length += (tx->frame.size() - AVTPDU_AT) == length ? 0U : 1U;
             received.fetch_add(1, std::memory_order_release);
         }
     }
@@ -68,7 +68,7 @@ void hold_frames(avb_entity::TalkerStreams& talker, avb_entity::TalkerStreamSlot
 {
     std::vector<float> audio(size_t{slot.aaf_samples} * 8U);
     for (uint32_t k = 0; k < FRAMES; ++k) {
-        while (k - received.load(std::memory_order_acquire) >= IN_FLIGHT) {
+        while ((k - received.load(std::memory_order_acquire)) >= IN_FLIGHT) {
             std::this_thread::yield();
         }
         std::ranges::fill(audio, static_cast<float>(k) / 1'048'576.0F);

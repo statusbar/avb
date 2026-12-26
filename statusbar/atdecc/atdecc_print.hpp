@@ -63,7 +63,8 @@ auto format_atdecc(OutputIt out, std::span<uint8_t const> payload) -> OutputIt
             // Check if this is an AEM message (command or response)
             // Message type is in bits [3:0] of byte 1
             uint8_t const message_type = payload[1] & 0x0F;
-            bool const is_aem = (message_type == AECP_MESSAGE_TYPE_AEM_COMMAND || message_type == AECP_MESSAGE_TYPE_AEM_RESPONSE);
+            bool const is_aem =
+                ((message_type == AECP_MESSAGE_TYPE_AEM_COMMAND) || (message_type == AECP_MESSAGE_TYPE_AEM_RESPONSE));
 
             if (is_aem) {
                 // AEM messages have an extended header (24 bytes) with command_type field

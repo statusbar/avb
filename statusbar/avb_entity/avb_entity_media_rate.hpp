@@ -110,7 +110,7 @@ class LinkWatch
     /// The link's quality now, from whoever owns the link.
     void tell(realtime::ClockQuality const& link) noexcept
     {
-        changed_ = changed_ || (told_ && link.epoch != quality_.epoch);
+        changed_ = changed_ || (told_ && (link.epoch != quality_.epoch));
         quality_ = link;
         told_ = true;
     }
@@ -216,7 +216,7 @@ class MediaClockRateTracker
             restart();
         }
         tai_usable_ = clock.tai_usable;
-        if (!clock.follow.usable || !follow) {
+        if ((!clock.follow.usable) || (!follow)) {
             last_read_ = gptp_now;
             return std::nullopt;
         }
@@ -320,7 +320,7 @@ class MediaClockRateTracker
             return true;
         }
         auto const since = time_between(*last, now);
-        return !since.has_value() || (*since < realtime::Nanoseconds::zero()) || (*since >= interval);
+        return (!since.has_value()) || (*since < realtime::Nanoseconds::zero()) || (*since >= interval);
     }
 
     /// Whether @p gptp_now is after the last pair fed, by a time that can be held.

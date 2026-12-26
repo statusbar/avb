@@ -67,7 +67,7 @@ auto acf_msg_type_name(uint8_t const msg_type) noexcept -> std::string_view
         default:
             break;
     }
-    if (msg_type >= AcfMsgType::user_first && msg_type <= AcfMsgType::user_last) {
+    if ((msg_type >= AcfMsgType::user_first) && (msg_type <= AcfMsgType::user_last)) {
         return "ACF_USER";
     }
     return "ACF_RESERVED";
@@ -113,8 +113,8 @@ auto acf_parse_message(std::span<uint8_t const> const data) noexcept -> std::opt
 
 auto acf_store_header(std::span<uint8_t> const out, uint8_t const msg_type, uint16_t const msg_length_quadlets) noexcept -> bool
 {
-    if (out.size() < AcfMessageHeader::LENGTH || msg_length_quadlets < 1U || msg_length_quadlets > ACF_MSG_LENGTH_MAX_QUADLETS ||
-        msg_type > AcfMsgType::user_last) {
+    if ((out.size() < AcfMessageHeader::LENGTH) || (msg_length_quadlets < 1U) ||
+        (msg_length_quadlets > ACF_MSG_LENGTH_MAX_QUADLETS) || (msg_type > AcfMsgType::user_last)) {
         return false;
     }
     AcfMessageHeader header{};

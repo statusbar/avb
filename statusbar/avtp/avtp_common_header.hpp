@@ -117,7 +117,7 @@ inline constexpr size_t AVTP_STREAM_HEADER_MIN_LENGTH = 16;
 [[nodiscard]] inline auto avtp_match_stream_id(std::span<uint8_t const> payload, tsn::StreamId const& expected) noexcept -> bool
 {
     auto const sid = avtp_get_stream_id(payload);
-    return sid.has_value() && *sid == expected;
+    return sid.has_value() && (*sid == expected);
 }
 
 }  // namespace statusbar::avtp

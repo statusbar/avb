@@ -26,7 +26,7 @@ namespace statusbar::avtp {
 template <size_t MaxChannels, size_t MaxSamples>
 [[nodiscard]] constexpr auto is_valid_am824_serialize_params(uint8_t samples_per_channel, uint8_t channels) noexcept -> bool
 {
-    return samples_per_channel != 0 && channels != 0 && channels <= MaxChannels && samples_per_channel <= MaxSamples;
+    return (samples_per_channel != 0) && (channels != 0) && (channels <= MaxChannels) && (samples_per_channel <= MaxSamples);
 }
 
 /// Per-stream state for AM824 serialization (talker/transmitter side).

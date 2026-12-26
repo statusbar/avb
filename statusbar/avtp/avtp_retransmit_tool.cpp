@@ -158,7 +158,7 @@ struct GptpClockState
             has_sync = true;
             ++sync_count;
         } else if (hdr.is_follow_up() && has_sync) {
-            if (hdr.sequence_id == last_sync_seq && payload.size() >= FollowUpMessage::LENGTH) {
+            if ((hdr.sequence_id == last_sync_seq) && (payload.size() >= FollowUpMessage::LENGTH)) {
                 FollowUpMessage fup{};
                 span_load(fup, payload);
                 uint64_t const gptp_ns =
@@ -213,7 +213,7 @@ struct PcapLoopState
 [[nodiscard]] auto is_wanted_avtp(
     InnerEthernetPayload const& inner, uint8_t expected_subtype, size_t min_pdu_len, StreamId const& sid) -> bool
 {
-    return inner.ethertype == ETHERTYPE_AVTP && inner.payload.size() >= min_pdu_len && inner.payload[0] == expected_subtype &&
+    return (inner.ethertype == ETHERTYPE_AVTP) && (inner.payload.size() >= min_pdu_len) && (inner.payload[0] == expected_subtype) &&
         avtp_match_stream_id(inner.payload, sid);
 }
 
@@ -354,7 +354,7 @@ struct Am824RetransmitState
             write_avtp_frame(writer, capture_us, cfg, out_frame);
 
             ++pkt_count;
-            if (cfg.verbose && pkt_count % 100 == 0) {
+            if (cfg.verbose && ((pkt_count % 100) == 0)) {
                 std::println("  packet {} samples={} dbc={}", pkt_count, sample_count, out_ctx.running_dbc);
             }
         }
@@ -455,7 +455,7 @@ struct AafRetransmitState
             write_avtp_frame(writer, capture_us, cfg, out_frame);
 
             ++pkt_count;
-            if (cfg.verbose && pkt_count % 100 == 0) {
+            if (cfg.verbose && ((pkt_count % 100) == 0)) {
                 std::println("  packet {} samples={}", pkt_count, sample_count);
             }
         }
@@ -505,7 +505,7 @@ struct CrfRetransmitState
 
     void process_packet(
         std::span<uint8_t const> payload, uint64_t gptp_now, uint64_t capture_us, RetransmitConfig const& cfg, FileWriter& writer)
-    {
+    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         CrfPdu in_pdu{};
         span_load(in_pdu, payload.subspan(0, CrfPdu::HEADER_LENGTH));
 
@@ -546,7 +546,7 @@ struct CrfRetransmitState
             write_avtp_frame(writer, capture_us, cfg, out_frame);
 
             ++pkt_count;
-            if (cfg.verbose && pkt_count % 100 == 0) {
+            if (cfg.verbose && ((pkt_count % 100) == 0)) {
                 std::println("  packet {} timestamps={}", pkt_count, ts_count);
             }
         }

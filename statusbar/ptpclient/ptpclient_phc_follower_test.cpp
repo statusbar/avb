@@ -469,7 +469,7 @@ TEST(PhcFollower, a_refused_step_keeps_device_and_servo_agreed_and_steps_later)
     auto const line = PhcLine::offset_from_phc0(0);
     clocks.refuse_next_step = true;
     bool refused = false;
-    for (int i = 0; i < 40 && !refused; ++i) {
+    for (int i = 0; (i < 40) && (!refused); ++i) {
         auto const sample = follower.sample(line);
         refused = sample.failed == PhcFollowerStage::step;
         if (refused) {

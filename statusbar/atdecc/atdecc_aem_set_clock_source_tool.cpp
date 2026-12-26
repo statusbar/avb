@@ -116,7 +116,7 @@ class SetClockSourceHandler : public net::Pollable
         Eui48 dest_mac{};
         while (true) {
             auto result = context_.recv(&src_mac, &dest_mac, payload_buf_);
-            if (!result || *result <= 0) {
+            if ((!result) || (*result <= 0)) {
                 break;
             }
             dispatch_frame(now_ns, src_mac, {payload_buf_.data(), static_cast<size_t>(*result)});
@@ -130,10 +130,10 @@ class SetClockSourceHandler : public net::Pollable
         }
         controller_.tick(now_ns);
         // Re-issue discovery until the target is found, then send.
-        if (!command_sent_ && controller_.find_entity(config_.target_entity_id) != nullptr) {
+        if ((!command_sent_) && (controller_.find_entity(config_.target_entity_id) != nullptr)) {
             maybe_send_command();
         }
-        if (!done_ && (now_ns - start_ns_) > OPERATION_TIMEOUT_NS) {
+        if ((!done_) && ((now_ns - start_ns_) > OPERATION_TIMEOUT_NS)) {
             std::print("[clock] TIMEOUT: target {} not discovered / no response\n", to_string(config_.target_entity_id).view());
             finish(2);
         }
@@ -203,7 +203,7 @@ class SetClockSourceHandler : public net::Pollable
     {
         bool const ok = (status == AEM_STATUS_SUCCESS);
         std::print("[clock] <- {} status={} ({})\n", aem_command_name(cmd), status, aem_status_name(status));
-        if (ok && data.size() >= AemClockSourcePayload::LENGTH) {
+        if (ok && (data.size() >= AemClockSourcePayload::LENGTH)) {
             AemClockSourcePayload resp{};
             span_load(resp, data.subspan(0, AemClockSourcePayload::LENGTH));
             std::print(
@@ -233,12 +233,12 @@ class SetClockSourceHandler : public net::Pollable
 };
 
 auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     statusbar::args::ArgumentSpecs specs;
     specs.add_device(
         "interface", "Network interface (e.g., en0, eth0)", "", [&](auto v) { config.interface_name = std::string{v}; });
     specs.add_choice("action", "SET (default) or GET the clock source", {"SET", "GET"}, "SET", [&](auto v) {
-        config.do_set = !(v == "GET" || v == "get");
+        config.do_set = !((v == "GET") || (v == "get"));
     });
     specs.add<Eui64>(
         "target-entity-id", "Target Entity ID (EUI-64)", config.target_entity_id, [&](auto v) { config.target_entity_id = v; });
@@ -264,7 +264,7 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
 }  // namespace
 
 auto main(int argc, char** argv) -> int
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     Config config;
     auto specs = build_arg_specs(config);
 
@@ -273,7 +273,7 @@ auto main(int argc, char** argv) -> int
         return statusbar::config::handled_builtin_command(cli_result) ? 0 : 1;
     }
 
-    if (config.interface_name.empty() || !config.target_entity_id.is_set()) {
+    if (config.interface_name.empty() || (!config.target_entity_id.is_set())) {
         std::print(stderr, "Error: --interface and --target-entity-id are required\n\n");
         print_usage(argv[0], specs);
         return EXIT_FAILURE;

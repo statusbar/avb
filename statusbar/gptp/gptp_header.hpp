@@ -173,7 +173,7 @@ struct MessageHeader
     /// General messages: 8-13 (Follow_Up, Delay_Resp, Pdelay_Resp_Follow_Up, Announce, Signaling, Management)
     [[nodiscard]] static constexpr auto is_valid_message_type(uint8_t mt) noexcept -> bool
     {
-        return (mt <= 3) || (mt >= 8 && mt <= 13);
+        return (mt <= 3) || ((mt >= 8) && (mt <= 13));
     }
 
     /// Check if this is a valid gPTP message header

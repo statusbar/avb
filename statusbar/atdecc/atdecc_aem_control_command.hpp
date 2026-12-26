@@ -134,7 +134,7 @@ namespace statusbar::atdecc::aem {
 ///     that need floating-point step snap should do it explicitly)
 template <typename T>
 [[nodiscard]] auto validate_linear_current(DescriptorControl const& d, size_t entry_index, T value) noexcept -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto entry = linear_entry<T>(d, entry_index);
     if (!entry) {
         return false;
@@ -142,7 +142,7 @@ template <typename T>
     T const lo = entry->minimum();
     T const hi = entry->maximum();
     T const step = entry->step();
-    if (value < lo || value > hi) {
+    if ((value < lo) || (value > hi)) {
         return false;
     }
     if constexpr (std::is_integral_v<T>) {
@@ -173,7 +173,7 @@ template <typename T>
     if (!view) {
         return false;
     }
-    if (value == view->current || value == view->default_value) {
+    if ((value == view->current) || (value == view->default_value)) {
         return true;
     }
     for (auto const& opt : view->options) {
@@ -189,7 +189,7 @@ template <typename T>
 /// across all N entries.
 template <typename T>
 [[nodiscard]] auto validate_array_current(DescriptorControl const& d, T value) -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto view = array_view<T>(d);
     if (!view) {
         return false;
@@ -197,7 +197,7 @@ template <typename T>
     T const lo = view->minimum;
     T const hi = view->maximum;
     T const step = view->step;
-    if (value < lo || value > hi) {
+    if ((value < lo) || (value > hi)) {
         return false;
     }
     if constexpr (std::is_integral_v<T>) {
@@ -227,12 +227,12 @@ template <typename T>
 [[nodiscard]] auto build_set_control_linear_current(
     DescriptorControl& d, size_t entry_index, T new_value, std::span<uint8_t> out, bool validate = true) noexcept
     -> std::expected<size_t, std::error_code>
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     auto entry = linear_entry<T>(d, entry_index);
     if (!entry) {
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
-    if (validate && !validate_linear_current<T>(d, entry_index, new_value)) {
+    if (validate && (!validate_linear_current<T>(d, entry_index, new_value))) {
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
     entry->set_current(new_value);
@@ -252,7 +252,7 @@ template <typename T>
     if (!view) {
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
-    if (validate && !validate_selector_current<T>(d, new_value)) {
+    if (validate && (!validate_selector_current<T>(d, new_value))) {
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
     view->current = new_value;

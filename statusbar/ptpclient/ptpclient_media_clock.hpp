@@ -99,7 +99,7 @@ class MediaClockGenerator
     //   nominal_samples : nominal samples per tick (e.g. 12); GPS pacing emits
     //                     this +/- 1 to track the GPS rate.
     Emit advance(std::uint64_t gptp_now_ns, double r, std::uint32_t nominal_samples)
-    {
+    {                 // NOLINT(statusbar-block-statements) a long block that waits for a split
         set_rate(r);  // gPTP ns per sample, GPS-pinned (double, once per wake)
 
         if (!anchored_) {
@@ -126,7 +126,7 @@ class MediaClockGenerator
         // directions: forward jump -> huge positive; backward -> huge negative after
         // the uint64 target wraps. n_ is NOT reset, so first_index stays monotonic
         // and timestamp_for() maps it onto the new base_ immediately.
-        if (diff_ns > STEP_THRESHOLD_NS || diff_ns < -STEP_THRESHOLD_NS) {
+        if ((diff_ns > STEP_THRESHOLD_NS) || (diff_ns < -STEP_THRESHOLD_NS)) {
             base_ = gptp_now_ns;
             phase_ns_ = offset_ns_;
             phase_frac_ = 0;

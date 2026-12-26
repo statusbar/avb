@@ -165,7 +165,7 @@ class Lan
 
     void check(bool const holds, char const* what) noexcept
     {
-        if (!holds && result_.ok()) {
+        if ((!holds) && result_.ok()) {
             result_.failure = what;
             result_.failed_step = result_.steps;
         }
@@ -177,8 +177,8 @@ class Lan
     {
         ++result_.pdus_sent;
         result_.longest_pdu = std::max(result_.longest_pdu, pdu.size());
-        check(!pdu.empty() && pdu.size() <= Participant::MAX_PDU_BYTES, "a PDU sent is empty or longer than the frame");
-        check(pdu.empty() || pdu[0] == Kind::protocol_version, "a PDU sent does not open with the ProtocolVersion");
+        check((!pdu.empty()) && (pdu.size() <= Participant::MAX_PDU_BYTES), "a PDU sent is empty or longer than the frame");
+        check(pdu.empty() || (pdu[0] == Kind::protocol_version), "a PDU sent does not open with the ProtocolVersion");
         outbox_[from].emplace_back(pdu.begin(), pdu.end());
         return true;
     }
@@ -286,7 +286,7 @@ template <class Kind>
 {
     OpReader in{bytes};
     auto const lan = std::make_unique<Lan<Kind>>(in.next());
-    while (!in.done() && lan->result().ok()) {
+    while ((!in.done()) && lan->result().ok()) {
         lan->step(in);
     }
     return lan->result();
@@ -428,7 +428,7 @@ struct MsrpKind
         size_t const variant = in.pick(talker_variants_per_run);
         for (size_t i = first; i < last; ++i) {
             lan.count(p.declare_talker_advertise(
-                detail_msrp_drive::talker_advertise(i, variant == talker_variants_per_run - 1 ? i : variant), lan.now()));
+                detail_msrp_drive::talker_advertise(i, variant == (talker_variants_per_run - 1) ? i : variant), lan.now()));
         }
     }
 

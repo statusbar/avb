@@ -76,7 +76,7 @@ static auto build_arg_specs(AnalyzerConfig& cfg) -> args::ArgumentSpecs
 
 [[nodiscard]] static auto is_contiguous_transfer(AddressTracker const& trk) -> bool
 {
-    return trk.gap_count == 0 && trk.backward_count == 0 && trk.overlap_count == 0;
+    return (trk.gap_count == 0) && (trk.backward_count == 0) && (trk.overlap_count == 0);
 }
 
 static void print_address_tracker(char const* mode, AddressTracker const& trk)
@@ -197,7 +197,7 @@ static void print_upload_session_report(UploadSession const& session, size_t ind
         }
     }
 
-    if (session.phase >= UploadPhase::Transferring) {
+    if (session.phase >= UploadPhase::Transferring) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
         std::println("\n  Upload summary:");
         std::println("    Upload operation_id: {}", session.upload_operation_id);
         if (session.write_count > 0) {
@@ -218,11 +218,11 @@ static void print_upload_session_report(UploadSession const& session, size_t ind
             std::println("    Status updates:      {}", session.status_update_count);
             std::println("    Last progress:       {:.1f}%", static_cast<double>(session.last_percent_complete) / 10.0);
         }
-        if (session.store_complete_time_us > 0 && session.store_request_time_us > 0) {
+        if ((session.store_complete_time_us > 0) && (session.store_request_time_us > 0)) {
             double const s = static_cast<double>(session.store_complete_time_us - session.store_request_time_us) / 1e6;
             std::println("    Store time:          {:.3f}s", s);
         }
-        if (session.store_complete_time_us > 0 && session.upload_start_time_us > 0) {
+        if ((session.store_complete_time_us > 0) && (session.upload_start_time_us > 0)) {
             double const s = static_cast<double>(session.store_complete_time_us - session.upload_start_time_us) / 1e6;
             std::println("    Total time:          {:.3f}s", s);
         }
@@ -276,12 +276,12 @@ static void handle_aa_packet(AnalysisState& state, std::span<uint8_t const> payl
 
 /// Returns true if an AEM memory-object operation packet was processed.
 static auto handle_aem_packet(AnalysisState& state, std::span<uint8_t const> payload, uint64_t capture_us, bool verbose) -> bool
-{
+{  // NOLINT(statusbar-block-statements) a long block that waits for a split
     AemDu aem{};
     span_load(aem, payload.subspan(0, AemDu::LENGTH));
 
     constexpr size_t OP_PAYLOAD_LEN = 8;
-    if (payload.size() < AemDu::LENGTH + OP_PAYLOAD_LEN) {
+    if (payload.size() < (AemDu::LENGTH + OP_PAYLOAD_LEN)) {
         return false;
     }
 
@@ -307,13 +307,13 @@ static auto handle_aem_packet(AnalysisState& state, std::span<uint8_t const> pay
     fields.status = aem.status();
     fields.is_command = aem.is_command();
 
-    if (cmd_code == AEM_COMMAND_START_OPERATION && aem.is_command()) {
+    if ((cmd_code == AEM_COMMAND_START_OPERATION) && aem.is_command()) {
         process_aem_start_operation_command(state, fields, capture_us);
-    } else if (cmd_code == AEM_COMMAND_START_OPERATION && aem.is_response()) {
+    } else if ((cmd_code == AEM_COMMAND_START_OPERATION) && aem.is_response()) {
         process_aem_start_operation_response(state, fields, capture_us);
     } else if (cmd_code == AEM_COMMAND_ABORT_OPERATION) {
         process_aem_abort_operation(state, fields, capture_us);
-    } else if (cmd_code == AEM_COMMAND_OPERATION_STATUS && aem.is_unsolicited()) {
+    } else if ((cmd_code == AEM_COMMAND_OPERATION_STATUS) && aem.is_unsolicited()) {
         process_aem_operation_status(state, fields, capture_us);
     }
 
@@ -381,15 +381,15 @@ struct WalkCounts
 [[nodiscard]] static auto accepted_aecpdu(AnalyzerConfig const& cfg, uint16_t ethertype, Packet const& payload)
     -> std::optional<AecpDuCommon>
 {
-    bool const is_aecp =
-        ethertype == protocols::ETHERTYPE_AVTP && payload.size() >= AecpDuCommon::LENGTH && payload[0] == avtp::AvtpSubtype::aecp;
+    bool const is_aecp = (ethertype == protocols::ETHERTYPE_AVTP) && (payload.size() >= AecpDuCommon::LENGTH) &&
+        (payload[0] == avtp::AvtpSubtype::aecp);
     if (!is_aecp) {
         return std::nullopt;
     }
     AecpDuCommon common{};
     span_load(common, make_const_span(payload).first<AecpDuCommon::LENGTH>());
-    bool const filtered_out = (cfg.has_controller_filter && common.controller_entity_id != cfg.controller_filter) ||
-        (cfg.has_target_filter && common.target_entity_id != cfg.target_filter);
+    bool const filtered_out = (cfg.has_controller_filter && (common.controller_entity_id != cfg.controller_filter)) ||
+        (cfg.has_target_filter && (common.target_entity_id != cfg.target_filter));
     return filtered_out ? std::nullopt : std::optional{common};
 }
 
@@ -402,10 +402,10 @@ static void analyze_aecpdu(
     Packet const& payload,
     uint64_t capture_us)
 {
-    if (common.is_address_access() && payload.size() >= AecpAaDu::LENGTH) {
+    if (common.is_address_access() && (payload.size() >= AecpAaDu::LENGTH)) {
         ++counts.aa;
         handle_aa_packet(state, payload, capture_us, cfg.verbose);
-    } else if (common.is_aem() && payload.size() >= AemDu::LENGTH) {
+    } else if (common.is_aem() && (payload.size() >= AemDu::LENGTH)) {
         if (handle_aem_packet(state, payload, capture_us, cfg.verbose)) {
             ++counts.aem;
         }

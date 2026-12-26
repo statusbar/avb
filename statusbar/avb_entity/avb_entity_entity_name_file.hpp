@@ -45,7 +45,7 @@ inline constexpr std::string_view NAME_WORD = "name";
 {
     while (!text.empty()) {
         auto const line = listener_bindings_detail::take_line(text);
-        if (!line.empty() && line.front() != '#') {
+        if ((!line.empty()) && (line.front() != '#')) {
             return line;
         }
     }
@@ -55,11 +55,11 @@ inline constexpr std::string_view NAME_WORD = "name";
 /// The value of one hex digit, nullopt for another character.
 [[nodiscard]] constexpr auto hex_digit(char const c) noexcept -> std::optional<uint8_t>
 {
-    if (c >= '0' && c <= '9') {
+    if ((c >= '0') && (c <= '9')) {
         return static_cast<uint8_t>(c - '0');
     }
-    bool const lower = c >= 'a' && c <= 'f';
-    bool const upper = c >= 'A' && c <= 'F';
+    bool const lower = (c >= 'a') && (c <= 'f');
+    bool const upper = (c >= 'A') && (c <= 'F');
     return lower || upper ? std::optional{static_cast<uint8_t>((lower ? c - 'a' : c - 'A') + 10)} : std::nullopt;
 }
 
@@ -67,13 +67,13 @@ inline constexpr std::string_view NAME_WORD = "name";
 [[nodiscard]] inline auto name_from_hex(std::string_view const hex) -> std::optional<atdecc::aem::AtdeccString>
 {
     atdecc::aem::AtdeccString name{};
-    if (hex.size() % 2 != 0 || hex.size() > 2 * atdecc::aem::AtdeccString::LENGTH) {
+    if (((hex.size() % 2) != 0) || (hex.size() > (2 * atdecc::aem::AtdeccString::LENGTH))) {
         return std::nullopt;
     }
     for (size_t i = 0; i < hex.size(); i += 2) {
         auto const high = hex_digit(hex[i]);
         auto const low = hex_digit(hex[i + 1]);
-        if (!high || !low) {
+        if ((!high) || (!low)) {
             return std::nullopt;
         }
         name.value[i / 2] = static_cast<uint8_t>((*high << 4U) | *low);
@@ -121,7 +121,7 @@ inline void append_hex(std::string& out, atdecc::aem::AtdeccString const& name)
 {
     auto const magic = entity_name_detail::take_content_line(text);
     auto const name = entity_name_detail::name_of_line(entity_name_detail::take_content_line(text));
-    if (magic != ENTITY_NAME_MAGIC || !name.has_value()) {
+    if ((magic != ENTITY_NAME_MAGIC) || (!name.has_value())) {
         return failure(std::errc::illegal_byte_sequence);
     }
     return success(*name);

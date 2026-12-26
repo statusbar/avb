@@ -41,7 +41,7 @@ inline constexpr std::string_view DEVICE_AUTO = "auto";
 /// Whether @p device_path asks for the interface's own clock: "auto" or empty.
 [[nodiscard]] constexpr auto is_auto_device(std::string_view const device_path) noexcept -> bool
 {
-    return device_path.empty() || device_path == DEVICE_AUTO;
+    return device_path.empty() || (device_path == DEVICE_AUTO);
 }
 
 /// Whether a read error says the device itself is gone (unregistered, or never there), so looking the clock up again
