@@ -91,18 +91,23 @@ void TimerScheduler::arm_periodic(TimePoint now) noexcept
 // Queries and tick.
 //
 
+namespace {
+
+/// The earlier of a deadline found so far and a timer's deadline; a timer that is not armed changes nothing.
+auto earlier_of(TimePoint earliest, std::optional<TimePoint> const& t) noexcept -> TimePoint
+{
+    return (t.has_value() && (*t < earliest)) ? *t : earliest;
+}
+
+}  // namespace
+
 auto TimerScheduler::next_deadline() const noexcept -> TimePoint
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto earliest = TimePoint::max();
-    auto consider = [&earliest](std::optional<TimePoint> const& t) {
-        if (t.has_value() && (*t < earliest)) {
-            earliest = *t;
-        }
-    };
-    consider(join_);
-    consider(leave_);
-    consider(leaveall_);
-    consider(periodic_);
+    earliest = earlier_of(earliest, join_);
+    earliest = earlier_of(earliest, leave_);
+    earliest = earlier_of(earliest, leaveall_);
+    earliest = earlier_of(earliest, periodic_);
     return earliest;
 }
 

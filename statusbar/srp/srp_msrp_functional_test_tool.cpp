@@ -200,22 +200,27 @@ auto ms_since(TimePoint base, TimePoint t) -> double
 // their next deadlines along the way.
 //
 
+/// The sooner of a time and a participant's next deadline; a participant with no deadline changes nothing.
+auto sooner_of(TimePoint next, TimePoint deadline) -> TimePoint
+{
+    return ((deadline != TimePoint::max()) && (deadline < next)) ? deadline : next;
+}
+
+/// The next time to tick the participants at on the way to `target`: the sooner of their deadlines,
+/// never past `target` and never before `now`.
+template <class Msrp, class Mvrp>
+auto next_tick_time(TimePoint now, TimePoint target, Msrp& msrp, Mvrp& mvrp) -> TimePoint
+{
+    auto next = sooner_of(target, msrp.next_deadline());
+    next = sooner_of(next, mvrp.next_deadline());
+    return (next <= now) ? now : next;
+}
+
 template <class Msrp, class Mvrp>
 auto advance_to(TimePoint now, TimePoint target, Msrp& msrp, Mvrp& mvrp) -> TimePoint
 {
-    while (now < target) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        auto next = target;
-        auto const d_msrp = msrp.next_deadline();
-        if ((d_msrp != TimePoint::max()) && (d_msrp < next)) {
-            next = d_msrp;
-        }
-        auto const d_mvrp = mvrp.next_deadline();
-        if ((d_mvrp != TimePoint::max()) && (d_mvrp < next)) {
-            next = d_mvrp;
-        }
-        if (next <= now) {
-            next = now;
-        }
+    while (now < target) {
+        auto const next = next_tick_time(now, target, msrp, mvrp);
         now = next;
         msrp.tick(now);
         mvrp.tick(now);
