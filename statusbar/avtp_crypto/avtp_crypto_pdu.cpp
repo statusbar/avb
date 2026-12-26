@@ -18,6 +18,34 @@ namespace statusbar::crypto::avtp {
 using internal::span_copy;
 using std::span;
 
+namespace {
+
+/// Copy the fields that follow the message type of an Ed25519 key exchange
+/// PDU: the sender's identity, the ephemeral public key and the signature.
+void load_ed25519_key_exchange_fields(Ed25519KeyExchangePdu& pdu, span<uint8_t const, ed25519_key_exchange_pdu_wire_size> in)
+{
+    size_t offset = 1;
+    span_copy(pdu.sender_identity.data, in.subspan(offset, Ed25519PublicKey::LENGTH));
+    offset += Ed25519PublicKey::LENGTH;
+    span_copy(pdu.ephemeral_pubkey.data, in.subspan(offset, X25519PublicKey::LENGTH));
+    offset += X25519PublicKey::LENGTH;
+    span_copy(pdu.signature.data, in.subspan(offset, Ed25519Signature::LENGTH));
+}
+
+/// Copy the fields that follow the message type of a P-256 key exchange
+/// PDU: the sender's identity, the ephemeral public key and the signature.
+void load_p256_key_exchange_fields(P256KeyExchangePdu& pdu, span<uint8_t const, p256_key_exchange_pdu_wire_size> in)
+{
+    size_t offset = 1;
+    span_copy(pdu.sender_identity.data, in.subspan(offset, P256PublicKey::LENGTH));
+    offset += P256PublicKey::LENGTH;
+    span_copy(pdu.ephemeral_pubkey.data, in.subspan(offset, P256PublicKey::LENGTH));
+    offset += P256PublicKey::LENGTH;
+    span_copy(pdu.signature.data, in.subspan(offset, P256EcdsaSignature::LENGTH));
+}
+
+}  // namespace
+
 // Ed25519 wire-format serialization
 
 auto serialize_ed25519_key_exchange(Ed25519KeyExchangePdu const& pdu, span<uint8_t, ed25519_key_exchange_pdu_wire_size> out) -> void
@@ -33,20 +61,15 @@ auto serialize_ed25519_key_exchange(Ed25519KeyExchangePdu const& pdu, span<uint8
 
 auto deserialize_ed25519_key_exchange(span<uint8_t const, ed25519_key_exchange_pdu_wire_size> in)
     -> std::optional<Ed25519KeyExchangePdu>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto raw_type = in[0];
     if ((raw_type < key_exchange_offer) || (raw_type > key_exchange_accept)) {
         return std::nullopt;
     }
 
     Ed25519KeyExchangePdu pdu{};
-    size_t offset = 0;
-    pdu.message_type = in[offset++];
-    span_copy(pdu.sender_identity.data, in.subspan(offset, Ed25519PublicKey::LENGTH));
-    offset += Ed25519PublicKey::LENGTH;
-    span_copy(pdu.ephemeral_pubkey.data, in.subspan(offset, X25519PublicKey::LENGTH));
-    offset += X25519PublicKey::LENGTH;
-    span_copy(pdu.signature.data, in.subspan(offset, Ed25519Signature::LENGTH));
+    pdu.message_type = raw_type;
+    load_ed25519_key_exchange_fields(pdu, in);
     return pdu;
 }
 
@@ -64,20 +87,15 @@ auto serialize_p256_key_exchange(P256KeyExchangePdu const& pdu, span<uint8_t, p2
 }
 
 auto deserialize_p256_key_exchange(span<uint8_t const, p256_key_exchange_pdu_wire_size> in) -> std::optional<P256KeyExchangePdu>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto raw_type = in[0];
     if ((raw_type < key_exchange_offer) || (raw_type > key_exchange_accept)) {
         return std::nullopt;
     }
 
     P256KeyExchangePdu pdu{};
-    size_t offset = 0;
-    pdu.message_type = in[offset++];
-    span_copy(pdu.sender_identity.data, in.subspan(offset, P256PublicKey::LENGTH));
-    offset += P256PublicKey::LENGTH;
-    span_copy(pdu.ephemeral_pubkey.data, in.subspan(offset, P256PublicKey::LENGTH));
-    offset += P256PublicKey::LENGTH;
-    span_copy(pdu.signature.data, in.subspan(offset, P256EcdsaSignature::LENGTH));
+    pdu.message_type = raw_type;
+    load_p256_key_exchange_fields(pdu, in);
     return pdu;
 }
 

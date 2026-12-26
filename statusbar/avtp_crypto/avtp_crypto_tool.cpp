@@ -650,60 +650,75 @@ static void cmd_hkdf_extract(int argc, char** argv)
     std::println("");
 }
 
-static void cmd_hkdf_expand(int argc, char** argv)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    require_args(argc, 3, "hkdf_expand");
-    auto prk_bytes = hex_decode(argv[2]);
-    SecureVectorGuard const guard_prk{prk_bytes};
-    auto info = hex_decode(argv[3]);
-    auto is_invalid_hkdf_length = [](char const* str, char const* end, long val) -> bool {
-        return (end == str) || (*end != '\0') || (val <= 0) || (val > (255L * 32));
-    };
+/// Whether strtol's reading of an HKDF output length cannot be used: nothing
+/// was parsed, text follows the number, or it is outside 1..255*32.
+static auto is_invalid_hkdf_length(char const* str, char const* end, long val) -> bool
+{
+    return (end == str) || (*end != '\0') || (val <= 0) || (val > (255L * 32));
+}
+
+/// The HKDF output length that `text` gives. A length that cannot be used
+/// ends the tool with an error that names `command`.
+static auto hkdf_length_arg(char const* text, char const* command) -> size_t
+{
     char* endptr = nullptr;
-    long const length = std::strtol(argv[4], &endptr, 10);
-    if (is_invalid_hkdf_length(argv[4], endptr, length)) {
-        std::println(stderr, "error: hkdf_expand length must be 1..{}", 255L * 32);
+    long const length = std::strtol(text, &endptr, 10);
+    if (is_invalid_hkdf_length(text, endptr, length)) {
+        std::println(stderr, "error: {} length must be 1..{}", command, 255L * 32);
         std::exit(1);
     }
+    return static_cast<size_t>(length);
+}
 
-    std::array<uint8_t, hkdf_sha256_prk_size> prk;
-    require_copy(prk, prk_bytes, "prk");
-
-    std::vector<uint8_t> okm(static_cast<size_t>(length));
-    bool const ok = hkdf_sha256_expand(prk, info, okm);
+/// Print the output keying material in hex, or end the tool with an error
+/// that names `command` when the derivation did not succeed.
+static void print_okm_or_exit(bool ok, span<uint8_t const> okm, char const* command)
+{
     if (!ok) {
-        std::println(stderr, "error: hkdf_expand failed");
+        std::println(stderr, "error: {} failed", command);
         std::exit(1);
     }
     hex_print(okm);
     std::println("");
 }
 
+/// Expand `prk_bytes`, which must be one PRK long, into `length` octets of
+/// output keying material and print them.
+static void hkdf_expand_and_print(span<uint8_t const> prk_bytes, span<uint8_t const> info, size_t length)
+{
+    std::array<uint8_t, hkdf_sha256_prk_size> prk;
+    require_copy(prk, prk_bytes, "prk");
+
+    std::vector<uint8_t> okm(length);
+    print_okm_or_exit(hkdf_sha256_expand(prk, info, okm), okm, "hkdf_expand");
+}
+
+/// Derive `length` octets of output keying material with HKDF-SHA256 and
+/// print them.
+static void hkdf_and_print(span<uint8_t const> salt, span<uint8_t const> ikm, span<uint8_t const> info, size_t length)
+{
+    std::vector<uint8_t> okm(length);
+    print_okm_or_exit(hkdf_sha256(salt, ikm, info, okm), okm, "hkdf");
+}
+
+static void cmd_hkdf_expand(int argc, char** argv)
+{
+    require_args(argc, 3, "hkdf_expand");
+    auto prk_bytes = hex_decode(argv[2]);
+    SecureVectorGuard const guard_prk{prk_bytes};
+    auto info = hex_decode(argv[3]);
+    auto const length = hkdf_length_arg(argv[4], "hkdf_expand");
+    hkdf_expand_and_print(prk_bytes, info, length);
+}
+
 static void cmd_hkdf(int argc, char** argv)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     require_args(argc, 4, "hkdf");
     auto salt = hex_decode(argv[2]);
     auto ikm = hex_decode(argv[3]);
     SecureVectorGuard const guard_ikm{ikm};
     auto info = hex_decode(argv[4]);
-    auto is_invalid_hkdf_length = [](char const* str, char const* end, long val) -> bool {
-        return (end == str) || (*end != '\0') || (val <= 0) || (val > (255L * 32));
-    };
-    char* endptr = nullptr;
-    long const length = std::strtol(argv[5], &endptr, 10);
-    if (is_invalid_hkdf_length(argv[5], endptr, length)) {
-        std::println(stderr, "error: hkdf length must be 1..{}", 255L * 32);
-        std::exit(1);
-    }
-
-    std::vector<uint8_t> okm(static_cast<size_t>(length));
-    bool const ok = hkdf_sha256(salt, ikm, info, okm);
-    if (!ok) {
-        std::println(stderr, "error: hkdf failed");
-        std::exit(1);
-    }
-    hex_print(okm);
-    std::println("");
+    hkdf_and_print(salt, ikm, info, hkdf_length_arg(argv[5], "hkdf"));
 }
 
 static void cmd_ed25519_pubkey(int argc, char** argv)

@@ -174,61 +174,91 @@ auto build_auth_add_key_nonce_response_frame(
 
 // Frame parser
 
-auto parse_aem_frame(span<uint8_t const> frame) -> std::optional<ParsedAemFrame>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+namespace {
+
+/// The big-endian 16-bit field at `offset` of `frame`.
+[[nodiscard]] auto doublet_at(span<uint8_t const> frame, size_t offset) -> statusbar::ieee::doublet_t
+{
+    statusbar::ieee::doublet_t field{};
+    span_load(field, frame.subspan(offset, 2));
+    return field;
+}
+
+/// Whether `frame` is long enough to hold an AEM common header and carries
+/// the AVTP ethertype and the AECP subtype.
+[[nodiscard]] auto carries_aecp(span<uint8_t const> frame) -> bool
+{
     if (frame.size() < aem_payload_offset) {
-        return std::nullopt;
+        return false;
     }
-
-    // Ethernet header
-    statusbar::ieee::doublet_t ethertype{};
-    span_load(ethertype, frame.subspan(12, 2));
-    if (ethertype != avtp_ethertype) {
-        return std::nullopt;
+    if (doublet_at(frame, 12) != avtp_ethertype) {
+        return false;
     }
+    return frame[14] == aecp_subtype;
+}
 
-    // AemDu header
-    auto const subtype = frame[14];
-    if (subtype != aecp_subtype) {
-        return std::nullopt;
-    }
-
-    ParsedAemFrame result{};
+/// Load the Ethernet header and the subtype octet that follows it.
+void load_ethernet_header(ParsedAemFrame& result, span<uint8_t const> frame)
+{
     span_load(result.dest_mac, frame.subspan(0, 6));
     span_load(result.src_mac, frame.subspan(6, 6));
-    result.ethertype = ethertype;
-    result.subtype = subtype;
+    result.ethertype = doublet_at(frame, 12);
+    result.subtype = frame[14];
+}
+
+/// Load the AECP common header: the message type, the status, the
+/// control_data_length and the two entity IDs.
+void load_aecp_header(ParsedAemFrame& result, span<uint8_t const> frame)
+{
     result.message_type = static_cast<uint8_t>(frame[15] & 0x0F);
     // Bytes 16-17: status[15:11] | control_data_length[10:0]
-    ieee::doublet_t status_cdl{};
-    span_load(status_cdl, frame.subspan(16, sizeof(status_cdl)));
+    auto status_cdl = doublet_at(frame, 16);
     result.status = status_cdl.get_bits<uint8_t>(0xF800, 11);
     result.control_data_length = status_cdl.get_bits<uint16_t>(0x07FF);
     span_load(result.target_entity_id, frame.subspan(18, 8));
     span_load(result.controller_entity_id, frame.subspan(26, 8));
-    statusbar::ieee::doublet_t sequence_id{};
-    span_load(sequence_id, frame.subspan(34, 2));
-    result.sequence_id = sequence_id;
-    statusbar::ieee::doublet_t command_code{};
-    span_load(command_code, frame.subspan(36, 2));
-    result.command_code = static_cast<uint16_t>(command_code.get() & 0x7FFF);
+}
 
-    // Bound the payload by the declared control_data_length, not the frame extent
-    // (which may include Ethernet padding or trailing bytes). control_data_length
-    // counts the octets after target_entity_id, i.e. aem_data_length + payload; the
-    // inverse recovers the payload length. Reject a CDL that under-runs the AEM
-    // common header or over-runs the received frame, so a consumer trusting the
-    // declared length can never read past the buffer.
-    if (result.control_data_length < aem_data_length) {
+/// Load the AEM sequence_id and the command code without its U bit.
+void load_aem_command(ParsedAemFrame& result, span<uint8_t const> frame)
+{
+    result.sequence_id = doublet_at(frame, 34);
+    result.command_code = static_cast<uint16_t>(doublet_at(frame, 36).get() & 0x7FFF);
+}
+
+/// `parsed` with its payload bounded by the declared control_data_length,
+/// not the frame extent (which may include Ethernet padding or trailing
+/// bytes). control_data_length counts the octets after target_entity_id,
+/// i.e. aem_data_length + payload; the inverse recovers the payload length.
+/// Nothing is returned for a CDL that under-runs the AEM common header or
+/// over-runs the received frame, so a consumer trusting the declared length
+/// can never read past the buffer.
+[[nodiscard]] auto with_declared_payload(ParsedAemFrame parsed, span<uint8_t const> frame) -> std::optional<ParsedAemFrame>
+{
+    if (parsed.control_data_length < aem_data_length) {
         return std::nullopt;
     }
-    size_t const payload_len = result.control_data_length - aem_data_length;
+    size_t const payload_len = parsed.control_data_length - aem_data_length;
     if ((aem_payload_offset + payload_len) > frame.size()) {
         return std::nullopt;
     }
-    result.payload = frame.subspan(aem_payload_offset, payload_len);
+    parsed.payload = frame.subspan(aem_payload_offset, payload_len);
+    return parsed;
+}
 
-    return result;
+}  // namespace
+
+auto parse_aem_frame(span<uint8_t const> frame) -> std::optional<ParsedAemFrame>
+{
+    if (!carries_aecp(frame)) {
+        return std::nullopt;
+    }
+
+    ParsedAemFrame result{};
+    load_ethernet_header(result, frame);
+    load_aecp_header(result, frame);
+    load_aem_command(result, frame);
+    return with_declared_payload(result, frame);
 }
 
 // Payload extraction helpers
