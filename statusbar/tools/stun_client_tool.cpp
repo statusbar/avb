@@ -51,9 +51,10 @@ void random_session_id(stun::SessionId& out)
     secure_random_bytes(std::span<uint8_t>{out.bytes.data(), out.bytes.size()});
 }
 
-[[nodiscard]] auto parse_eui64(std::string_view s, statusbar::ieee::Eui64& out) -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    std::array<uint8_t, 8> bytes{};
+// Reads hex digit pairs from s into bytes, skipping ':' and '-'. True when
+// s holds exactly as many pairs as bytes has room for and nothing else.
+[[nodiscard]] auto parse_hex_octets(std::string_view s, std::array<uint8_t, 8>& bytes) -> bool
+{
     size_t byte_idx = 0;
     int nibble = -1;
     for (char c : s) {
@@ -74,7 +75,13 @@ void random_session_id(stun::SessionId& out)
             nibble = -1;
         }
     }
-    if ((byte_idx != bytes.size()) || (nibble != -1)) {
+    return (byte_idx == bytes.size()) && (nibble == -1);
+}
+
+[[nodiscard]] auto parse_eui64(std::string_view s, statusbar::ieee::Eui64& out) -> bool
+{
+    std::array<uint8_t, 8> bytes{};
+    if (!parse_hex_octets(s, bytes)) {
         return false;
     }
     out = statusbar::ieee::Eui64{bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]};
