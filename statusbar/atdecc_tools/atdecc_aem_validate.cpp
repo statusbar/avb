@@ -55,40 +55,71 @@ void check_entity(std::vector<RawDescriptor> const& descs, Add const& add)
     }
 }
 
+/// One AVB_INTERFACE descriptor's identity: its MAC, its clock identity and its clock quality.
+void check_avb_interface_identity(DescriptorAvbInterface const& a, std::string const& where, Add const& add)
+{
+    if (!a.mac_address.is_set()) {
+        add(Severity::Error, where, "mac_address is all-zero — it must carry the interface's real NIC MAC.");
+    }
+    if (!a.clock_identity.is_set()) {
+        add(Severity::Error,
+            where,
+            "clock_identity is all-zero — must be the gPTP clock identity (typically MAC[0:3]:FF:FE:MAC[3:6]).");
+    }
+    if ((a.clock_class.get() == 0) || (a.clock_accuracy.get() == 0)) {
+        add(Severity::Warn,
+            where,
+            std::format(
+                "gPTP clock_class={} clock_accuracy={:#x} look unset; controllers show empty/invalid grandmaster info.",
+                a.clock_class.get(),
+                a.clock_accuracy.get()));
+    }
+}
+
+/// One AVB_INTERFACE descriptor: truncated, or its identity checked.
+void check_avb_interface(RawDescriptor const& r, Add const& add)
+{
+    std::string const where = std::format("AVB_INTERFACE[{}]", r.index);
+    if (r.data.size() < DescriptorAvbInterface::MINIMUM_LENGTH) {
+        add(Severity::Error, where, "truncated.");
+        return;
+    }
+    DescriptorAvbInterface a{};
+    span_load_padded(a, make_const_span(r.data));
+    check_avb_interface_identity(a, where, add);
+}
+
 /// AVB_INTERFACE: the descriptor a controller reads for network + gPTP identity.
 void check_avb_interfaces(std::vector<RawDescriptor> const& descs, Add const& add)
 {
     if (count_type(descs, DESCRIPTOR_AVB_INTERFACE) == 0) {
         add(Severity::Error, "AVB_INTERFACE", "no AVB_INTERFACE descriptor.");
     }
-    for (auto const& r : descs) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if (r.type != DESCRIPTOR_AVB_INTERFACE) {
-            continue;
-        }
-        std::string const where = std::format("AVB_INTERFACE[{}]", r.index);
-        if (r.data.size() < DescriptorAvbInterface::MINIMUM_LENGTH) {
-            add(Severity::Error, where, "truncated.");
-            continue;
-        }
-        DescriptorAvbInterface a{};
-        span_load_padded(a, make_const_span(r.data));
-        if (!a.mac_address.is_set()) {
-            add(Severity::Error, where, "mac_address is all-zero — it must carry the interface's real NIC MAC.");
-        }
-        if (!a.clock_identity.is_set()) {
-            add(Severity::Error,
-                where,
-                "clock_identity is all-zero — must be the gPTP clock identity (typically MAC[0:3]:FF:FE:MAC[3:6]).");
-        }
-        if ((a.clock_class.get() == 0) || (a.clock_accuracy.get() == 0)) {
-            add(Severity::Warn,
-                where,
-                std::format(
-                    "gPTP clock_class={} clock_accuracy={:#x} look unset; controllers show empty/invalid grandmaster info.",
-                    a.clock_class.get(),
-                    a.clock_accuracy.get()));
+    for (auto const& r : descs) {
+        if (r.type == DESCRIPTOR_AVB_INTERFACE) {
+            check_avb_interface(r, add);
         }
     }
+}
+
+/// One CLOCK_SOURCE descriptor: truncated, or an INTERNAL source checked for its
+/// location. True when the descriptor is an INPUT_STREAM source.
+[[nodiscard]] auto check_clock_source(RawDescriptor const& r, Add const& add) -> bool
+{
+    std::string const where = std::format("CLOCK_SOURCE[{}]", r.index);
+    if (r.data.size() < DescriptorClockSource::LENGTH) {
+        add(Severity::Error, where, "truncated.");
+        return false;
+    }
+    DescriptorClockSource c{};
+    span_load_padded(c, make_const_span(r.data));
+    if ((c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INTERNAL) && (c.clock_source_location_type.get() == 0) &&
+        (c.clock_source_location_index.get() == 0)) {
+        add(Severity::Warn,
+            where,
+            "INTERNAL clock source has no clock_source_location reference (should point at the AUDIO_UNIT/entity).");
+    }
+    return c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INPUT_STREAM;
 }
 
 /// CLOCK_SOURCE: INTERNAL needs a location; an INPUT_STREAM source enables
@@ -96,25 +127,9 @@ void check_avb_interfaces(std::vector<RawDescriptor> const& descs, Add const& ad
 void check_clock_sources(std::vector<RawDescriptor> const& descs, Add const& add)
 {
     bool has_input_stream_clock = false;
-    for (auto const& r : descs) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if (r.type != DESCRIPTOR_CLOCK_SOURCE) {
-            continue;
-        }
-        std::string const where = std::format("CLOCK_SOURCE[{}]", r.index);
-        if (r.data.size() < DescriptorClockSource::LENGTH) {
-            add(Severity::Error, where, "truncated.");
-            continue;
-        }
-        DescriptorClockSource c{};
-        span_load_padded(c, make_const_span(r.data));
-        if (c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INPUT_STREAM) {
+    for (auto const& r : descs) {
+        if ((r.type == DESCRIPTOR_CLOCK_SOURCE) && check_clock_source(r, add)) {
             has_input_stream_clock = true;
-        }
-        if ((c.clock_source_type.get() == CLOCK_SOURCE_TYPE_INTERNAL) && (c.clock_source_location_type.get() == 0) &&
-            (c.clock_source_location_index.get() == 0)) {
-            add(Severity::Warn,
-                where,
-                "INTERNAL clock source has no clock_source_location reference (should point at the AUDIO_UNIT/entity).");
         }
     }
     if ((!has_input_stream_clock) && (count_type(descs, DESCRIPTOR_CLOCK_SOURCE) > 0)) {
