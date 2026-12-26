@@ -64,36 +64,54 @@ std::string type_segment(std::uint16_t type)
     }
 }
 
+/// True when every character of @p name can stand in a symbol segment: a letter, a digit or '_'.
+bool only_symbol_characters(std::string_view name)
+{
+    for (char c : name) {
+        if ((!((c >= 'A') && (c <= 'Z'))) && (!((c >= 'a') && (c <= 'z'))) && (!((c >= '0') && (c <= '9'))) && (c != '_')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// @p name with its ASCII capitals made small.
+std::string lowercased(std::string_view name)
+{
+    std::string lowered;
+    for (char c : name) {
+        lowered.push_back((c >= 'A') && (c <= 'Z') ? char(c - 'A' + 'a') : c);
+    }
+    return lowered;
+}
+
+/// True for the registry's names that identify no control type.
+bool names_no_type(std::string const& lowered)
+{
+    return (lowered == "reserved") || (lowered == "vendor") || (lowered == "vendor_defined") || (lowered == "unknown") ||
+        (lowered == "expansion");
+}
+
+/// The EUI-64 as 16 hex digits.
+std::string hex_segment(ieee::Eui64 const& type)
+{
+    char buf[20];
+    snprintf(buf, sizeof buf, "%016llx", (unsigned long long)type.get());
+    return buf;
+}
+
 /// A control_type as a symbol segment: the registry name lowercased when
 /// it knows the type (Table 7.4 or a known vendor type such as
 /// MEYER_FAN_STATUS / JDKS_IPV4_PARAMETERS), else the EUI-64 as 16 hex
 /// digits — never a non-identifying placeholder.
 std::string control_type_segment(ieee::Eui64 const& type)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto name = control_type_name(type);
-    bool identifying = !name.empty();
-    for (char c : name) {
-        if ((!((c >= 'A') && (c <= 'Z'))) && (!((c >= 'a') && (c <= 'z'))) && (!((c >= '0') && (c <= '9'))) && (c != '_')) {
-            identifying = false;
-            break;
-        }
+    if (name.empty() || (!only_symbol_characters(name))) {
+        return hex_segment(type);
     }
-    std::string lowered;
-    if (identifying) {
-        for (char c : name) {
-            lowered.push_back((c >= 'A') && (c <= 'Z') ? char(c - 'A' + 'a') : c);
-        }
-        if ((lowered == "reserved") || (lowered == "vendor") || (lowered == "vendor_defined") || (lowered == "unknown") ||
-            (lowered == "expansion")) {
-            identifying = false;
-        }
-    }
-    if (identifying) {
-        return lowered;
-    }
-    char buf[20];
-    snprintf(buf, sizeof buf, "%016llx", (unsigned long long)type.get());
-    return buf;
+    auto lowered = lowercased(name);
+    return names_no_type(lowered) ? hex_segment(type) : lowered;
 }
 
 /// The descriptor types only ever reached through an owner's base_x /
@@ -148,17 +166,13 @@ struct Walker
     void claim_controls(std::uint16_t config, std::string const& owner, std::uint16_t base, std::uint16_t count)
     {
         std::map<std::string, unsigned> ordinals;
-        for (std::uint16_t i = 0; i < count; ++i) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+        for (std::uint16_t i = 0; i < count; ++i) {
             auto index = std::uint16_t(base + i);
             auto const* raw = find(config, DESCRIPTOR_CONTROL, index);
             if ((raw == nullptr) || symbols.contains(Key{config, DESCRIPTOR_CONTROL, index})) {
                 continue;
             }
-            DescriptorControl c;
-            span_load_padded(c, raw->bytes);
-            auto segment = control_type_segment(c.control_type);
-            auto ordinal = ordinals[segment]++;
-            (void)claim(config, DESCRIPTOR_CONTROL, index, owner + "/ctl:" + segment + "/" + std::to_string(ordinal));
+            (void)claim(config, DESCRIPTOR_CONTROL, index, owner + "/ctl:" + type_and_ordinal(*raw, ordinals));
         }
     }
 
@@ -493,65 +507,84 @@ struct Walker
         claim_configuration_blocks(config, cfg_symbol);
         claim_own_controls(config, cfg_symbol);
     }
-};
 
-}  // namespace
-
-std::vector<AemSymbol> derive_aem_symbols(std::span<AemRawDescriptor const> descriptors)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    Walker w{descriptors, {}, {}};
-    for (auto const& d : descriptors) {
-        w.by_key[{d.configuration, d.descriptor_type, d.descriptor_index}] = &d;
-    }
-
-    // ENTITY, then per configuration the owned trees (units first, then
-    // the configuration-level owners, then the configuration's own
-    // controls), then the remaining configuration-level types by
-    // (type, index-within-type) ordinal.
-    for (auto const& [key, raw] : w.by_key) {
-        auto [config, type, index] = key;
-        if (type == DESCRIPTOR_ENTITY) {
-            (void)w.claim(config, type, index, "entity");
-        } else if (type == DESCRIPTOR_CONFIGURATION) {
-            (void)w.claim(config, type, index, "cfg" + std::to_string(index));
-        }
-    }
-    for (auto const& [key, raw] : w.by_key) {
-        auto [config, type, index] = key;
-        auto cfg_symbol = "cfg" + std::to_string(config);
-        // ordinal == index within the configuration's units of that type.
-        if (type == DESCRIPTOR_AUDIO_UNIT) {
-            w.walk_unit<DescriptorAudioUnit>(
-                config, cfg_symbol, type, index, index, DESCRIPTOR_AUDIO_CLUSTER, DESCRIPTOR_AUDIO_MAP);
-        } else if (type == DESCRIPTOR_VIDEO_UNIT) {
-            w.walk_unit<DescriptorVideoUnit>(
-                config, cfg_symbol, type, index, index, DESCRIPTOR_VIDEO_CLUSTER, DESCRIPTOR_VIDEO_MAP);
-        } else if (type == DESCRIPTOR_SENSOR_UNIT) {
-            w.walk_unit<DescriptorSensorUnit>(
-                config, cfg_symbol, type, index, index, DESCRIPTOR_SENSOR_CLUSTER, DESCRIPTOR_SENSOR_MAP);
-        }
-    }
-    for (auto const& [key, raw] : w.by_key) {
-        auto [config, type, index] = key;
-        if ((type == DESCRIPTOR_JACK_INPUT) || (type == DESCRIPTOR_JACK_OUTPUT) || (type == DESCRIPTOR_AVB_INTERFACE) ||
-            (type == DESCRIPTOR_PTP_INSTANCE)) {
-            w.walk_config_owner(config, "cfg" + std::to_string(config), type, index);
-        }
-    }
-    for (auto const& [key, raw] : w.by_key) {
-        auto [config, type, index] = key;
-        if (type == DESCRIPTOR_CONFIGURATION) {
-            w.claim_configuration_controls(config, "cfg" + std::to_string(config));
+    /// The ENTITY is "entity" and each CONFIGURATION is "cfg<index>".
+    void claim_entity_and_configurations()
+    {
+        for (auto const& [key, raw] : by_key) {
+            auto [config, type, index] = key;
+            if (type == DESCRIPTOR_ENTITY) {
+                (void)claim(config, type, index, "entity");
+            } else if (type == DESCRIPTOR_CONFIGURATION) {
+                (void)claim(config, type, index, "cfg" + std::to_string(index));
+            }
         }
     }
 
-    std::vector<AemSymbol> out;
-    out.reserve(descriptors.size());
-    for (auto const& [key, raw] : w.by_key) {
+    /// Every unit's tree. A unit's ordinal is its index within the configuration's units of that type.
+    void claim_units()
+    {
+        for (auto const& [key, raw] : by_key) {
+            auto [config, type, index] = key;
+            auto cfg_symbol = "cfg" + std::to_string(config);
+            // ordinal == index within the configuration's units of that type.
+            if (type == DESCRIPTOR_AUDIO_UNIT) {
+                walk_unit<DescriptorAudioUnit>(
+                    config, cfg_symbol, type, index, index, DESCRIPTOR_AUDIO_CLUSTER, DESCRIPTOR_AUDIO_MAP);
+            } else if (type == DESCRIPTOR_VIDEO_UNIT) {
+                walk_unit<DescriptorVideoUnit>(
+                    config, cfg_symbol, type, index, index, DESCRIPTOR_VIDEO_CLUSTER, DESCRIPTOR_VIDEO_MAP);
+            } else if (type == DESCRIPTOR_SENSOR_UNIT) {
+                walk_unit<DescriptorSensorUnit>(
+                    config, cfg_symbol, type, index, index, DESCRIPTOR_SENSOR_CLUSTER, DESCRIPTOR_SENSOR_MAP);
+            }
+        }
+    }
+
+    /// The trees of the owners that sit at configuration level: jacks, AVB interfaces and PTP instances.
+    void claim_configuration_owners()
+    {
+        for (auto const& [key, raw] : by_key) {
+            auto [config, type, index] = key;
+            if ((type == DESCRIPTOR_JACK_INPUT) || (type == DESCRIPTOR_JACK_OUTPUT) || (type == DESCRIPTOR_AVB_INTERFACE) ||
+                (type == DESCRIPTOR_PTP_INSTANCE)) {
+                walk_config_owner(config, "cfg" + std::to_string(config), type, index);
+            }
+        }
+    }
+
+    /// Each configuration's own control blocks and controls.
+    void claim_controls_of_configurations()
+    {
+        for (auto const& [key, raw] : by_key) {
+            auto [config, type, index] = key;
+            if (type == DESCRIPTOR_CONFIGURATION) {
+                claim_configuration_controls(config, "cfg" + std::to_string(config));
+            }
+        }
+    }
+
+    /// ENTITY, then per configuration the owned trees (units first, then
+    /// the configuration-level owners, then the configuration's own
+    /// controls). The remaining configuration-level types get their
+    /// (type, index-within-type) ordinal in entry_for().
+    void claim_all()
+    {
+        claim_entity_and_configurations();
+        claim_units();
+        claim_configuration_owners();
+        claim_controls_of_configurations();
+    }
+
+    /// The table entry of the descriptor @p key names: the symbol it was
+    /// claimed with, else its (type, index-within-type) name under its
+    /// configuration, else an orphan's name for a type only an owner reaches.
+    AemSymbol entry_for(Key const& key) const
+    {
         auto [config, type, index] = key;
-        auto it = w.symbols.find(key);
+        auto it = symbols.find(key);
         AemSymbol entry{config, type, index, {}, false};
-        if (it != w.symbols.end()) {
+        if (it != symbols.end()) {
             entry.symbol = it->second;
         } else if (!owner_reached_only(type)) {
             entry.symbol = "cfg" + std::to_string(config) + "/" + type_segment(type) + std::to_string(index);
@@ -561,9 +594,31 @@ std::vector<AemSymbol> derive_aem_symbols(std::span<AemRawDescriptor const> desc
             entry.symbol = buf;
             entry.orphan = true;
         }
-        out.push_back(std::move(entry));
+        return entry;
     }
-    return out;
+
+    /// One entry per descriptor, in key order.
+    std::vector<AemSymbol> all_entries() const
+    {
+        std::vector<AemSymbol> out;
+        out.reserve(descriptors.size());
+        for (auto const& [key, raw] : by_key) {
+            out.push_back(entry_for(key));
+        }
+        return out;
+    }
+};
+
+}  // namespace
+
+std::vector<AemSymbol> derive_aem_symbols(std::span<AemRawDescriptor const> descriptors)
+{
+    Walker w{descriptors, {}, {}};
+    for (auto const& d : descriptors) {
+        w.by_key[{d.configuration, d.descriptor_type, d.descriptor_index}] = &d;
+    }
+    w.claim_all();
+    return w.all_entries();
 }
 
 }  // namespace statusbar::nanoavb

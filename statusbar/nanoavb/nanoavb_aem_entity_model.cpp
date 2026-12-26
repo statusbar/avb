@@ -228,6 +228,17 @@ static_assert(NAME_RESPONSE_SIZE == (NAME_HEADER_SIZE + AtdeccString::LENGTH));
     return atdecc::utf8_well_formed(octets.substr(0, octets.find('\0'))) ? std::optional{payload} : std::nullopt;
 }
 
+/// The descriptor a command body names in its first four octets, descriptor_type(2) then
+/// descriptor_index(2), in the given configuration. The caller has checked the four octets are there.
+auto wire_descriptor_ref(uint16_t const configuration, std::span<uint8_t const> command_body) -> DescriptorRef
+{
+    doublet_t dtype{};
+    doublet_t dindex{};
+    span_load(dtype, command_body.subspan(0, 2));
+    span_load(dindex, command_body.subspan(2, 2));
+    return {.configuration_index = configuration, .descriptor_type = dtype.get(), .descriptor_index = dindex.get()};
+}
+
 }  // namespace
 
 auto AemEntityModel::symbol_for(DescriptorRef ref) const -> uint32_t
@@ -330,18 +341,13 @@ auto AemEntityModel::apply_set_descriptor_value(
 
 auto AemEntityModel::get_descriptor_value_for_wire(
     uint16_t const command_type, std::span<uint8_t const> command_body, std::span<uint8_t> out) const -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     // Command body: descriptor_type(2) + descriptor_index(2). Response echoes those,
     // then the handler's current value bytes.
     if ((command_body.size() < 4) || (out.size() < 4)) {
         return 0;
     }
-    doublet_t dtype{};
-    doublet_t dindex{};
-    span_load(dtype, command_body.subspan(0, 2));
-    span_load(dindex, command_body.subspan(2, 2));
-    DescriptorRef const ref{
-        .configuration_index = configuration_, .descriptor_type = dtype.get(), .descriptor_index = dindex.get()};
+    DescriptorRef const ref = wire_descriptor_ref(configuration_, command_body);
 
     span_copy(out.first(4), command_body.first(4));
     auto const n = handler_->on_get_descriptor_value(

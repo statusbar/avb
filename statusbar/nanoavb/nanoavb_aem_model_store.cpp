@@ -42,6 +42,62 @@ std::optional<std::vector<std::uint8_t>> read_file(std::string const& path)
     return out;
 }
 
+/// What one line of a symbols file holds, as sscanf() reads it.
+struct SymbolLineFields
+{
+    unsigned config{0};
+    unsigned type{0};
+    unsigned index{0};
+    char symbol[128]{};
+    char flag[16]{};
+};
+
+/// The symbol one line of a symbols file describes, or nothing when the line does not hold all five fields.
+std::optional<AemSymbol> parse_symbol_line(std::string_view line)
+{
+    SymbolLineFields f;
+    if (sscanf(std::string(line).c_str(), "%u\t%x\t%u\t%127[^\t]\t%15s", &f.config, &f.type, &f.index, f.symbol, f.flag) != 5) {
+        return std::nullopt;
+    }
+    return AemSymbol{
+        .configuration = std::uint16_t(f.config),
+        .descriptor_type = std::uint16_t(f.type),
+        .descriptor_index = std::uint16_t(f.index),
+        .symbol = f.symbol,
+        .orphan = std::string_view(f.flag) == "orphan",
+    };
+}
+
+/// The line of @p text that starts at @p at, without its newline; @p at moves past the line.
+std::string_view take_line(std::string_view text, std::size_t& at)
+{
+    auto end = text.find('\n', at);
+    if (end == std::string_view::npos) {
+        end = text.size();
+    }
+    auto line = text.substr(at, end - at);
+    at = end + 1;
+    return line;
+}
+
+/// Every symbol of a symbols file's text. Empty lines, comment lines and lines that do not parse are left out.
+std::vector<AemSymbol> parse_symbols(std::string_view text)
+{
+    std::vector<AemSymbol> out;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        auto line = take_line(text, at);
+        if (line.empty() || (line.front() == '#')) {
+            continue;
+        }
+        auto symbol = parse_symbol_line(line);
+        if (symbol) {
+            out.push_back(std::move(*symbol));
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 AemModelStore::AemModelStore(std::string directory)
@@ -104,39 +160,13 @@ std::optional<std::vector<std::uint8_t>> AemModelStore::load_blob(std::string_vi
 }
 
 std::optional<std::vector<AemSymbol>> AemModelStore::load_symbols(std::string_view fingerprint) const
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto bytes = read_file(symbols_path(fingerprint));
     if (!bytes) {
         return std::nullopt;
     }
     std::string_view text(reinterpret_cast<char const*>(bytes->data()), bytes->size());
-    std::vector<AemSymbol> out;
-    std::size_t at = 0;
-    while (at < text.size()) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        auto end = text.find('\n', at);
-        if (end == std::string_view::npos) {
-            end = text.size();
-        }
-        auto line = text.substr(at, end - at);
-        at = end + 1;
-        if (line.empty() || (line.front() == '#')) {
-            continue;
-        }
-        AemSymbol s;
-        unsigned config = 0, type = 0, index = 0;
-        char symbol[128] = {};
-        char flag[16] = {};
-        if (sscanf(std::string(line).c_str(), "%u\t%x\t%u\t%127[^\t]\t%15s", &config, &type, &index, symbol, flag) != 5) {
-            continue;
-        }
-        s.configuration = std::uint16_t(config);
-        s.descriptor_type = std::uint16_t(type);
-        s.descriptor_index = std::uint16_t(index);
-        s.symbol = symbol;
-        s.orphan = std::string_view(flag) == "orphan";
-        out.push_back(std::move(s));
-    }
-    return out;
+    return parse_symbols(text);
 }
 
 std::vector<std::string> AemModelStore::list() const
