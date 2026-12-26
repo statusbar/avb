@@ -503,12 +503,11 @@ struct CrfRetransmitState
         , out_ctx{cfg.new_stream_id, CrfType::audio_sample, cfg.sample_rate, CrfPull::multiply_1_0, 1, 6}
     {}
 
-    void process_packet(
-        std::span<uint8_t const> payload, uint64_t gptp_now, uint64_t capture_us, RetransmitConfig const& cfg, FileWriter& writer)
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        CrfPdu in_pdu{};
-        span_load(in_pdu, payload.subspan(0, CrfPdu::HEADER_LENGTH));
-
+    /// Take one received packet into the input context. The first packet
+    /// configures both contexts, and the output is anchored on the first
+    /// timestamp that arrives.
+    void take_input(CrfPdu const& in_pdu, std::span<uint8_t const> ts_data, RetransmitConfig const& cfg)
+    {
         // Auto-configure from first packet
         if (first_packet) {
             out_ctx = CrfStreamOutputContext{
@@ -523,7 +522,6 @@ struct CrfRetransmitState
             first_packet = false;
         }
 
-        auto const ts_data = payload.subspan(CrfPdu::HEADER_LENGTH);
         in_ctx.process_packet(in_pdu, ts_data, [&](uint64_t, uint16_t) {});
 
         // Anchor output to input timing on first packet
@@ -534,21 +532,41 @@ struct CrfRetransmitState
                 out_ctx.started = true;
             }
         }
+    }
 
-        uint16_t const ts_count = in_pdu.timestamp_count();
-        CrfPdu out_pdu{};
+    /// Build the output packet's header into `out_pdu` and return its
+    /// timestamp octets, room being made for `ts_count` of them. Nothing
+    /// is returned when the output context builds no packet.
+    auto build_output(CrfPdu& out_pdu, uint16_t ts_count, uint64_t gptp_now) -> std::vector<uint8_t>
+    {
         std::vector<uint8_t> out_ts(static_cast<size_t>(ts_count) * CrfPdu::TIMESTAMP_SIZE);
+        out_ts.resize(out_ctx.build_packet(out_pdu, std::span{out_ts}, gptp_now));
+        return out_ts;
+    }
 
-        size_t const out_bytes = out_ctx.build_packet(out_pdu, std::span{out_ts}, gptp_now);
-        if (out_bytes > 0) {
-            std::vector<uint8_t> frame(CrfPdu::HEADER_LENGTH + out_bytes);
-            auto const out_frame = span_pack_header_payload(frame, out_pdu, make_const_span(out_ts, {.length = out_bytes}));
+    /// Count one packet written, and say so every hundredth when verbose.
+    void count_packet(RetransmitConfig const& cfg, uint16_t ts_count)
+    {
+        ++pkt_count;
+        if (cfg.verbose && ((pkt_count % 100) == 0)) {
+            std::println("  packet {} timestamps={}", pkt_count, ts_count);
+        }
+    }
+
+    void process_packet(
+        std::span<uint8_t const> payload, uint64_t gptp_now, uint64_t capture_us, RetransmitConfig const& cfg, FileWriter& writer)
+    {
+        CrfPdu in_pdu{};
+        span_load(in_pdu, payload.subspan(0, CrfPdu::HEADER_LENGTH));
+        take_input(in_pdu, payload.subspan(CrfPdu::HEADER_LENGTH), cfg);
+
+        CrfPdu out_pdu{};
+        auto const out_ts = build_output(out_pdu, in_pdu.timestamp_count(), gptp_now);
+        if (!out_ts.empty()) {
+            std::vector<uint8_t> frame(CrfPdu::HEADER_LENGTH + out_ts.size());
+            auto const out_frame = span_pack_header_payload(frame, out_pdu, make_const_span(out_ts));
             write_avtp_frame(writer, capture_us, cfg, out_frame);
-
-            ++pkt_count;
-            if (cfg.verbose && ((pkt_count % 100) == 0)) {
-                std::println("  packet {} timestamps={}", pkt_count, ts_count);
-            }
+            count_packet(cfg, in_pdu.timestamp_count());
         }
     }
 };

@@ -201,31 +201,52 @@ struct AcfTypedMessageView
     std::span<uint8_t const> payload;         ///< the original data, pad removed (9.4.1.7)
 };
 
+namespace detail {
+
+/// Load a per-type message's fixed part from the start of @p data into
+/// @p fixed. False when @p data is too short for it or the loaded part is
+/// not valid for its type.
+template <typename Fixed>
+[[nodiscard]] auto acf_load_fixed(std::span<uint8_t const> const data, Fixed& fixed) noexcept -> bool
+{
+    if (data.size() < Fixed::LENGTH) {
+        return false;
+    }
+    span_load(fixed, data);
+    return fixed.is_valid();
+}
+
+/// The view of a per-type message from its fixed part and its payload
+/// quadlets as carried, or nothing when the pad is larger than the payload.
+template <typename Fixed>
+[[nodiscard]] auto acf_typed_view(Fixed const& fixed, std::span<uint8_t const> const padded) noexcept
+    -> std::optional<AcfTypedMessageView<Fixed>>
+{
+    size_t const pad = fixed.pad();
+    if (pad > padded.size()) {
+        return std::nullopt;
+    }
+    return AcfTypedMessageView<Fixed>{.fixed = fixed, .padded_payload = padded, .payload = padded.first(padded.size() - pad)};
+}
+
+}  // namespace detail
+
 /// Parse a per-type message at the start of @p data (the message's own
 /// span, as yielded by the walker): the fixed part must load, be valid for
 /// its type, declare a length that covers it and fits @p data, and carry a
 /// pad no larger than its payload.
 template <typename Fixed>
 [[nodiscard]] auto acf_parse_typed(std::span<uint8_t const> const data) noexcept -> std::optional<AcfTypedMessageView<Fixed>>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if (data.size() < Fixed::LENGTH) {
-        return std::nullopt;
-    }
+{
     Fixed fixed{};
-    span_load(fixed, data);
-    if (!fixed.is_valid()) {
+    if (!detail::acf_load_fixed(data, fixed)) {
         return std::nullopt;
     }
     auto const total = fixed.header.msg_length_octets();
     if ((total < Fixed::LENGTH) || (total > data.size())) {
         return std::nullopt;
     }
-    auto const padded = data.subspan(Fixed::LENGTH, total - Fixed::LENGTH);
-    size_t const pad = fixed.pad();
-    if (pad > padded.size()) {
-        return std::nullopt;
-    }
-    return AcfTypedMessageView<Fixed>{.fixed = fixed, .padded_payload = padded, .payload = padded.first(padded.size() - pad)};
+    return detail::acf_typed_view(fixed, data.subspan(Fixed::LENGTH, total - Fixed::LENGTH));
 }
 
 /// Build a per-type message into @p out from @p fixed (type and fields set

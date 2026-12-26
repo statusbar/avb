@@ -36,6 +36,14 @@ static_assert(aaf_bytes_per_sample(AafFormat::int_24bit) == 3);
 static_assert(aaf_bytes_per_sample(AafFormat::int_16bit) == 2);
 static_assert(aaf_bytes_per_sample(AafFormat::user_specified) == 0);
 
+// AAF bit depth against format: only a float stream is bound, to 32 bits
+static_assert(aaf_bit_depth_fits_format(AafFormat::float_32bit, 32));
+static_assert(!aaf_bit_depth_fits_format(AafFormat::float_32bit, 24));
+static_assert(!aaf_bit_depth_fits_format(AafFormat::float_32bit, 0));
+static_assert(aaf_bit_depth_fits_format(AafFormat::int_32bit, 32));
+static_assert(aaf_bit_depth_fits_format(AafFormat::int_24bit, 24));
+static_assert(aaf_bit_depth_fits_format(AafFormat::int_16bit, 20));
+
 // AAF default bit depth
 static_assert(aaf_default_bit_depth(AafFormat::float_32bit) == 32);
 static_assert(aaf_default_bit_depth(AafFormat::int_32bit) == 32);

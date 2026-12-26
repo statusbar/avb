@@ -10,45 +10,45 @@ namespace statusbar::avtp {
 namespace {
 /// The 32-bit timestamp field counts nanoseconds and wraps after this many.
 constexpr int64_t FIELD_WRAP_NS = int64_t{1} << 32;
+
+/// How far @p time_ns is from @p now_ns, either way, by the signed
+/// difference of the two 64-bit values.
+[[nodiscard]] auto distance_ns(uint64_t time_ns, uint64_t now_ns) noexcept -> int64_t
+{
+    int64_t const dist = static_cast<int64_t>(time_ns) - static_cast<int64_t>(now_ns);
+    return dist < 0 ? -dist : dist;
+}
+
+/// Whichever of @p kept and @p other is nearer @p now_ns; @p kept when
+/// they are as near.
+[[nodiscard]] auto nearer_to(uint64_t now_ns, uint64_t kept, uint64_t other) noexcept -> uint64_t
+{
+    return distance_ns(other, now_ns) < distance_ns(kept, now_ns) ? other : kept;
+}
 }  // namespace
 
 auto reconstruct_avtp_timestamp(uint32_t avtp_timestamp, uint64_t gptp_now_ns) noexcept -> uint64_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     // The AVTP timestamp carries the lower 32 bits of the gPTP time in nanoseconds.
     // We reconstruct the full 64-bit value by taking the upper 32 bits from the
     // approximate receive time and the lower 32 bits from the AVTP field.
     //
     // The presentation time is typically slightly ahead of "now" (within a few ms),
     // so we pick the reconstruction closest to gptp_now_ns.
-    uint64_t const upper = gptp_now_ns & 0xFFFF'FFFF'0000'0000ULL;
-    uint64_t const candidate = upper | avtp_timestamp;
+    uint64_t const candidate = (gptp_now_ns & 0xFFFF'FFFF'0000'0000ULL) | avtp_timestamp;
 
     // Check if wrapping the upper bits by +1 or -1 gives a closer result.
     constexpr uint64_t wrap = 0x1'0000'0000ULL;  // 2^32
-
     uint64_t best = candidate;
-    int64_t best_dist = static_cast<int64_t>(candidate) - static_cast<int64_t>(gptp_now_ns);
-    if (best_dist < 0) {
-        best_dist = -best_dist;
-    }
 
     // Try candidate + 2^32 (avtp_timestamp is in the next upper-32-bit epoch)
     if ((candidate + wrap) > candidate) {  // overflow guard
-        int64_t const dist_plus = static_cast<int64_t>(candidate + wrap) - static_cast<int64_t>(gptp_now_ns);
-        int64_t const abs_dist_plus = dist_plus < 0 ? -dist_plus : dist_plus;
-        if (abs_dist_plus < best_dist) {
-            best = candidate + wrap;
-            best_dist = abs_dist_plus;
-        }
+        best = nearer_to(gptp_now_ns, best, candidate + wrap);
     }
 
     // Try candidate - 2^32 (avtp_timestamp is in the previous upper-32-bit epoch)
     if (candidate >= wrap) {
-        int64_t const dist_minus = static_cast<int64_t>(candidate - wrap) - static_cast<int64_t>(gptp_now_ns);
-        int64_t const abs_dist_minus = dist_minus < 0 ? -dist_minus : dist_minus;
-        if (abs_dist_minus < best_dist) {
-            best = candidate - wrap;
-        }
+        best = nearer_to(gptp_now_ns, best, candidate - wrap);
     }
 
     return best;

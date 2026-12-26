@@ -208,6 +208,13 @@ enum class AafSampleRate : uint8_t
         (fmt == AafFormat::int_16bit) || (fmt == AafFormat::user_specified);
 }
 
+/// Whether an AAF stream of @p fmt may declare @p bit_depth. A 32-bit float
+/// stream declares 32 bits; the integer formats are not bound here.
+[[nodiscard]] constexpr auto aaf_bit_depth_fits_format(AafFormat const fmt, uint8_t const bit_depth) noexcept -> bool
+{
+    return (fmt != AafFormat::float_32bit) || (bit_depth == 32);
+}
+
 //
 // AAF PDU - IEEE 1722-2016 Figure 26 (AAF PCM AVTPDU format)
 // Wire format: 24-byte header + variable-length audio payload
@@ -432,7 +439,7 @@ struct AafPdu
 
     /// Check if this is a valid AAF packet
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    {
         // Check subtype
         if (subtype != AvtpSubtype::aaf) {
             return false;
@@ -446,8 +453,7 @@ struct AafPdu
             return false;
         }
         // Check format is valid PCM format
-        auto const fmt = get_format();
-        if (!is_valid_aaf_pcm_format(fmt)) {
+        if (!is_valid_aaf_pcm_format(get_format())) {
             return false;
         }
         // Check channel count
@@ -455,10 +461,7 @@ struct AafPdu
             return false;
         }
         // Check bit_depth for float format
-        if ((fmt == AafFormat::float_32bit) && (get_bit_depth() != 32)) {
-            return false;
-        }
-        return true;
+        return aaf_bit_depth_fits_format(get_format(), get_bit_depth());
     }
 
     // Initialization

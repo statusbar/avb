@@ -175,6 +175,21 @@ auto load_float32(std::span<uint8_t const, 4> const in) noexcept -> float
     return (bps != 0) && (lanes >= (size_t{channels} * samples)) && (octets >= (size_t{channels} * samples * bps));
 }
 
+/// Whether @p octets holds @p channel_count x @p sample_count samples of @p format, with neither count zero
+/// and the format a known one.
+[[nodiscard]] auto frames_fit(
+    size_t const octets, AafFormat const format, uint16_t const channel_count, uint16_t const sample_count) noexcept -> bool
+{
+    if ((channel_count == 0) || (sample_count == 0)) {
+        return false;
+    }
+    size_t const bytes_per_sample = aaf_bytes_per_sample(format);
+    if (bytes_per_sample == 0) {
+        return false;  // Unknown format
+    }
+    return octets >= (static_cast<size_t>(channel_count) * sample_count * bytes_per_sample);
+}
+
 }  // namespace
 
 auto encode_aaf_lanes(
@@ -231,26 +246,13 @@ auto aaf_deserialize_interleaved(
     uint16_t const channel_count,
     uint16_t const sample_count,
     std::span<float> const output) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if ((!frames_fit(payload.size(), format, channel_count, sample_count)) ||
+        (output.size() < (static_cast<size_t>(channel_count) * sample_count))) {
         return 0;
     }
 
     size_t const bytes_per_sample = aaf_bytes_per_sample(format);
-    if (bytes_per_sample == 0) {
-        return 0;  // Unknown format
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * bytes_per_sample;
-    if (payload.size() < required_payload) {
-        return 0;
-    }
-
-    size_t const total_samples = static_cast<size_t>(channel_count) * sample_count;
-    if (output.size() < total_samples) {
-        return 0;
-    }
-
     size_t payload_offset = 0;
     size_t output_idx = 0;
 
@@ -273,29 +275,15 @@ auto aaf_deserialize_planar(
     uint16_t const sample_count,
     std::span<float* const> const channel_buffers,
     size_t const buffer_capacity) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!frames_fit(payload.size(), format, channel_count, sample_count)) {
         return 0;
     }
-
-    if (channel_buffers.size() < channel_count) {
-        return 0;
-    }
-
-    if (buffer_capacity < sample_count) {
+    if ((channel_buffers.size() < channel_count) || (buffer_capacity < sample_count)) {
         return 0;
     }
 
     size_t const bytes_per_sample = aaf_bytes_per_sample(format);
-    if (bytes_per_sample == 0) {
-        return 0;
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * bytes_per_sample;
-    if (payload.size() < required_payload) {
-        return 0;
-    }
-
     size_t payload_offset = 0;
 
     for (uint16_t s = 0; s < sample_count; ++s) {
@@ -315,29 +303,15 @@ auto aaf_deserialize_channel(
     uint16_t const sample_count,
     uint16_t const channel_index,
     std::span<float> const output) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!frames_fit(payload.size(), format, channel_count, sample_count)) {
         return 0;
     }
-
-    if (channel_index >= channel_count) {
-        return 0;
-    }
-
-    if (output.size() < sample_count) {
+    if ((channel_index >= channel_count) || (output.size() < sample_count)) {
         return 0;
     }
 
     size_t const bytes_per_sample = aaf_bytes_per_sample(format);
-    if (bytes_per_sample == 0) {
-        return 0;
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * bytes_per_sample;
-    if (payload.size() < required_payload) {
-        return 0;
-    }
-
     size_t const frame_size = static_cast<size_t>(channel_count) * bytes_per_sample;
 
     for (uint16_t s = 0; s < sample_count; ++s) {
@@ -354,26 +328,13 @@ auto aaf_serialize_interleaved(
     uint16_t const channel_count,
     uint16_t const sample_count,
     std::span<uint8_t> const payload) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if ((!frames_fit(payload.size(), format, channel_count, sample_count)) ||
+        (input.size() < (static_cast<size_t>(channel_count) * sample_count))) {
         return 0;
     }
 
     size_t const bytes_per_sample = aaf_bytes_per_sample(format);
-    if (bytes_per_sample == 0) {
-        return 0;
-    }
-
-    size_t const total_samples = static_cast<size_t>(channel_count) * sample_count;
-    if (input.size() < total_samples) {
-        return 0;
-    }
-
-    size_t const required_payload = total_samples * bytes_per_sample;
-    if (payload.size() < required_payload) {
-        return 0;
-    }
-
     size_t payload_offset = 0;
     size_t input_idx = 0;
 
@@ -396,25 +357,15 @@ auto aaf_serialize_planar(
     uint16_t const channel_count,
     uint16_t const sample_count,
     std::span<uint8_t> const payload) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!frames_fit(payload.size(), format, channel_count, sample_count)) {
         return 0;
     }
-
     if (channel_buffers.size() < channel_count) {
         return 0;
     }
 
     size_t const bytes_per_sample = aaf_bytes_per_sample(format);
-    if (bytes_per_sample == 0) {
-        return 0;
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * bytes_per_sample;
-    if (payload.size() < required_payload) {
-        return 0;
-    }
-
     size_t payload_offset = 0;
 
     for (uint16_t s = 0; s < sample_count; ++s) {

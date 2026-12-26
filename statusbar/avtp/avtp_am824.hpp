@@ -578,9 +578,11 @@ struct Am824Pdu
 
     // Validation
 
-    /// Check if this is a valid AM824 packet
-    [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+  private:
+    /// Check if the stream header is one of an IEC 61883/IIDC stream: the
+    /// subtype, the sv bit and version 0.
+    [[nodiscard]] constexpr auto has_iec_61883_stream_header() const noexcept -> bool
+    {
         // Check subtype
         if (stream_header.subtype != AvtpSubtype::iec_61883_iidc) {
             return false;
@@ -590,7 +592,14 @@ struct Am824Pdu
             return false;
         }
         // Check version
-        if (stream_header.version() != 0) {
+        return stream_header.version() == 0;
+    }
+
+  public:
+    /// Check if this is a valid AM824 packet
+    [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
+    {
+        if (!has_iec_61883_stream_header()) {
             return false;
         }
         // Check FMT

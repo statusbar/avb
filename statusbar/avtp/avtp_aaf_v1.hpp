@@ -287,7 +287,7 @@ struct AafV1Pdu
 
     /// Check if this is a valid AAF version 1 packet
     [[nodiscard]] constexpr auto is_valid() const noexcept -> bool
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    {
         if (subtype != AvtpSubtype::aaf) {
             return false;
         }
@@ -297,17 +297,13 @@ struct AafV1Pdu
         if (version() != 1) {
             return false;
         }
-        auto const fmt = get_format();
-        if (!is_valid_aaf_pcm_format(fmt)) {
+        if (!is_valid_aaf_pcm_format(get_format())) {
             return false;
         }
         if (channels_per_frame() == 0) {
             return false;
         }
-        if ((fmt == AafFormat::float_32bit) && (get_bit_depth() != 32)) {
-            return false;
-        }
-        return true;
+        return aaf_bit_depth_fits_format(get_format(), get_bit_depth());
     }
 
     auto operator<=>(AafV1Pdu const& rhs) const noexcept -> std::strong_ordering = default;

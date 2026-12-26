@@ -15,20 +15,47 @@
 
 namespace statusbar::avtp {
 
+namespace {
+
+/// Whether @p octets holds @p channel_count x @p sample_count AM824 quadlets, with neither count zero.
+[[nodiscard]] auto blocks_fit(size_t octets, uint8_t channel_count, uint8_t sample_count) noexcept -> bool
+{
+    if ((channel_count == 0) || (sample_count == 0)) {
+        return false;
+    }
+    return octets >= (static_cast<size_t>(channel_count) * sample_count * Am824Pdu::BYTES_PER_SAMPLE);
+}
+
+/// The sample that the AM824 quadlet at @p offset of @p payload carries. The quadlet is in network byte order.
+[[nodiscard]] auto load_am824_sample(std::span<uint8_t const> payload, size_t offset) noexcept -> float
+{
+    ieee::quadlet_t q{};
+    span_load(q, payload.subspan(offset, sizeof(q)));
+    uint32_t const quadlet = q.get();
+
+    int32_t const sample = parse_am824_quadlet(quadlet);
+    return am824_sample_to_float(sample);
+}
+
+/// Store @p value as an AM824 quadlet at @p offset of @p payload, in network byte order.
+void store_am824_sample(float value, std::span<uint8_t> payload, size_t offset) noexcept
+{
+    int32_t const sample = float_to_am824_sample(value);
+    uint32_t const quadlet = create_am824_quadlet(sample);
+
+    ieee::quadlet_t const q{quadlet};
+    span_copy(payload.subspan(offset, sizeof(q)), q.span());
+}
+
+}  // namespace
+
 auto am824_deserialize_interleaved(
     std::span<uint8_t const> payload, uint8_t channel_count, uint8_t sample_count, std::span<float> output) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!blocks_fit(payload.size(), channel_count, sample_count)) {
         return 0;
     }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * Am824Pdu::BYTES_PER_SAMPLE;
-    if (payload.size() < required_payload) {
-        return 0;
-    }
-
-    size_t const total_samples = static_cast<size_t>(channel_count) * sample_count;
-    if (output.size() < total_samples) {
+    if (output.size() < (static_cast<size_t>(channel_count) * sample_count)) {
         return 0;
     }
 
@@ -38,14 +65,7 @@ auto am824_deserialize_interleaved(
     // Data blocks are organized as: [ch0_s0, ch1_s0, ..., chN_s0, ch0_s1, ch1_s1, ...]
     for (uint8_t s = 0; s < sample_count; ++s) {
         for (uint8_t ch = 0; ch < channel_count; ++ch) {
-            // Read 4-byte AM824 quadlet in network byte order
-            ieee::quadlet_t q{};
-            span_load(q, payload.subspan(payload_offset, sizeof(q)));
-            uint32_t const quadlet = q.get();
-
-            int32_t const sample = parse_am824_quadlet(quadlet);
-            output[output_idx] = am824_sample_to_float(sample);
-
+            output[output_idx] = load_am824_sample(payload, payload_offset);
             payload_offset += 4;
             ++output_idx;
         }
@@ -60,21 +80,11 @@ auto am824_deserialize_planar(
     uint8_t sample_count,
     std::span<float* const> channel_buffers,
     size_t buffer_capacity) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!blocks_fit(payload.size(), channel_count, sample_count)) {
         return 0;
     }
-
-    if (channel_buffers.size() < channel_count) {
-        return 0;
-    }
-
-    if (buffer_capacity < sample_count) {
-        return 0;
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * Am824Pdu::BYTES_PER_SAMPLE;
-    if (payload.size() < required_payload) {
+    if ((channel_buffers.size() < channel_count) || (buffer_capacity < sample_count)) {
         return 0;
     }
 
@@ -83,14 +93,7 @@ auto am824_deserialize_planar(
     // Data blocks are organized as: [ch0_s0, ch1_s0, ..., chN_s0, ch0_s1, ch1_s1, ...]
     for (uint8_t s = 0; s < sample_count; ++s) {
         for (uint8_t ch = 0; ch < channel_count; ++ch) {
-            // Read 4-byte AM824 quadlet in network byte order
-            ieee::quadlet_t q{};
-            span_load(q, payload.subspan(payload_offset, sizeof(q)));
-            uint32_t const quadlet = q.get();
-
-            int32_t const sample = parse_am824_quadlet(quadlet);
-            channel_buffers[ch][s] = am824_sample_to_float(sample);
-
+            channel_buffers[ch][s] = load_am824_sample(payload, payload_offset);
             payload_offset += 4;
         }
     }
@@ -104,21 +107,11 @@ auto am824_deserialize_channel(
     uint8_t sample_count,
     uint8_t channel_index,
     std::span<float> output) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!blocks_fit(payload.size(), channel_count, sample_count)) {
         return 0;
     }
-
-    if (channel_index >= channel_count) {
-        return 0;
-    }
-
-    if (output.size() < sample_count) {
-        return 0;
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * Am824Pdu::BYTES_PER_SAMPLE;
-    if (payload.size() < required_payload) {
+    if ((channel_index >= channel_count) || (output.size() < sample_count)) {
         return 0;
     }
 
@@ -126,14 +119,7 @@ auto am824_deserialize_channel(
 
     for (uint8_t s = 0; s < sample_count; ++s) {
         size_t const payload_offset = (s * block_size) + (channel_index * Am824Pdu::BYTES_PER_SAMPLE);
-
-        // Read 4-byte AM824 quadlet in network byte order
-        ieee::quadlet_t q{};
-        span_load(q, payload.subspan(payload_offset, sizeof(q)));
-        uint32_t const quadlet = q.get();
-
-        int32_t const sample = parse_am824_quadlet(quadlet);
-        output[s] = am824_sample_to_float(sample);
+        output[s] = load_am824_sample(payload, payload_offset);
     }
 
     return sample_count;
@@ -141,18 +127,11 @@ auto am824_deserialize_channel(
 
 auto am824_serialize_interleaved(
     std::span<float const> input, uint8_t channel_count, uint8_t sample_count, std::span<uint8_t> payload) noexcept -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!blocks_fit(payload.size(), channel_count, sample_count)) {
         return 0;
     }
-
-    size_t const total_samples = static_cast<size_t>(channel_count) * sample_count;
-    if (input.size() < total_samples) {
-        return 0;
-    }
-
-    size_t const required_payload = total_samples * Am824Pdu::BYTES_PER_SAMPLE;
-    if (payload.size() < required_payload) {
+    if (input.size() < (static_cast<size_t>(channel_count) * sample_count)) {
         return 0;
     }
 
@@ -161,13 +140,7 @@ auto am824_serialize_interleaved(
 
     for (uint8_t s = 0; s < sample_count; ++s) {
         for (uint8_t ch = 0; ch < channel_count; ++ch) {
-            int32_t const sample = float_to_am824_sample(input[input_idx]);
-            uint32_t const quadlet = create_am824_quadlet(sample);
-
-            // Write in network byte order
-            ieee::quadlet_t const q{quadlet};
-            span_copy(payload.subspan(payload_offset, sizeof(q)), q.span());
-
+            store_am824_sample(input[input_idx], payload, payload_offset);
             payload_offset += 4;
             ++input_idx;
         }
@@ -179,17 +152,11 @@ auto am824_serialize_interleaved(
 auto am824_serialize_planar(
     std::span<float const* const> channel_buffers, uint8_t channel_count, uint8_t sample_count, std::span<uint8_t> payload) noexcept
     -> size_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if ((channel_count == 0) || (sample_count == 0)) {
+{
+    if (!blocks_fit(payload.size(), channel_count, sample_count)) {
         return 0;
     }
-
     if (channel_buffers.size() < channel_count) {
-        return 0;
-    }
-
-    size_t const required_payload = static_cast<size_t>(channel_count) * sample_count * Am824Pdu::BYTES_PER_SAMPLE;
-    if (payload.size() < required_payload) {
         return 0;
     }
 
@@ -197,13 +164,7 @@ auto am824_serialize_planar(
 
     for (uint8_t s = 0; s < sample_count; ++s) {
         for (uint8_t ch = 0; ch < channel_count; ++ch) {
-            int32_t const sample = float_to_am824_sample(channel_buffers[ch][s]);
-            uint32_t const quadlet = create_am824_quadlet(sample);
-
-            // Write in network byte order
-            ieee::quadlet_t const q{quadlet};
-            span_copy(payload.subspan(payload_offset, sizeof(q)), q.span());
-
+            store_am824_sample(channel_buffers[ch][s], payload, payload_offset);
             payload_offset += 4;
         }
     }
