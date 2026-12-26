@@ -53,20 +53,12 @@ struct ToolConfig
     bool verbose{true};
 };
 
-[[nodiscard]] auto parse_hex_or_decimal_u64(std::string_view s, uint64_t& out) -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if (s.empty()) {
-        return false;
-    }
-    int base = 10;
-    size_t skip = 0;
-    if ((s.size() > 2) && (s[0] == '0') && ((s[1] == 'x') || (s[1] == 'X'))) {
-        base = 16;
-        skip = 2;
-    }
+// Accumulates digits in the given base (10 or 16) into out. False at the
+// first character that is not a digit of that base.
+[[nodiscard]] auto parse_digits(std::string_view digits, int base, uint64_t& out) -> bool
+{
     out = 0;
-    for (size_t i = skip; i < s.size(); ++i) {
-        char const c = s[i];
+    for (char const c : digits) {
         int digit = -1;
         if ((c >= '0') && (c <= '9')) {
             digit = c - '0';
@@ -81,6 +73,17 @@ struct ToolConfig
         out = out * static_cast<uint64_t>(base) + static_cast<uint64_t>(digit);
     }
     return true;
+}
+
+[[nodiscard]] auto parse_hex_or_decimal_u64(std::string_view s, uint64_t& out) -> bool
+{
+    if (s.empty()) {
+        return false;
+    }
+    if ((s.size() > 2) && (s[0] == '0') && ((s[1] == 'x') || (s[1] == 'X'))) {
+        return parse_digits(s.substr(2), 16, out);
+    }
+    return parse_digits(s, 10, out);
 }
 
 auto build_arg_specs(ToolConfig& c) -> args::ArgumentSpecs

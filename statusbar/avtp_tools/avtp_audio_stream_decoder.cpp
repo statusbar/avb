@@ -52,13 +52,23 @@ auto AvtpAudioStreamDecoder::initialize_from_payload(std::span<uint8_t const> pa
     return false;
 }
 
+namespace {
+
+/// Copy an AAF header's format, rate, bit depth and channel count into @p format, with the rate in hertz.
+void read_aaf_format(AvtpAudioFormat& format, avtp::AafPdu const& pdu)
+{
+    format.aaf_format = pdu.get_format();
+    format.aaf_rate = pdu.nsr();
+    format.aaf_bit_depth = pdu.get_bit_depth();
+    format.channel_count = pdu.channels_per_frame();
+    format.sample_rate_hz = avtp::aaf_sample_rate_hz(format.aaf_rate);
+}
+
+}  // namespace
+
 auto AvtpAudioStreamDecoder::initialize_aaf(avtp::AafPdu const& pdu) -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    format_.aaf_format = pdu.get_format();
-    format_.aaf_rate = pdu.nsr();
-    format_.aaf_bit_depth = pdu.get_bit_depth();
-    format_.channel_count = pdu.channels_per_frame();
-    format_.sample_rate_hz = avtp::aaf_sample_rate_hz(format_.aaf_rate);
+{
+    read_aaf_format(format_, pdu);
 
     if ((format_.sample_rate_hz == 0) || (format_.channel_count == 0) || (avtp::aaf_bytes_per_sample(format_.aaf_format) == 0)) {
         if (diagnostic_) {
@@ -150,8 +160,34 @@ auto AvtpAudioStreamDecoder::initialize_am824(avtp::Am824Pdu const& pdu) -> bool
     return true;
 }
 
+namespace {
+
+auto aaf_header_of(std::span<uint8_t const> payload) -> avtp::AafPdu
+{
+    avtp::AafPdu pdu;
+    span_load(pdu, payload.subspan(0, avtp::AafPdu::HEADER_LENGTH));
+    return pdu;
+}
+
+/// The audio octets of an AAF packet: what follows the header, no further than the header's stream_data_length.
+auto aaf_audio_of(avtp::AafPdu const& pdu, std::span<uint8_t const> payload) -> std::span<uint8_t const>
+{
+    auto const raw_audio = payload.subspan(avtp::AafPdu::HEADER_LENGTH);
+    // stream_data_length is authoritative (IEEE 1722-2016 7.3.9 / 5.4): any
+    // Ethernet min-frame padding or extra bytes past it are NOT audio. Trim to it
+    // so the scratch sizing (expected_samples) and aaf_stream_deserialize's own
+    // sample count agree. Without this, a padded or crafted frame whose captured
+    // payload exceeds stream_data_length makes the deserializer report more frames
+    // than the scratch was sized for, and the span handed to the sink reads past
+    // the heap buffer. min() also covers a truncated frame (declared > captured).
+    size_t const valid_bytes = std::min<size_t>(raw_audio.size(), pdu.get_stream_data_length());
+    return raw_audio.first(valid_bytes);
+}
+
+}  // namespace
+
 auto AvtpAudioStreamDecoder::decode_aaf_payload(std::span<uint8_t const> payload, uint64_t gptp_now_ns) -> FeedResult
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     // Format validity is established by initialize_aaf() — it emplaces
     // aaf_ctx_ and rejects a zero channel_count / bytes-per-sample — and
     // feed() only dispatches here when format_.kind == aaf. Re-check
@@ -161,75 +197,52 @@ auto AvtpAudioStreamDecoder::decode_aaf_payload(std::span<uint8_t const> payload
         return FeedResult{.status = FeedStatus::format_error};
     }
 
-    avtp::AafPdu pdu;
-    span_load(pdu, payload.subspan(0, avtp::AafPdu::HEADER_LENGTH));
-    auto const raw_audio = payload.subspan(avtp::AafPdu::HEADER_LENGTH);
-
-    // stream_data_length is authoritative (IEEE 1722-2016 7.3.9 / 5.4): any
-    // Ethernet min-frame padding or extra bytes past it are NOT audio. Trim to it
-    // so the scratch sizing (expected_samples) and aaf_stream_deserialize's own
-    // sample count agree. Without this, a padded or crafted frame whose captured
-    // payload exceeds stream_data_length makes the deserializer report more frames
-    // than the scratch was sized for, and the output span below reads past the
-    // heap buffer. min() also covers a truncated frame (declared > captured).
-    size_t const valid_bytes = std::min<size_t>(raw_audio.size(), pdu.get_stream_data_length());
-    auto const audio = raw_audio.first(valid_bytes);
-
-    size_t const expected_samples = valid_bytes / bytes_per_frame;
-    if (expected_samples == 0) {
+    auto const pdu = aaf_header_of(payload);
+    auto const audio = aaf_audio_of(pdu, payload);
+    if ((audio.size() / bytes_per_frame) == 0) {
         return FeedResult{};
     }
+    return deliver_aaf(pdu, audio, audio.size() / bytes_per_frame, gptp_now_ns);
+}
 
+auto AvtpAudioStreamDecoder::deliver_aaf(
+    avtp::AafPdu const& pdu, std::span<uint8_t const> audio, size_t expected_samples, uint64_t gptp_now_ns) -> FeedResult
+{
     ChannelInterleaver il{scratch_, format_.channel_count};
     il.prepare(expected_samples);
+    DecodedPacket const decoded = run_aaf(pdu, audio, il, gptp_now_ns);
+    if (!decoded.fired) {
+        return FeedResult{.sequence_gap_observed = decoded.gap_seen};
+    }
+    return finish_packet(decoded);
+}
 
-    bool fired = false;
-    size_t got_frames = 0;
-    uint64_t pts_ns = 0;
+auto AvtpAudioStreamDecoder::run_aaf(
+    avtp::AafPdu const& pdu, std::span<uint8_t const> audio, ChannelInterleaver& il, uint64_t gptp_now_ns) -> DecodedPacket
+{
     uint64_t const gaps_before = aaf_ctx_->sequence_gaps;
-
+    DecodedPacket decoded{};
     avtp::aaf_stream_deserialize(
         *aaf_ctx_,
         pdu,
         audio,
         gptp_now_ns,
         [&](uint8_t channel, std::span<float> samples, uint64_t sample_pts_ns, uint64_t /*period*/) {
-            fired = true;
-            got_frames = samples.size();
+            decoded.fired = true;
+            decoded.got_frames = samples.size();
             il.deposit(channel, samples);
             if (channel == 0) {
-                pts_ns = sample_pts_ns;
+                decoded.pts_ns = sample_pts_ns;
             }
         });
-
-    bool const gap_seen = aaf_ctx_->sequence_gaps > gaps_before;
-    if (gap_seen) {
+    decoded.gap_seen = aaf_ctx_->sequence_gaps > gaps_before;
+    if (decoded.gap_seen) {
         ++sequence_gaps_observed_;
         if (diagnostic_) {
             diagnostic_(std::format("gap at AAF packet #{}: +{}", packets_decoded_ + 1, aaf_ctx_->sequence_gaps - gaps_before));
         }
     }
-
-    if (!fired) {
-        return FeedResult{.sequence_gap_observed = gap_seen};
-    }
-
-    if (packets_decoded_ == 0) {
-        first_gptp_pts_ns_ = pts_ns;
-    }
-
-    AvtpAudioSamples const out{
-        .interleaved = std::span<float const>(scratch_.data(), got_frames * format_.channel_count),
-        .frames = got_frames,
-        .gptp_pts_ns = pts_ns,
-    };
-    if (sink_ && (!sink_(out))) {
-        return FeedResult{.status = FeedStatus::sink_error, .sequence_gap_observed = gap_seen};
-    }
-
-    ++packets_decoded_;
-    sample_frames_delivered_ += got_frames;
-    return FeedResult{.sequence_gap_observed = gap_seen, .samples_delivered = true};
+    return decoded;
 }
 
 namespace {

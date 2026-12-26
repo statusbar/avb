@@ -147,6 +147,12 @@ class AvtpAudioStreamDecoder
     /// Run the AM824 deserializer into @p il and account the sequence gap it may show.
     [[nodiscard]] auto run_am824(
         avtp::Am824Pdu const& pdu, std::span<uint8_t const> audio, ChannelInterleaver& il, uint64_t gptp_now_ns) -> DecodedPacket;
+    /// Lay out the scratch for @p expected_samples, decode into it and deliver to the sink.
+    [[nodiscard]] auto deliver_aaf(
+        avtp::AafPdu const& pdu, std::span<uint8_t const> audio, size_t expected_samples, uint64_t gptp_now_ns) -> FeedResult;
+    /// Run the AAF deserializer into @p il and account the sequence gap it may show.
+    [[nodiscard]] auto run_aaf(
+        avtp::AafPdu const& pdu, std::span<uint8_t const> audio, ChannelInterleaver& il, uint64_t gptp_now_ns) -> DecodedPacket;
     /// Hand the interleaved scratch to the sink and count the packet.
     [[nodiscard]] auto finish_packet(DecodedPacket const& decoded) -> FeedResult;
 
