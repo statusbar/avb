@@ -78,25 +78,12 @@ class PortAnnounceReceive
     /// if this Announce introduced a new grandmaster identity (useful
     /// for firing an on_grandmaster_change observer callback).
     auto on_announce(AnnounceMessage const& msg) noexcept -> bool
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    {
         if (state_ == State::Discard) {
             return false;
         }
-        bool const had_previous = latched_.has_value();
-        tsn::ClockIdentity const previous_id = had_previous ? latched_->identity : tsn::ClockIdentity{};
-
-        GrandmasterInfo info{};
-        info.identity = msg.grandmaster_identity;
-        info.clock_quality = msg.grandmaster_clock_quality;
-        info.priority1 = msg.grandmaster_priority1.get();
-        info.priority2 = msg.grandmaster_priority2.get();
-        info.current_utc_offset = static_cast<int16_t>(msg.current_utc_offset.get());
-        info.steps_removed = msg.steps_removed.get();
-        info.time_source = msg.time_source.get();
-        info.source_port_identity = msg.header.source_port_identity;
-        info.log_message_interval = static_cast<int8_t>(msg.header.log_message_interval);
-
-        bool const gm_changed = (!had_previous) || (!(info.identity == previous_id));
+        GrandmasterInfo const info = grandmaster_info_of(msg);
+        bool const gm_changed = is_new_grandmaster(info.identity);
         latched_ = info;
         state_ = State::Latched;
         return gm_changed;
@@ -126,6 +113,29 @@ class PortAnnounceReceive
     }
 
   private:
+    /// The grandmaster information that an Announce carries.
+    [[nodiscard]] static auto grandmaster_info_of(AnnounceMessage const& msg) noexcept -> GrandmasterInfo
+    {
+        return GrandmasterInfo{
+            .identity = msg.grandmaster_identity,
+            .clock_quality = msg.grandmaster_clock_quality,
+            .priority1 = msg.grandmaster_priority1.get(),
+            .priority2 = msg.grandmaster_priority2.get(),
+            .current_utc_offset = static_cast<int16_t>(msg.current_utc_offset.get()),
+            .steps_removed = msg.steps_removed.get(),
+            .time_source = msg.time_source.get(),
+            .source_port_identity = msg.header.source_port_identity,
+            .log_message_interval = static_cast<int8_t>(msg.header.log_message_interval),
+        };
+    }
+
+    /// Whether the given identity is not the grandmaster latched now:
+    /// nothing is latched, or another identity is.
+    [[nodiscard]] auto is_new_grandmaster(tsn::ClockIdentity const& identity) const noexcept -> bool
+    {
+        return (!latched_.has_value()) || (!(identity == latched_->identity));
+    }
+
     State state_{State::Idle};
     std::optional<GrandmasterInfo> latched_{};
 };

@@ -268,19 +268,24 @@ void GptpSlavePort::report_tx_timestamp(uint8_t message_type, uint16_t sequence_
 // Event loop
 // =============================================================
 
+namespace {
+
+/// The deadline when it is set and earlier than `earliest`; `earliest`
+/// otherwise.
+[[nodiscard]] auto earlier_of(TimePoint earliest, std::optional<TimePoint> const& deadline) noexcept -> TimePoint
+{
+    return (deadline.has_value() && (*deadline < earliest)) ? *deadline : earliest;
+}
+
+}  // namespace
+
 auto GptpSlavePort::next_deadline() const noexcept -> TimePoint
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto earliest = TimePoint::max();
-    auto consider = [&](std::optional<TimePoint> const& tp) {
-        if (tp.has_value() && (*tp < earliest)) {
-            earliest = *tp;
-        }
-    };
-    consider(sync_receipt_timeout_);
-    consider(pdelay_interval_timer_);
-    consider(pdelay_receipt_timeout_);
-    consider(announce_receipt_timeout_);
-    return earliest;
+    earliest = earlier_of(earliest, sync_receipt_timeout_);
+    earliest = earlier_of(earliest, pdelay_interval_timer_);
+    earliest = earlier_of(earliest, pdelay_receipt_timeout_);
+    return earlier_of(earliest, announce_receipt_timeout_);
 }
 
 void GptpSlavePort::tick(TimePoint now)
