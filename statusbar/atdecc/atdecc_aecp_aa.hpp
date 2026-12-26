@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory_resource>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -173,6 +174,30 @@ struct AaTlv
 // TLV Parsing (callback-based)
 // ---------------------------------------------------------------------------
 
+/// The Address Access TLV that starts at @p offset of @p tlv_data: its header's fields and a view of its
+/// memory data. Nothing when the header or the memory data runs past the end of @p tlv_data.
+[[nodiscard]] inline auto aa_tlv_at(std::span<uint8_t const> tlv_data, size_t offset) -> std::optional<AaTlv>
+{
+    if ((offset + AaTlvHeader::LENGTH) > tlv_data.size()) {
+        return std::nullopt;
+    }
+
+    AaTlvHeader header{};
+    span_load(header, tlv_data.subspan(offset));
+    auto const data_offset = offset + AaTlvHeader::LENGTH;
+
+    // Validate memory_data fits in remaining buffer
+    if ((data_offset + header.length()) > tlv_data.size()) {
+        return std::nullopt;
+    }
+    return AaTlv{
+        .mode = header.mode(),
+        .length = header.length(),
+        .address = header.address.get(),
+        .memory_data = tlv_data.subspan(data_offset, header.length()),
+    };
+}
+
 /// Parse Address Access TLVs from raw payload following the AecpAaDu header.
 ///
 /// Calls `on_tlv(tlv_index, mode, address, memory_data)` for each valid TLV.
@@ -187,25 +212,14 @@ auto aa_parse_tlvs(uint16_t tlv_count, std::span<uint8_t const> tlv_data, Func c
 {
     size_t offset = 0;
 
-    for (uint16_t i = 0; i < tlv_count; ++i) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if ((offset + AaTlvHeader::LENGTH) > tlv_data.size()) {
+    for (uint16_t i = 0; i < tlv_count; ++i) {
+        auto const tlv = aa_tlv_at(tlv_data, offset);
+        if (!tlv) {
             return failure(make_error_code(AtdeccError::truncated));
         }
-
-        AaTlvHeader header{};
-        span_load(header, tlv_data.subspan(offset));
+        on_tlv(i, tlv->mode, tlv->address, tlv->memory_data);
         offset += AaTlvHeader::LENGTH;
-
-        // Validate memory_data fits in remaining buffer
-        auto const length = header.length();
-        if ((offset + length) > tlv_data.size()) {
-            return failure(make_error_code(AtdeccError::truncated));
-        }
-
-        auto const data = tlv_data.subspan(offset, length);
-        on_tlv(i, header.mode(), header.address.get(), data);
-
-        offset += length;
+        offset += tlv->length;
     }
 
     return success();

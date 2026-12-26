@@ -171,6 +171,33 @@ static void process_aa_tlv_write_duplicate_check(ConversationStats& conv, uint64
     conv.last_write_data.assign(data.begin(), data.end());
 }
 
+/// The first upload session between a controller and a target that is taking writes, or null.
+static auto session_taking_writes(AnalysisState& state, Eui64 controller, Eui64 target) -> UploadSession*
+{
+    for (auto& [skey, session] : state.upload_sessions) {
+        if ((skey.controller != controller) || (skey.target != target)) {
+            continue;
+        }
+        if ((session.phase != UploadPhase::UploadAccepted) && (session.phase != UploadPhase::Transferring)) {
+            continue;
+        }
+        return &session;
+    }
+    return nullptr;
+}
+
+/// Count one write in an upload session; the first write moves the session to its transfer phase.
+static void count_upload_write(UploadSession& session, size_t data_size, uint64_t capture_us)
+{
+    if (session.phase == UploadPhase::UploadAccepted) {
+        session.phase = UploadPhase::Transferring;
+        session.first_write_time_us = capture_us;
+    }
+    session.last_write_time_us = capture_us;
+    session.write_count++;
+    session.bytes_transferred += data_size;
+}
+
 static void process_aa_tlv_write_upload_tracking(
     AnalysisState& state,
     Eui64 controller,
@@ -181,23 +208,12 @@ static void process_aa_tlv_write_upload_tracking(
     uint16_t seq,
     uint64_t capture_us)
 {
-    for (auto& [skey, session] : state.upload_sessions) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if ((skey.controller != controller) || (skey.target != target)) {
-            continue;
-        }
-        if ((session.phase != UploadPhase::UploadAccepted) && (session.phase != UploadPhase::Transferring)) {
-            continue;
-        }
-        if (session.phase == UploadPhase::UploadAccepted) {
-            session.phase = UploadPhase::Transferring;
-            session.first_write_time_us = capture_us;
-        }
-        session.last_write_time_us = capture_us;
-        session.write_count++;
-        session.bytes_transferred += data.size();
-        update_address_tracker(session.write_tracker, address, tlv_len, seq, capture_us, state.capture_start_us, "WRITE");
-        break;
+    auto* const session = session_taking_writes(state, controller, target);
+    if (session == nullptr) {
+        return;
     }
+    count_upload_write(*session, data.size(), capture_us);
+    update_address_tracker(session->write_tracker, address, tlv_len, seq, capture_us, state.capture_start_us, "WRITE");
 }
 
 static void process_aa_tlv_write(

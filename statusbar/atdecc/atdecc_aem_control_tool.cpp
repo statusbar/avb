@@ -46,6 +46,7 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <print>
 #include <span>
 #include <string>
@@ -489,11 +490,30 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
     statusbar::config::default_print_usage(prog, specs, "", examples);
 }
 
-}  // namespace
+/// Take the text of --set into the configuration as the values to set.
+void take_set_values(Config& config, std::string const& set_text)
+{
+    if (!set_text.empty()) {
+        config.do_set = true;
+        config.set_values = parse_values(set_text);
+    }
+}
 
-auto main(int argc, char** argv) -> int
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    Config config;
+/// True when the options a run cannot do without are present; says what is required otherwise.
+auto required_options_present(Config const& config, char const* prog, statusbar::args::ArgumentSpecs const& specs) -> bool
+{
+    if (config.interface_name.empty() || (!config.target_entity_id.is_set()) || (config.do_set && config.set_values.empty())) {
+        std::print(stderr, "Error: --interface and --target-entity-id are required (--set needs values)\n\n");
+        print_usage(prog, specs);
+        return false;
+    }
+    return true;
+}
+
+/// Fill the configuration from the command line. Gives the exit code when the program ends here:
+/// a built-in command was handled, or the command line cannot be run.
+auto configure(int argc, char** argv, Config& config) -> std::optional<int>
+{
     std::string set_text;
     auto specs = build_arg_specs(config, set_text);
 
@@ -501,16 +521,21 @@ auto main(int argc, char** argv) -> int
     if (!cli_result) {
         return statusbar::config::handled_builtin_command(cli_result) ? 0 : 1;
     }
-    if (!set_text.empty()) {
-        config.do_set = true;
-        config.set_values = parse_values(set_text);
-    }
-    if (config.interface_name.empty() || (!config.target_entity_id.is_set()) || (config.do_set && config.set_values.empty())) {
-        std::print(stderr, "Error: --interface and --target-entity-id are required (--set needs values)\n\n");
-        print_usage(argv[0], specs);
-        return EXIT_FAILURE;
-    }
+    take_set_values(config, set_text);
+    return required_options_present(config, argv[0], specs) ? std::nullopt : std::optional<int>{EXIT_FAILURE};
+}
 
+/// Run the handler in a reactor until it stops.
+void run_in_reactor(itc::StopToken& stop, std::unique_ptr<AemControlHandler> handler_ptr)
+{
+    MessageReactor reactor{stop, monotonic_ns, 100};
+    reactor.add(std::move(handler_ptr));
+    reactor.run();
+}
+
+/// Read or set the control the configuration names, and give the program's exit code.
+auto run_control(Config const& config) -> int
+{
     auto& stop = statusbar::itc::install_stop_signal();
     int exit_code = EXIT_SUCCESS;
     auto handler_ptr = std::make_unique<AemControlHandler>(config, stop, exit_code);
@@ -518,10 +543,18 @@ auto main(int argc, char** argv) -> int
         std::print(stderr, "Error: Failed to open raw socket on '{}' (needs root/cap_net_raw)\n", config.interface_name);
         return EXIT_FAILURE;
     }
-
-    MessageReactor reactor{stop, monotonic_ns, 100};
-    reactor.add(std::move(handler_ptr));
-    reactor.run();
-
+    run_in_reactor(stop, std::move(handler_ptr));
     return exit_code;
+}
+
+}  // namespace
+
+auto main(int argc, char** argv) -> int
+{
+    Config config;
+    auto const early_exit = configure(argc, argv, config);
+    if (early_exit) {
+        return *early_exit;
+    }
+    return run_control(config);
 }

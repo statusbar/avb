@@ -70,10 +70,21 @@ namespace {
     }
 }
 
+/// The fewest bytes a descriptor of a type can hold: its table entry, or
+/// just the type and index for a type the table does not know.
+auto descriptor_min_length(uint16_t desc_type) -> size_t
+{
+    size_t min_length = 4;  // Default: just need type and index
+    if ((desc_type < NUM_DESCRIPTOR_TYPES) && (descriptor_min_lengths[desc_type] > 0)) {
+        min_length = descriptor_min_lengths[desc_type];
+    }
+    return min_length;
+}
+
 }  // namespace
 
 auto parse_descriptor(std::span<uint8_t const> desc_data) -> StatusValue<ParsedDescriptor const*>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     // Need at least 4 bytes for descriptor_type and descriptor_index
     if (desc_data.size() < 4) {
         return failure(BufferError::insufficient_data);
@@ -84,12 +95,7 @@ auto parse_descriptor(std::span<uint8_t const> desc_data) -> StatusValue<ParsedD
     uint16_t const desc_type = static_cast<uint16_t>(parsed_descriptor->data.common.descriptor_type);
 
     // Look up minimum length from table
-    size_t min_length = 4;  // Default: just need type and index
-    if ((desc_type < NUM_DESCRIPTOR_TYPES) && (descriptor_min_lengths[desc_type] > 0)) {
-        min_length = descriptor_min_lengths[desc_type];
-    }
-
-    if (desc_data.size() < min_length) {
+    if (desc_data.size() < descriptor_min_length(desc_type)) {
         return failure(BufferError::insufficient_data);
     }
 

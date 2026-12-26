@@ -124,24 +124,14 @@ namespace statusbar::atdecc::aem {
 // Validation helpers
 //
 
-/// Check if `value` is a legal current value for entry `entry_index` of
-/// a linear-family CONTROL descriptor. Returns true iff:
-///   - d.control_value_type matches CONTROL_LINEAR_<T>
-///   - entry_index < d.number_of_values
-///   - minimum <= value <= maximum
-///   - (value - minimum) is a multiple of step (integer types only;
-///     for floating-point T step congruence is not enforced — callers
-///     that need floating-point step snap should do it explicitly)
+namespace detail {
+
+/// True iff minimum <= value <= maximum and, for an integral T with a
+/// non-zero step, (value - minimum) is a multiple of step. Step congruence
+/// is not enforced for floating-point T.
 template <typename T>
-[[nodiscard]] auto validate_linear_current(DescriptorControl const& d, size_t entry_index, T value) noexcept -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto entry = linear_entry<T>(d, entry_index);
-    if (!entry) {
-        return false;
-    }
-    T const lo = entry->minimum();
-    T const hi = entry->maximum();
-    T const step = entry->step();
+[[nodiscard]] auto in_stepped_range(T value, T lo, T hi, T step) noexcept -> bool
+{
     if ((value < lo) || (value > hi)) {
         return false;
     }
@@ -158,6 +148,36 @@ template <typename T>
         }
     }
     return true;
+}
+
+/// Copy `entry` over the `entry_index`-th linear entry of value_details.
+/// The caller has read that entry from the descriptor, so it fits.
+template <typename T>
+void store_linear_entry(DescriptorControl& d, size_t entry_index, LinearValueEntry<T> const& entry) noexcept
+{
+    size_t const entry_size = sizeof(LinearValueEntry<T>);
+    size_t const offset = entry_index * entry_size;
+    std::memcpy(d.value_details.data() + offset, &entry, entry_size);
+}
+
+}  // namespace detail
+
+/// Check if `value` is a legal current value for entry `entry_index` of
+/// a linear-family CONTROL descriptor. Returns true iff:
+///   - d.control_value_type matches CONTROL_LINEAR_<T>
+///   - entry_index < d.number_of_values
+///   - minimum <= value <= maximum
+///   - (value - minimum) is a multiple of step (integer types only;
+///     for floating-point T step congruence is not enforced — callers
+///     that need floating-point step snap should do it explicitly)
+template <typename T>
+[[nodiscard]] auto validate_linear_current(DescriptorControl const& d, size_t entry_index, T value) noexcept -> bool
+{
+    auto entry = linear_entry<T>(d, entry_index);
+    if (!entry) {
+        return false;
+    }
+    return detail::in_stepped_range<T>(value, entry->minimum(), entry->maximum(), entry->step());
 }
 
 /// Check if `value` is one of the legal options of a selector-family
@@ -189,28 +209,12 @@ template <typename T>
 /// across all N entries.
 template <typename T>
 [[nodiscard]] auto validate_array_current(DescriptorControl const& d, T value) -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto view = array_view<T>(d);
     if (!view) {
         return false;
     }
-    T const lo = view->minimum;
-    T const hi = view->maximum;
-    T const step = view->step;
-    if ((value < lo) || (value > hi)) {
-        return false;
-    }
-    if constexpr (std::is_integral_v<T>) {
-        if (step != 0) {
-            using UT = std::make_unsigned_t<T>;
-            UT const delta = static_cast<UT>(value) - static_cast<UT>(lo);
-            UT const ustep = static_cast<UT>(step);
-            if ((delta % ustep) != 0) {
-                return false;
-            }
-        }
-    }
-    return true;
+    return detail::in_stepped_range<T>(value, view->minimum, view->maximum, view->step);
 }
 
 //
@@ -227,7 +231,7 @@ template <typename T>
 [[nodiscard]] auto build_set_control_linear_current(
     DescriptorControl& d, size_t entry_index, T new_value, std::span<uint8_t> out, bool validate = true) noexcept
     -> std::expected<size_t, std::error_code>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     auto entry = linear_entry<T>(d, entry_index);
     if (!entry) {
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
@@ -236,9 +240,7 @@ template <typename T>
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
     entry->set_current(new_value);
-    size_t const entry_size = sizeof(LinearValueEntry<T>);
-    size_t const offset = entry_index * entry_size;
-    std::memcpy(d.value_details.data() + offset, &*entry, entry_size);
+    detail::store_linear_entry<T>(d, entry_index, *entry);
     return build_set_control_payload(d, out);
 }
 

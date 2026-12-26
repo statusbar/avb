@@ -108,10 +108,9 @@ class GetCountersHandler : public net::Pollable
     }
 
     void tick(int64_t now_ns) override
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    {
         controller_.tick(now_ns);
-        bool const discovered = controller_.find_entity(config_.target_entity_id) != nullptr;
-        if (!discovered) {
+        if (controller_.find_entity(config_.target_entity_id) == nullptr) {
             return;
         }
         int64_t const interval_ns = config_.interval_ms * 1'000'000;

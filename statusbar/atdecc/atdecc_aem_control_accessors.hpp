@@ -129,16 +129,14 @@ template <typename T>
     }
 }
 
-}  // namespace detail
-
-/// Read a single linear-family value entry by index. Returns nullopt if
-/// the descriptor's value_type does not match T or if `index >=
-/// number_of_values`. `index == 0` for the common single-value case.
+/// Where linear-family entry `index` starts in value_details. Nullopt if the
+/// descriptor's value_type does not match T, if `index >= number_of_values`,
+/// or if the entry would end past the value_details trailer.
 template <typename T>
-[[nodiscard]] auto linear_entry(DescriptorControl const& d, size_t index) noexcept -> std::optional<LinearValueEntry<T>>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+[[nodiscard]] auto linear_entry_offset(DescriptorControl const& d, size_t index) noexcept -> std::optional<size_t>
+{
     auto const bits = unpack_control_value_type(d.control_value_type.get());
-    if (bits.value_type != detail::linear_value_type_for<T>()) {
+    if (bits.value_type != linear_value_type_for<T>()) {
         return std::nullopt;
     }
     if (index >= d.number_of_values.get()) {
@@ -146,11 +144,23 @@ template <typename T>
     }
     size_t const entry_size = sizeof(LinearValueEntry<T>);
     size_t const offset = index * entry_size;
-    if ((offset + entry_size) > DescriptorControl::MAX_VALUE_DETAILS) {
+    return ((offset + entry_size) > DescriptorControl::MAX_VALUE_DETAILS) ? std::nullopt : std::optional{offset};
+}
+
+}  // namespace detail
+
+/// Read a single linear-family value entry by index. Returns nullopt if
+/// the descriptor's value_type does not match T or if `index >=
+/// number_of_values`. `index == 0` for the common single-value case.
+template <typename T>
+[[nodiscard]] auto linear_entry(DescriptorControl const& d, size_t index) noexcept -> std::optional<LinearValueEntry<T>>
+{
+    auto const offset = detail::linear_entry_offset<T>(d, index);
+    if (!offset) {
         return std::nullopt;
     }
     LinearValueEntry<T> entry{};
-    std::memcpy(&entry, d.value_details.data() + offset, entry_size);
+    std::memcpy(&entry, d.value_details.data() + *offset, sizeof(LinearValueEntry<T>));
     return entry;
 }
 
@@ -370,12 +380,28 @@ template <typename T>
     return std::string_view{base, n};
 }
 
+namespace detail {
+
+/// Write the bytes of `text` and a NUL terminator at the start of
+/// value_details, and zero the bytes after them. The caller has checked
+/// that text.size() + 1 fits.
+inline void store_terminated_text(DescriptorControl& d, std::string_view text) noexcept
+{
+    std::memcpy(d.value_details.data(), text.data(), text.size());
+    d.value_details[text.size()] = 0;
+    for (size_t i = text.size() + 1; i < DescriptorControl::MAX_VALUE_DETAILS; ++i) {
+        d.value_details[i] = 0;
+    }
+}
+
+}  // namespace detail
+
 /// Populate the descriptor as a CONTROL_UTF8 control. Writes the bytes
 /// of `text` followed by a NUL terminator. Returns false if
 /// text.size() + 1 > MAX_VALUE_DETAILS.
 [[nodiscard]] inline auto init_utf8(
     DescriptorControl& d, std::string_view text, bool read_only = false, bool unknown = false) noexcept -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if ((text.size() + 1) > DescriptorControl::MAX_VALUE_DETAILS) {
         return false;
     }
@@ -384,11 +410,7 @@ template <typename T>
     // CONTROL_UTF8's "N" field is 1 per Table 7.11; we still set it so
     // round-tripping through a descriptor table is consistent.
     d.number_of_values = 1;
-    std::memcpy(d.value_details.data(), text.data(), text.size());
-    d.value_details[text.size()] = 0;
-    for (size_t i = text.size() + 1; i < DescriptorControl::MAX_VALUE_DETAILS; ++i) {
-        d.value_details[i] = 0;
-    }
+    detail::store_terminated_text(d, text);
     return true;
 }
 
@@ -515,9 +537,13 @@ inline auto init_vendor(DescriptorControl& d, std::span<uint8_t const> blob, boo
     return h;
 }
 
-/// Read a single current {frequency, magnitude, phase} triple by index.
-[[nodiscard]] inline auto control_bode_plot_point(DescriptorControl const& d, size_t index) noexcept -> std::optional<BodePlotPoint>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+namespace detail {
+
+/// Where Bode plot point `index` starts in value_details. Nullopt if the
+/// descriptor is not CONTROL_BODE_PLOT, if `index >= number_of_values`, or
+/// if the point would end past the value_details trailer.
+[[nodiscard]] inline auto bode_plot_point_offset(DescriptorControl const& d, size_t index) noexcept -> std::optional<size_t>
+{
     auto const bits = unpack_control_value_type(d.control_value_type.get());
     if (bits.value_type != CONTROL_BODE_PLOT) {
         return std::nullopt;
@@ -526,11 +552,20 @@ inline auto init_vendor(DescriptorControl& d, std::span<uint8_t const> blob, boo
         return std::nullopt;
     }
     size_t const offset = sizeof(BodePlotHeader) + (index * sizeof(BodePlotPoint));
-    if ((offset + sizeof(BodePlotPoint)) > DescriptorControl::MAX_VALUE_DETAILS) {
+    return ((offset + sizeof(BodePlotPoint)) > DescriptorControl::MAX_VALUE_DETAILS) ? std::nullopt : std::optional{offset};
+}
+
+}  // namespace detail
+
+/// Read a single current {frequency, magnitude, phase} triple by index.
+[[nodiscard]] inline auto control_bode_plot_point(DescriptorControl const& d, size_t index) noexcept -> std::optional<BodePlotPoint>
+{
+    auto const offset = detail::bode_plot_point_offset(d, index);
+    if (!offset) {
         return std::nullopt;
     }
     BodePlotPoint p{};
-    std::memcpy(&p, d.value_details.data() + offset, sizeof(BodePlotPoint));
+    std::memcpy(&p, d.value_details.data() + *offset, sizeof(BodePlotPoint));
     return p;
 }
 

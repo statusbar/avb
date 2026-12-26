@@ -179,6 +179,44 @@ static void print_conversation_report(ConversationStats const& conv, uint64_t ca
     }
 }
 
+/// Print how long the store took, and the whole upload, once the store has completed.
+static void print_store_times(UploadSession const& session)
+{
+    if ((session.store_complete_time_us > 0) && (session.store_request_time_us > 0)) {
+        double const s = static_cast<double>(session.store_complete_time_us - session.store_request_time_us) / 1e6;
+        std::println("    Store time:          {:.3f}s", s);
+    }
+    if ((session.store_complete_time_us > 0) && (session.upload_start_time_us > 0)) {
+        double const s = static_cast<double>(session.store_complete_time_us - session.upload_start_time_us) / 1e6;
+        std::println("    Total time:          {:.3f}s", s);
+    }
+}
+
+/// Print the summary of an upload that reached its transfer phase.
+static void print_upload_summary(UploadSession const& session)
+{
+    std::println("\n  Upload summary:");
+    std::println("    Upload operation_id: {}", session.upload_operation_id);
+    if (session.write_count > 0) {
+        std::println("    Bytes transferred:   {}", session.bytes_transferred);
+        std::println("    Write commands:      {}", session.write_count);
+        if (session.last_write_time_us > session.first_write_time_us) {
+            double const xfer = static_cast<double>(session.last_write_time_us - session.first_write_time_us) / 1e6;
+            std::println("    Transfer time:       {:.3f}s", xfer);
+            std::println("    Transfer rate:       {:.1f} KiB/s", static_cast<double>(session.bytes_transferred) / 1024.0 / xfer);
+        }
+    }
+    if (session.store_operation_id != 0) {
+        std::println("    Store operation_id:  {}", session.store_operation_id);
+        std::println("    Store type:          {}", operation_type::name(session.store_operation_type));
+    }
+    if (session.status_update_count > 0) {
+        std::println("    Status updates:      {}", session.status_update_count);
+        std::println("    Last progress:       {:.1f}%", static_cast<double>(session.last_percent_complete) / 10.0);
+    }
+    print_store_times(session);
+}
+
 static void print_upload_session_report(UploadSession const& session, size_t index)
 {
     std::println(
@@ -197,35 +235,8 @@ static void print_upload_session_report(UploadSession const& session, size_t ind
         }
     }
 
-    if (session.phase >= UploadPhase::Transferring) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        std::println("\n  Upload summary:");
-        std::println("    Upload operation_id: {}", session.upload_operation_id);
-        if (session.write_count > 0) {
-            std::println("    Bytes transferred:   {}", session.bytes_transferred);
-            std::println("    Write commands:      {}", session.write_count);
-            if (session.last_write_time_us > session.first_write_time_us) {
-                double const xfer = static_cast<double>(session.last_write_time_us - session.first_write_time_us) / 1e6;
-                std::println("    Transfer time:       {:.3f}s", xfer);
-                std::println(
-                    "    Transfer rate:       {:.1f} KiB/s", static_cast<double>(session.bytes_transferred) / 1024.0 / xfer);
-            }
-        }
-        if (session.store_operation_id != 0) {
-            std::println("    Store operation_id:  {}", session.store_operation_id);
-            std::println("    Store type:          {}", operation_type::name(session.store_operation_type));
-        }
-        if (session.status_update_count > 0) {
-            std::println("    Status updates:      {}", session.status_update_count);
-            std::println("    Last progress:       {:.1f}%", static_cast<double>(session.last_percent_complete) / 10.0);
-        }
-        if ((session.store_complete_time_us > 0) && (session.store_request_time_us > 0)) {
-            double const s = static_cast<double>(session.store_complete_time_us - session.store_request_time_us) / 1e6;
-            std::println("    Store time:          {:.3f}s", s);
-        }
-        if ((session.store_complete_time_us > 0) && (session.upload_start_time_us > 0)) {
-            double const s = static_cast<double>(session.store_complete_time_us - session.upload_start_time_us) / 1e6;
-            std::println("    Total time:          {:.3f}s", s);
-        }
+    if (session.phase >= UploadPhase::Transferring) {
+        print_upload_summary(session);
     }
 
     print_address_tracker("WRITE", session.write_tracker);
@@ -274,39 +285,49 @@ static void handle_aa_packet(AnalysisState& state, std::span<uint8_t const> payl
     }
 }
 
-/// Returns true if an AEM memory-object operation packet was processed.
-static auto handle_aem_packet(AnalysisState& state, std::span<uint8_t const> payload, uint64_t capture_us, bool verbose) -> bool
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+/// The AEM PDU at the start of a payload that is long enough to hold one.
+static auto loaded_aem(std::span<uint8_t const> payload) -> AemDu
+{
     AemDu aem{};
     span_load(aem, payload.subspan(0, AemDu::LENGTH));
+    return aem;
+}
 
+/// The operation payload that follows the AEM PDU, when it is there and names a memory object.
+static auto memory_object_operation(std::span<uint8_t const> payload) -> std::optional<aem::AemStartOperationCommandPayload>
+{
     constexpr size_t OP_PAYLOAD_LEN = 8;
     if (payload.size() < (AemDu::LENGTH + OP_PAYLOAD_LEN)) {
-        return false;
+        return std::nullopt;
     }
 
     aem::AemStartOperationCommandPayload op_payload{};
     span_load(op_payload, payload.subspan(AemDu::LENGTH, OP_PAYLOAD_LEN));
     if (op_payload.descriptor_type.get() != DESCRIPTOR_MEMORY_OBJECT) {
-        return false;
+        return std::nullopt;
     }
+    return op_payload;
+}
 
-    uint16_t const desc_index = op_payload.descriptor_index.get();
-    uint16_t const op_id = op_payload.operation_id.get();
-    uint16_t const op_field = op_payload.operation_type.get();
+/// What the upload analysis reads from an operation PDU and its payload.
+static auto operation_fields(AemDu const& aem, aem::AemStartOperationCommandPayload const& op_payload) -> AemOperationFields
+{
+    return {
+        .controller = aem.controller_entity_id,
+        .target = aem.target_entity_id,
+        .desc_index = op_payload.descriptor_index.get(),
+        .seq = aem.sequence_id.get(),
+        .op_id = op_payload.operation_id.get(),
+        .op_type_or_pct = op_payload.operation_type.get(),
+        .status = aem.status(),
+        .is_command = aem.is_command(),
+    };
+}
+
+/// Hand an operation PDU to the upload analysis that its command code and message type select.
+static void analyze_operation(AnalysisState& state, AemDu const& aem, AemOperationFields const& fields, uint64_t capture_us)
+{
     uint16_t const cmd_code = aem.command_code();
-    uint16_t const seq = aem.sequence_id.get();
-
-    AemOperationFields fields{};
-    fields.controller = aem.controller_entity_id;
-    fields.target = aem.target_entity_id;
-    fields.desc_index = desc_index;
-    fields.seq = seq;
-    fields.op_id = op_id;
-    fields.op_type_or_pct = op_field;
-    fields.status = aem.status();
-    fields.is_command = aem.is_command();
-
     if ((cmd_code == AEM_COMMAND_START_OPERATION) && aem.is_command()) {
         process_aem_start_operation_command(state, fields, capture_us);
     } else if ((cmd_code == AEM_COMMAND_START_OPERATION) && aem.is_response()) {
@@ -316,9 +337,21 @@ static auto handle_aem_packet(AnalysisState& state, std::span<uint8_t const> pay
     } else if ((cmd_code == AEM_COMMAND_OPERATION_STATUS) && aem.is_unsolicited()) {
         process_aem_operation_status(state, fields, capture_us);
     }
+}
+
+/// Returns true if an AEM memory-object operation packet was processed.
+static auto handle_aem_packet(AnalysisState& state, std::span<uint8_t const> payload, uint64_t capture_us, bool verbose) -> bool
+{
+    auto const aem = loaded_aem(payload);
+    auto const op_payload = memory_object_operation(payload);
+    if (!op_payload) {
+        return false;
+    }
+    analyze_operation(state, aem, operation_fields(aem, *op_payload), capture_us);
 
     if (verbose) {
-        std::println("  [{:.6f}] AEM {} seq={}", static_cast<double>(capture_us) / 1e6, aem_command_name(cmd_code), seq);
+        uint16_t const seq = aem.sequence_id.get();
+        std::println("  [{:.6f}] AEM {} seq={}", static_cast<double>(capture_us) / 1e6, aem_command_name(aem.command_code()), seq);
     }
     return true;
 }

@@ -339,8 +339,35 @@ class AcmpControllerHandler : public Pollable
     uint16_t listener_uid_;
 };
 
+/// Add the options that name the stream's two ends: the talker and the listener, each with its unique ID.
+void add_stream_end_specs(statusbar::args::ArgumentSpecs& specs, Config& config)
+{
+    specs.add<Eui64>(
+        "talker-entity-id", "Talker Entity ID (EUI-64)", config.talker_entity_id, [&](auto v) { config.talker_entity_id = v; });
+
+    specs.add<int64_t>("talker-uid", "Talker Unique ID (0-65535)", 0, [&](auto v) {
+        if ((v < 0) || (v > 65535)) {
+            std::print(stderr, "Error: Invalid talker unique ID '{}' (must be 0-65535)\n", v);
+            statusbar::throw_or_abort(std::errc::invalid_argument);
+        }
+        config.talker_uid = static_cast<uint16_t>(v);
+    });
+
+    specs.add<Eui64>("listener-entity-id", "Listener Entity ID (EUI-64)", config.listener_entity_id, [&](auto v) {
+        config.listener_entity_id = v;
+    });
+
+    specs.add<int64_t>("listener-uid", "Listener Unique ID (0-65535)", 0, [&](auto v) {
+        if ((v < 0) || (v > 65535)) {
+            std::print(stderr, "Error: Invalid listener unique ID '{}' (must be 0-65535)\n", v);
+            statusbar::throw_or_abort(std::errc::invalid_argument);
+        }
+        config.listener_uid = static_cast<uint16_t>(v);
+    });
+}
+
 auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     statusbar::args::ArgumentSpecs specs;
 
     specs.add_device(
@@ -370,29 +397,7 @@ auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
             }
         });
 
-    specs.add<Eui64>(
-        "talker-entity-id", "Talker Entity ID (EUI-64)", config.talker_entity_id, [&](auto v) { config.talker_entity_id = v; });
-
-    specs.add<int64_t>("talker-uid", "Talker Unique ID (0-65535)", 0, [&](auto v) {
-        if ((v < 0) || (v > 65535)) {
-            std::print(stderr, "Error: Invalid talker unique ID '{}' (must be 0-65535)\n", v);
-            statusbar::throw_or_abort(std::errc::invalid_argument);
-        }
-        config.talker_uid = static_cast<uint16_t>(v);
-    });
-
-    specs.add<Eui64>("listener-entity-id", "Listener Entity ID (EUI-64)", config.listener_entity_id, [&](auto v) {
-        config.listener_entity_id = v;
-    });
-
-    specs.add<int64_t>("listener-uid", "Listener Unique ID (0-65535)", 0, [&](auto v) {
-        if ((v < 0) || (v > 65535)) {
-            std::print(stderr, "Error: Invalid listener unique ID '{}' (must be 0-65535)\n", v);
-            statusbar::throw_or_abort(std::errc::invalid_argument);
-        }
-        config.listener_uid = static_cast<uint16_t>(v);
-    });
-
+    add_stream_end_specs(specs, config);
     return specs;
 }
 
@@ -416,47 +421,76 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
     std::print(stderr, "                      (J. D. Koftinoff Software, Ltd. OUI-36)\n");
 }
 
-}  // namespace
-
-auto main(int argc, char** argv) -> int
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    // Build config and specs with bindings
-    Config config;
-    auto specs = build_arg_specs(config);
-
-    // Parse CLI arguments, handle --completion, --help, --config-load, --config-save, apply bindings
-    auto cli_result = statusbar::config::parse_cli_args(argc, argv, specs, print_usage, "statusbar-acmp-controller");
-    if (!cli_result) {
-        return statusbar::config::handled_builtin_command(cli_result) ? 0 : 1;
-    }
-
-    // Validate required options
+/// True when the options a command cannot do without are present; says which is missing otherwise.
+auto required_options_present(Config const& config, char const* prog, statusbar::args::ArgumentSpecs const& specs) -> bool
+{
     if (config.interface_name.empty()) {
         std::print(stderr, "Error: --interface is required\n\n");
-        print_usage(argv[0], specs);
-        return EXIT_FAILURE;
+        print_usage(prog, specs);
+        return false;
     }
 
     if ((!config.talker_entity_id.is_set()) || (!config.listener_entity_id.is_set())) {
         std::print(stderr, "Error: --talker-entity-id and --listener-entity-id are required\n\n");
-        print_usage(argv[0], specs);
-        return EXIT_FAILURE;
+        print_usage(prog, specs);
+        return false;
     }
+    return true;
+}
 
-    std::print("ACMP Controller Tool\n");
-    std::print("====================\n");
-    std::print("Interface: {}\n", config.interface_name);
-    std::print("Action: {}\n", config.do_connect ? "CONNECT" : "DISCONNECT");
-
-    std::string talker_str, listener_str;
+/// Print the stream's two ends as the banner's last lines.
+void print_stream_ends(Config const& config)
+{
+    std::string talker_str;
+    std::string listener_str;
     format_to(std::back_inserter(talker_str), config.talker_entity_id);
     format_to(std::back_inserter(listener_str), config.listener_entity_id);
     std::print("Talker: {} uid={}\n", talker_str, config.talker_uid);
     std::print("Listener: {} uid={}\n", listener_str, config.listener_uid);
-    std::print("\n");
+}
 
-    // Create handler. The reactor stops as soon as the command completes (or its
-    // overall deadline elapses); exit_code is written by the handler before then.
+/// Print what the tool was asked to do.
+void print_banner(Config const& config)
+{
+    std::print("ACMP Controller Tool\n");
+    std::print("====================\n");
+    std::print("Interface: {}\n", config.interface_name);
+    std::print("Action: {}\n", config.do_connect ? "CONNECT" : "DISCONNECT");
+    print_stream_ends(config);
+    std::print("\n");
+}
+
+/// Print the interface the handler listens on and its MAC address.
+void print_listening(std::string_view interface_name, Eui48 const& mac)
+{
+    std::print("Listening on {} (MAC: ", interface_name);
+    std::string mac_str;
+    format_to(std::back_inserter(mac_str), mac);
+    std::print("{})\n\n", mac_str);
+}
+
+/// Run the handler in a reactor until it stops. False, with the reason printed, when its socket never opened.
+auto run_handler(itc::StopToken& stop, std::string_view interface_name, std::unique_ptr<AcmpControllerHandler> handler_ptr) -> bool
+{
+    if (!handler_ptr->valid()) {
+        std::print(stderr, "Error: Failed to open raw socket on interface '{}'\n", interface_name);
+        std::print(stderr, "       (May require root/sudo or appropriate capabilities)\n");
+        return false;
+    }
+    print_listening(interface_name, handler_ptr->my_mac());
+
+    // Create reactor and run (reactor takes ownership of handler)
+    MessageReactor reactor{stop, monotonic_ns, 100};
+    reactor.add(std::move(handler_ptr));
+    reactor.run();
+    return true;
+}
+
+/// Send the configured command and wait for its end. The reactor stops as soon as the command completes
+/// (or its overall deadline elapses); the handler writes the exit code before then.
+auto run_command(Config const& config) -> int
+{
+    print_banner(config);
     auto& stop = statusbar::itc::install_stop_signal();
     int exit_code = 0;
     auto handler_ptr = std::make_unique<AcmpControllerHandler>(
@@ -469,23 +503,27 @@ auto main(int argc, char** argv) -> int
         config.talker_uid,
         config.listener_entity_id,
         config.listener_uid);
-
-    if (!handler_ptr->valid()) {
-        std::print(stderr, "Error: Failed to open raw socket on interface '{}'\n", config.interface_name);
-        std::print(stderr, "       (May require root/sudo or appropriate capabilities)\n");
+    if (!run_handler(stop, config.interface_name, std::move(handler_ptr))) {
         return EXIT_FAILURE;
     }
-
-    std::print("Listening on {} (MAC: ", config.interface_name);
-    std::string mac_str;
-    format_to(std::back_inserter(mac_str), handler_ptr->my_mac());
-    std::print("{})\n\n", mac_str);
-
-    // Create reactor and run (reactor takes ownership of handler)
-    MessageReactor reactor{stop, monotonic_ns, 100};
-    reactor.add(std::move(handler_ptr));
-
-    reactor.run();
-
     return exit_code;
+}
+
+}  // namespace
+
+auto main(int argc, char** argv) -> int
+{
+    // Build config and specs with bindings
+    Config config;
+    auto specs = build_arg_specs(config);
+
+    // Parse CLI arguments, handle --completion, --help, --config-load, --config-save, apply bindings
+    auto cli_result = statusbar::config::parse_cli_args(argc, argv, specs, print_usage, "statusbar-acmp-controller");
+    if (!cli_result) {
+        return statusbar::config::handled_builtin_command(cli_result) ? 0 : 1;
+    }
+    if (!required_options_present(config, argv[0], specs)) {
+        return EXIT_FAILURE;
+    }
+    return run_command(config);
 }

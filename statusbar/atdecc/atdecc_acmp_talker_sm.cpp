@@ -26,84 +26,83 @@ static void fill_stream_info_and_send(AcmpCommandResponse& resp, TalkerStreamInf
     }
 }
 
-void handle_connect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto& cmd = ctx.rcvd_cmd_resp;
-    auto& resp = ctx.response;
+/// Start the response to the command just received: a copy of the command with the response's message type.
+static void start_response(TalkerContext<>& ctx, uint8_t response_type)
+{
+    ctx.response = ctx.rcvd_cmd_resp;
+    ctx.response.set_message_type(response_type);
+}
 
-    // Initialize response from command
-    resp = cmd;
-    resp.set_message_type(ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE);
+/// Send the response with a status that refuses the command.
+static void send_refusal(TalkerContext<>& ctx, uint8_t status)
+{
+    ctx.response.set_status(status);
+    if (static_cast<bool>(ctx.tx_response)) {
+        ctx.tx_response(ctx.response);
+    }
+}
+
+/// The stream the command names, when it exists and the command's controller may change it.
+/// Otherwise the refusal has been sent and the result is null.
+static auto stream_to_change(TalkerContext<>& ctx) -> TalkerStreamInfoDynamic<>*
+{
+    auto const& cmd = ctx.rcvd_cmd_resp;
 
     // Validate stream exists
     auto* stream = ctx.get_stream(cmd.talker_unique_id.get());
     if (stream == nullptr) {
-        resp.set_status(ACMP_STATUS_TALKER_UNKNOWN_ID);
-        if (static_cast<bool>(ctx.tx_response)) {
-            ctx.tx_response(resp);
-        }
-        return;
+        send_refusal(ctx, ACMP_STATUS_TALKER_UNKNOWN_ID);
+        return nullptr;
     }
 
     // Authorization check
     if (ctx.is_authorized && (!ctx.is_authorized(cmd.controller_entity_id))) {
-        resp.set_status(ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED);
-        if (static_cast<bool>(ctx.tx_response)) {
-            ctx.tx_response(resp);
-        }
+        send_refusal(ctx, ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED);
+        return nullptr;
+    }
+    return stream;
+}
+
+/// Add the command's listener to the stream's connected listeners and give the status to answer with.
+/// A listener that is already connected is a success: the command is idempotent.
+static auto connect_listener(TalkerStreamInfoDynamic<>& stream, AcmpCommandResponse const& cmd) -> uint8_t
+{
+    if (stream.add_listener({.listener_entity_id = cmd.listener_entity_id, .listener_unique_id = cmd.listener_unique_id.get()})) {
+        return ACMP_STATUS_SUCCESS;
+    }
+    // Already at max connections or already connected
+    if (stream.contains_listener(
+            {.listener_entity_id = cmd.listener_entity_id, .listener_unique_id = cmd.listener_unique_id.get()})) {
+        return ACMP_STATUS_SUCCESS;
+    }
+    return ACMP_STATUS_TALKER_NO_STREAM_INDEX;
+}
+
+void handle_connect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
+{
+    start_response(ctx, ACMP_MESSAGE_TYPE_CONNECT_TX_RESPONSE);
+    auto* stream = stream_to_change(ctx);
+    if (stream == nullptr) {
         return;
     }
-
-    // Try to add listener to stream's connected listeners
-    if (!stream->add_listener({.listener_entity_id = cmd.listener_entity_id, .listener_unique_id = cmd.listener_unique_id.get()})) {
-        // Already at max connections or already connected
-        if (stream->contains_listener(
-                {.listener_entity_id = cmd.listener_entity_id, .listener_unique_id = cmd.listener_unique_id.get()})) {
-            // Already connected - success (idempotent)
-            resp.set_status(ACMP_STATUS_SUCCESS);
-        } else {
-            resp.set_status(ACMP_STATUS_TALKER_NO_STREAM_INDEX);
-        }
-    } else {
-        resp.set_status(ACMP_STATUS_SUCCESS);
-    }
-
-    fill_stream_info_and_send(resp, *stream, ctx);
+    ctx.response.set_status(connect_listener(*stream, ctx.rcvd_cmd_resp));
+    fill_stream_info_and_send(ctx.response, *stream, ctx);
 }
 
 void handle_disconnect_tx(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto& cmd = ctx.rcvd_cmd_resp;
-    auto& resp = ctx.response;
-
-    // Initialize response from command
-    resp = cmd;
-    resp.set_message_type(ACMP_MESSAGE_TYPE_DISCONNECT_TX_RESPONSE);
-
-    // Validate stream exists
-    auto* stream = ctx.get_stream(cmd.talker_unique_id.get());
+{
+    start_response(ctx, ACMP_MESSAGE_TYPE_DISCONNECT_TX_RESPONSE);
+    auto* stream = stream_to_change(ctx);
     if (stream == nullptr) {
-        resp.set_status(ACMP_STATUS_TALKER_UNKNOWN_ID);
-        if (static_cast<bool>(ctx.tx_response)) {
-            ctx.tx_response(resp);
-        }
-        return;
-    }
-
-    // Authorization check
-    if (ctx.is_authorized && (!ctx.is_authorized(cmd.controller_entity_id))) {
-        resp.set_status(ACMP_STATUS_CONTROLLER_NOT_AUTHORIZED);
-        if (static_cast<bool>(ctx.tx_response)) {
-            ctx.tx_response(resp);
-        }
         return;
     }
 
     // Remove listener from stream's connected listeners
-    stream->remove_listener({.listener_entity_id = cmd.listener_entity_id, .listener_unique_id = cmd.listener_unique_id.get()});
-    resp.set_status(ACMP_STATUS_SUCCESS);
-
-    fill_stream_info_and_send(resp, *stream, ctx);
+    stream->remove_listener(
+        {.listener_entity_id = ctx.rcvd_cmd_resp.listener_entity_id,
+         .listener_unique_id = ctx.rcvd_cmd_resp.listener_unique_id.get()});
+    ctx.response.set_status(ACMP_STATUS_SUCCESS);
+    fill_stream_info_and_send(ctx.response, *stream, ctx);
 }
 
 void handle_get_tx_state(TalkerContext<>& ctx, sm::TimePoint /*event_time*/)

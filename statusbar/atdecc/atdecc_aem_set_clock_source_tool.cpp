@@ -232,8 +232,19 @@ class SetClockSourceHandler : public net::Pollable
     bool done_{false};
 };
 
+/// Add the options that name the clock domain and the clock source to select in it.
+void add_clock_index_specs(statusbar::args::ArgumentSpecs& specs, Config& config)
+{
+    specs.add<int64_t>("clock-domain-index", "CLOCK_DOMAIN descriptor index (default 0)", 0, [&](auto v) {
+        config.clock_domain_index = static_cast<uint16_t>(v);
+    });
+    specs.add<int64_t>("clock-source-index", "Clock source index to select (SET only)", 0, [&](auto v) {
+        config.clock_source_index = static_cast<uint16_t>(v);
+    });
+}
+
 auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     statusbar::args::ArgumentSpecs specs;
     specs.add_device(
         "interface", "Network interface (e.g., en0, eth0)", "", [&](auto v) { config.interface_name = std::string{v}; });
@@ -242,12 +253,7 @@ auto build_arg_specs(Config& config) -> statusbar::args::ArgumentSpecs
     });
     specs.add<Eui64>(
         "target-entity-id", "Target Entity ID (EUI-64)", config.target_entity_id, [&](auto v) { config.target_entity_id = v; });
-    specs.add<int64_t>("clock-domain-index", "CLOCK_DOMAIN descriptor index (default 0)", 0, [&](auto v) {
-        config.clock_domain_index = static_cast<uint16_t>(v);
-    });
-    specs.add<int64_t>("clock-source-index", "Clock source index to select (SET only)", 0, [&](auto v) {
-        config.clock_source_index = static_cast<uint16_t>(v);
-    });
+    add_clock_index_specs(specs, config);
     return specs;
 }
 
@@ -261,10 +267,32 @@ void print_usage(char const* prog, statusbar::args::ArgumentSpecs const& specs)
     statusbar::config::default_print_usage(prog, specs, "", examples);
 }
 
+/// Run the handler in a reactor until it stops.
+void run_in_reactor(itc::StopToken& stop, std::unique_ptr<SetClockSourceHandler> handler_ptr)
+{
+    MessageReactor reactor{stop, monotonic_ns, 100};
+    reactor.add(std::move(handler_ptr));
+    reactor.run();
+}
+
+/// Send the command the configuration names, wait for its end, and give the program's exit code.
+auto run_command(Config const& config) -> int
+{
+    auto& stop = statusbar::itc::install_stop_signal();
+    int exit_code = 0;
+    auto handler_ptr = std::make_unique<SetClockSourceHandler>(config, stop, exit_code);
+    if (!handler_ptr->valid()) {
+        std::print(stderr, "Error: Failed to open raw socket on '{}' (needs root/cap_net_raw)\n", config.interface_name);
+        return EXIT_FAILURE;
+    }
+    run_in_reactor(stop, std::move(handler_ptr));
+    return exit_code;
+}
+
 }  // namespace
 
 auto main(int argc, char** argv) -> int
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     Config config;
     auto specs = build_arg_specs(config);
 
@@ -278,18 +306,5 @@ auto main(int argc, char** argv) -> int
         print_usage(argv[0], specs);
         return EXIT_FAILURE;
     }
-
-    auto& stop = statusbar::itc::install_stop_signal();
-    int exit_code = 0;
-    auto handler_ptr = std::make_unique<SetClockSourceHandler>(config, stop, exit_code);
-    if (!handler_ptr->valid()) {
-        std::print(stderr, "Error: Failed to open raw socket on '{}' (needs root/cap_net_raw)\n", config.interface_name);
-        return EXIT_FAILURE;
-    }
-
-    MessageReactor reactor{stop, monotonic_ns, 100};
-    reactor.add(std::move(handler_ptr));
-    reactor.run();
-
-    return exit_code;
+    return run_command(config);
 }

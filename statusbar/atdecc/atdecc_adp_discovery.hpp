@@ -56,50 +56,10 @@ class AdpEntityDatabase
   public:
     /// Process an ENTITY_AVAILABLE message
     auto process_available(AdpDu const& adp, ieee::Eui48 const& src_mac, sm::TimePoint now) -> AdpProcessResult
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        auto const entity_id = adp.entity_id;
+    {
         auto const valid_time_seconds = static_cast<int>(adp.valid_time()) * 2;
         auto const expiry = now + std::chrono::seconds(valid_time_seconds);
-
-        // Check if entity already exists
-        for (auto& entry : entities_) {
-            if (entry.valid &&
-                (entry.adpdu.entity_id == entity_id)) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-                bool const index_changed = adp.available_index.get() != entry.last_available_index;
-                entry.adpdu = adp;
-                entry.source_mac = src_mac;
-                entry.last_seen = now;
-                entry.expiry_time = expiry;
-                entry.last_available_index = adp.available_index.get();
-                return index_changed ? AdpProcessResult::Updated : AdpProcessResult::Unchanged;
-            }
-        }
-
-        // Find empty slot
-        for (auto& entry : entities_) {
-            if (!entry.valid) {
-                entry = {
-                    .adpdu = adp,
-                    .source_mac = src_mac,
-                    .last_seen = now,
-                    .expiry_time = expiry,
-                    .last_available_index = adp.available_index.get(),
-                    .valid = true,
-                };
-                return AdpProcessResult::Added;
-            }
-        }
-
-        // Database full - evict oldest entity
-        size_t oldest_idx = 0;
-        auto oldest_time = entities_[0].last_seen;
-        for (size_t i = 1; i < MaxEntities; ++i) {
-            if (entities_[i].valid && (entities_[i].last_seen < oldest_time)) {
-                oldest_idx = i;
-                oldest_time = entities_[i].last_seen;
-            }
-        }
-        entities_[oldest_idx] = {
+        DiscoveredEntity const fresh{
             .adpdu = adp,
             .source_mac = src_mac,
             .last_seen = now,
@@ -107,7 +67,7 @@ class AdpEntityDatabase
             .last_available_index = adp.available_index.get(),
             .valid = true,
         };
-        return AdpProcessResult::Full;
+        return store(fresh);
     }
 
     /// Process an ENTITY_DEPARTING message
@@ -208,6 +168,63 @@ class AdpEntityDatabase
     }
 
   private:
+    /// Put a fresh record where it belongs: over the entity's own record, else in an unused slot,
+    /// else over the record seen longest ago.
+    auto store(DiscoveredEntity const& fresh) -> AdpProcessResult
+    {
+        auto* const known_entry = known(fresh.adpdu.entity_id);
+        if (known_entry != nullptr) {
+            bool const index_changed = fresh.last_available_index != known_entry->last_available_index;
+            *known_entry = fresh;
+            return index_changed ? AdpProcessResult::Updated : AdpProcessResult::Unchanged;
+        }
+        auto* const unused_entry = unused_slot();
+        if (unused_entry != nullptr) {
+            *unused_entry = fresh;
+            return AdpProcessResult::Added;
+        }
+
+        // Database full - evict oldest entity
+        oldest_slot() = fresh;
+        return AdpProcessResult::Full;
+    }
+
+    /// The record held for an entity, or null when the entity is not known.
+    [[nodiscard]] auto known(ieee::Eui64 const& entity_id) -> DiscoveredEntity*
+    {
+        for (auto& entry : entities_) {
+            if (entry.valid && (entry.adpdu.entity_id == entity_id)) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    }
+
+    /// The first slot that holds no entity, or null when every slot is in use.
+    [[nodiscard]] auto unused_slot() -> DiscoveredEntity*
+    {
+        for (auto& entry : entities_) {
+            if (!entry.valid) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    }
+
+    /// The slot to give up when every slot is in use: the entity seen longest ago.
+    [[nodiscard]] auto oldest_slot() -> DiscoveredEntity&
+    {
+        size_t oldest_idx = 0;
+        auto oldest_time = entities_[0].last_seen;
+        for (size_t i = 1; i < MaxEntities; ++i) {
+            if (entities_[i].valid && (entities_[i].last_seen < oldest_time)) {
+                oldest_idx = i;
+                oldest_time = entities_[i].last_seen;
+            }
+        }
+        return entities_[oldest_idx];
+    }
+
     std::array<DiscoveredEntity, MaxEntities> entities_{};
 };
 
