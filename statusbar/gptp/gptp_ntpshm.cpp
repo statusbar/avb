@@ -51,17 +51,30 @@ auto NtpShmReader::operator=(NtpShmReader&& other) noexcept -> NtpShmReader&
     return *this;
 }
 
+namespace {
+
+/// The two timestamps of @p shm as they stand, in nanoseconds. The caller
+/// reads the segment's count before and after to know that they belong to
+/// one sample.
+[[nodiscard]] auto timestamps_of(NtpShmSegment const& shm) noexcept -> NtpShmSample
+{
+    NtpShmSample sample;
+    sample.ptp_ns = static_cast<int64_t>(shm.clock_timestamp_sec) * NS_PER_SEC + shm.clock_timestamp_nsec;
+    sample.local_ns = static_cast<int64_t>(shm.receive_timestamp_sec) * NS_PER_SEC + shm.receive_timestamp_nsec;
+    return sample;
+}
+
+}  // namespace
+
 auto NtpShmReader::read_sample() const noexcept -> StatusValue<NtpShmSample>
 {
-    for (int attempt = 0; attempt < 10; ++attempt) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    for (int attempt = 0; attempt < 10; ++attempt) {
         int const c1 = shm_->count;
         if ((shm_->valid == 0) || ((c1 & 1) != 0)) {
             continue;
         }
 
-        NtpShmSample sample;
-        sample.ptp_ns = static_cast<int64_t>(shm_->clock_timestamp_sec) * NS_PER_SEC + shm_->clock_timestamp_nsec;
-        sample.local_ns = static_cast<int64_t>(shm_->receive_timestamp_sec) * NS_PER_SEC + shm_->receive_timestamp_nsec;
+        NtpShmSample const sample = timestamps_of(*shm_);
 
         int const c2 = shm_->count;
         if ((c2 == c1) && (shm_->valid != 0)) {

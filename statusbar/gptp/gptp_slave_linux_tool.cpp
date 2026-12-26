@@ -28,6 +28,7 @@
 #    include <cstdio>
 #    include <cstdlib>
 #    include <iterator>
+#    include <optional>
 #    include <print>
 #    include <span>
 #    include <string>
@@ -146,52 +147,89 @@ void resolve_config(Config& config)
     config.profile = (config.profile_str == "automotive") ? Profile::AvnuAutomotive : Profile::Standard;
 }
 
-}  // namespace
-
-int main(int argc, char** argv)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    Config cli;
+/// Parse the command line into @p cli and resolve its derived fields. Gives
+/// the exit code when the program ends here: 0 after a built-in command such
+/// as --help, 1 after a bad argument.
+auto parse_command_line(int argc, char** argv, Config& cli) -> std::optional<int>
+{
     auto specs = build_arg_specs(cli);
     auto cli_result = statusbar::config::parse_cli_args(argc, argv, specs, print_usage, "statusbar-gptp-slave");
     if (!cli_result) {
         return statusbar::config::handled_builtin_command(cli_result) ? 0 : 1;
     }
     resolve_config(cli);
+    return std::nullopt;
+}
 
-    install_signal_handlers();
+/// The session's configuration for the command line in @p cli. A holdover
+/// drift above the 32-bit range is held at that range's top, and a negative
+/// fixed error counts as none.
+auto session_config_of(Config const& cli) -> SlaveSessionConfig
+{
+    return SlaveSessionConfig{
+        .interface = cli.interface,
+        .profile = cli.profile,
+        .software_timestamping = cli.software_timestamping,
+        .manual_peer_delay_ns = cli.manual_peer_delay_ns,
+        .phase_jump_threshold_ns = cli.phase_jump_threshold_ns,
+        .servo_kp = cli.servo_kp,
+        .servo_ki = cli.servo_ki,
+        .bridge = !cli.no_bridge,
+        .verbose = cli.verbose,
+        .holdover_drift_ppb = static_cast<uint32_t>(std::min<uint64_t>(cli.holdover_drift_ppb, UINT32_MAX)),
+        .fixed_error_ns = std::max<int64_t>(cli.fixed_error_ns, 0),
+    };
+}
 
-    SlaveSessionConfig sc{};
-    sc.interface = cli.interface;
-    sc.profile = cli.profile;
-    sc.software_timestamping = cli.software_timestamping;
-    sc.manual_peer_delay_ns = cli.manual_peer_delay_ns;
-    sc.phase_jump_threshold_ns = cli.phase_jump_threshold_ns;
-    sc.servo_kp = cli.servo_kp;
-    sc.servo_ki = cli.servo_ki;
-    sc.bridge = !cli.no_bridge;
-    sc.holdover_drift_ppb = static_cast<uint32_t>(std::min<uint64_t>(cli.holdover_drift_ppb, UINT32_MAX));
-    sc.fixed_error_ns = std::max<int64_t>(cli.fixed_error_ns, 0);
-    sc.verbose = cli.verbose;
+/// True when @p fd has input to read within @p timeout_ms.
+auto wait_for_input(int const fd, int const timeout_ms) -> bool
+{
+    struct pollfd pfd{};
+    pfd.fd = fd;
+    pfd.events = POLLIN;
+    int const ready = ::poll(&pfd, 1, timeout_ms);
+    return (ready > 0) && ((pfd.revents & POLLIN) != 0);
+}
 
+/// One turn of the session's loop: wait up to 100 ms for a frame, hand the
+/// session what arrived, then run its timers.
+void serve_session_once(SlaveSession& session)
+{
+    int const fd = session.poll_fds()[0];
+    bool const readable = wait_for_input(fd, /*timeout_ms*/ 100);
+    auto const now = Clock::now();
+    if (readable) {
+        session.dispatch(fd, now);
+    }
+    session.tick(now);
+}
+
+/// Run a session with configuration @p sc until a signal ends it. Returns
+/// the program's exit code: 1 when the session does not start.
+auto run_session(SlaveSessionConfig const& sc) -> int
+{
     SlaveSession session{sc};
     if (!session.start()) {
         return 1;
     }
-
-    while (g_running != 0) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        struct pollfd pfd{};
-        pfd.fd = session.poll_fds()[0];
-        pfd.events = POLLIN;
-        int const ready = ::poll(&pfd, 1, /*timeout_ms*/ 100);
-        auto const now = Clock::now();
-        if ((ready > 0) && ((pfd.revents & POLLIN) != 0)) {
-            session.dispatch(pfd.fd, now);
-        }
-        session.tick(now);
+    while (g_running != 0) {
+        serve_session_once(session);
     }
-
     session.stop();
     return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv)
+{
+    Config cli;
+    auto const exit_code = parse_command_line(argc, argv, cli);
+    if (exit_code.has_value()) {
+        return exit_code.value();
+    }
+    install_signal_handlers();
+    return run_session(session_config_of(cli));
 }
 
 #else

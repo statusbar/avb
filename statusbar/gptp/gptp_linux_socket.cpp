@@ -237,43 +237,77 @@ auto extract_so_timestamping_ns(struct msghdr const& msg, bool prefer_hw) -> int
     return 0;
 }
 
-auto recv_gptp_frame(int sock_fd, std::span<uint8_t> payload_out, int64_t& rx_ns_out, bool prefer_hw) -> ssize_t
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> frame_buf{};
-    uint8_t ctrl_buf[256]{};
+namespace {
 
-    struct iovec iov{};
-    iov.iov_base = frame_buf.data();
-    iov.iov_len = frame_buf.size();
-
+/// A msghdr that reads into @p iov and gathers control messages in @p control.
+[[nodiscard]] auto msghdr_over(struct iovec& iov, std::span<uint8_t> control) -> msghdr
+{
     struct msghdr msg{};
     msg.msg_iov = &iov;
     msg.msg_iovlen = 1;
-    msg.msg_control = ctrl_buf;
-    msg.msg_controllen = sizeof(ctrl_buf);
+    msg.msg_control = control.data();
+    msg.msg_controllen = control.size();
+    return msg;
+}
 
+/// recvmsg() of one frame, again after each EINTR. Returns the frame's
+/// length, or -1 when recvmsg() fails or the frame is shorter than an
+/// Ethernet header.
+[[nodiscard]] auto recv_ethernet_frame(int const sock_fd, struct msghdr& msg) -> ssize_t
+{
     ssize_t n = 0;
     do {
         n = ::recvmsg(sock_fd, &msg, 0);
     } while ((n < 0) && (errno == EINTR));
-
     if (n < 0) {
         return -1;
     }
-
-    auto const frame_len = static_cast<size_t>(n);
-    if (frame_len < ieee::protocols::ETHERNET_HEADER_SIZE) {
+    if (static_cast<size_t>(n) < ieee::protocols::ETHERNET_HEADER_SIZE) {
         return -1;
     }
+    return n;
+}
 
-    rx_ns_out = extract_so_timestamping_ns(msg, prefer_hw);
+/// Receive one frame into @p frame_buf. Returns its length and leaves its
+/// timestamp in @p rx_ns_out, the raw hardware one when @p prefer_hw and the
+/// software one otherwise. Returns -1 and leaves @p rx_ns_out as it was when
+/// no whole Ethernet header arrived.
+[[nodiscard]] auto recv_stamped_frame(int const sock_fd, std::span<uint8_t> frame_buf, int64_t& rx_ns_out, bool const prefer_hw)
+    -> ssize_t
+{
+    uint8_t ctrl_buf[256]{};
+    struct iovec iov{.iov_base = frame_buf.data(), .iov_len = frame_buf.size()};
+    struct msghdr msg = msghdr_over(iov, ctrl_buf);
+    ssize_t const n = recv_ethernet_frame(sock_fd, msg);
+    if (n >= 0) {
+        rx_ns_out = extract_so_timestamping_ns(msg, prefer_hw);
+    }
+    return n;
+}
 
+/// Copy the payload of the @p frame_len octet Ethernet frame in @p frame_buf
+/// to @p payload_out, as much of it as fits. Returns the octets copied.
+[[nodiscard]] auto copy_frame_payload(
+    std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> const& frame_buf, size_t const frame_len, std::span<uint8_t> payload_out)
+    -> ssize_t
+{
     size_t const payload_len = frame_len - ieee::protocols::ETHERNET_HEADER_SIZE;
     auto const payload_in = make_const_span(frame_buf, {.start = ieee::protocols::ETHERNET_HEADER_SIZE, .length = payload_len});
     span_copy(payload_out, payload_in);
     size_t const copy_len = std::min(payload_len, payload_out.size());
-
     return static_cast<ssize_t>(copy_len);
+}
+
+}  // namespace
+
+auto recv_gptp_frame(int sock_fd, std::span<uint8_t> payload_out, int64_t& rx_ns_out, bool prefer_hw) -> ssize_t
+{
+    std::array<uint8_t, net::MAX_ETHERNET_FRAME_SIZE> frame_buf{};
+    ssize_t const n = recv_stamped_frame(sock_fd, frame_buf, rx_ns_out, prefer_hw);
+    if (n < 0) {
+        return -1;
+    }
+    return copy_frame_payload(frame_buf, static_cast<size_t>(n), payload_out);
 }
 
 auto clock_realtime_ns() -> int64_t
