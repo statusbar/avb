@@ -44,7 +44,7 @@ auto LinuxPtpClient::operator=(LinuxPtpClient&& other) noexcept -> LinuxPtpClien
 }
 
 auto LinuxPtpClient::open(std::string_view device_path) noexcept -> Status
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     close();
 
     if (device_path.empty()) {
@@ -53,7 +53,11 @@ auto LinuxPtpClient::open(std::string_view device_path) noexcept -> Status
 
     // Store device path
     device_path_ = std::string(device_path);
+    return open_stored_path();
+}
 
+auto LinuxPtpClient::open_stored_path() noexcept -> Status
+{
     // Open the PTP device read-only
     fd_ = ::open(device_path_.c_str(), O_RDONLY);
     if (fd_ < 0) {

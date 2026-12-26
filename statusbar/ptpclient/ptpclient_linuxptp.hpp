@@ -69,6 +69,10 @@ class LinuxPtpClient final : public PtpClientBase
     [[nodiscard]] auto get_capabilities() const noexcept -> StatusValue<ptp_clock_caps>;
 
   private:
+    /// open() once device_path_ is stored: open that device read-only and
+    /// derive its clock id. On failure device_path_ is cleared again.
+    [[nodiscard]] auto open_stored_path() noexcept -> Status;
+
     int fd_{-1};
     clockid_t clock_id_{-1};
     std::string device_path_;
