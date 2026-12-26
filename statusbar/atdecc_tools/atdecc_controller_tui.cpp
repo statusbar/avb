@@ -688,23 +688,36 @@ void ControllerTuiApp::read_descriptor_again(CommandCompletedEvent const& event)
     pending_actions_.push_back(ControllerAction{.kind = ControllerActionKind::ReadDescriptor, .request = req});
 }
 
-void ControllerTuiApp::open_entity_detail()
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+auto ControllerTuiApp::focused_row() const noexcept -> StreamRow const*
+{
+    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
+        return nullptr;
+    }
     auto const& rows = (focus_ == Focus::Talkers) ? talker_rows_ : listener_rows_;
     size_t const cursor = (focus_ == Focus::Talkers) ? talker_cursor_ : listener_cursor_;
-    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
-        return;
-    }
     if ((cursor >= rows.size()) || (rows[cursor].kind == StreamRowKind::Header)) {
+        return nullptr;
+    }
+    return &rows[cursor];
+}
+
+void ControllerTuiApp::push_entity_action(ControllerActionKind const kind, ieee::Eui64 const& entity_id)
+{
+    StreamRequest req{};
+    req.talker_entity_id = entity_id;
+    pending_actions_.push_back(ControllerAction{.kind = kind, .request = req});
+}
+
+void ControllerTuiApp::open_entity_detail()
+{
+    auto const* const row = focused_row();
+    if (row == nullptr) {
         return;
     }
-    auto const& row = rows[cursor];
-    StreamRequest req{};
-    req.talker_entity_id = row.entity_id;
-    pending_actions_.push_back(ControllerAction{.kind = ControllerActionKind::ReadEntityDescriptors, .request = req});
+    push_entity_action(ControllerActionKind::ReadEntityDescriptors, row->entity_id);
     mode_ = ControllerMode::EntityDetail;
     focus_ = Focus::EntityDetail;
-    set_status(std::format("Loading descriptors for {}...", row.entity_name));
+    set_status(std::format("Loading descriptors for {}...", row->entity_name));
 }
 
 void ControllerTuiApp::set_entity_detail(EntityDetail detail)
@@ -738,39 +751,40 @@ void ControllerTuiApp::identify_current_entity()
 }
 
 void ControllerTuiApp::identify_from_cursor()
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto const& rows = (focus_ == Focus::Talkers) ? talker_rows_ : (focus_ == Focus::Listeners) ? listener_rows_ : talker_rows_;
-    size_t const cursor = (focus_ == Focus::Talkers) ? talker_cursor_ : (focus_ == Focus::Listeners) ? listener_cursor_ : 0;
-    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
+{
+    auto const* const row = focused_row();
+    if (row == nullptr) {
         return;
     }
-    if ((cursor >= rows.size()) || (rows[cursor].kind == StreamRowKind::Header)) {
-        return;
-    }
-    StreamRequest req{};
-    req.talker_entity_id = rows[cursor].entity_id;
-    pending_actions_.push_back(ControllerAction{.kind = ControllerActionKind::IdentifyEntity, .request = req});
+    push_entity_action(ControllerActionKind::IdentifyEntity, row->entity_id);
     set_status("Identify sent");
 }
 
-void ControllerTuiApp::stream_control(bool start)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto const& rows = (focus_ == Focus::Talkers) ? talker_rows_ : (focus_ == Focus::Listeners) ? listener_rows_ : talker_rows_;
-    size_t const cursor = (focus_ == Focus::Talkers) ? talker_cursor_ : (focus_ == Focus::Listeners) ? listener_cursor_ : 0;
-    if ((focus_ != Focus::Talkers) && (focus_ != Focus::Listeners)) {
-        return;
-    }
-    if ((cursor >= rows.size()) || (rows[cursor].kind == StreamRowKind::Header)) {
-        return;
-    }
-    auto const& row = rows[cursor];
+namespace {
+
+/// The request that names one stream row's stream: its entity, its descriptor
+/// type (STREAM_OUTPUT for a talker source, STREAM_INPUT for a listener sink)
+/// and its index.
+auto stream_request_of(StreamRow const& row) -> StreamRequest
+{
     StreamRequest req{};
     req.talker_entity_id = row.entity_id;
     req.desc_type = (row.kind == StreamRowKind::Talker) ? uint16_t{0x0006} : uint16_t{0x0005};  // STREAM_OUTPUT : STREAM_INPUT
     req.desc_index = row.stream_index;
+    return req;
+}
+
+}  // namespace
+
+void ControllerTuiApp::stream_control(bool start)
+{
+    auto const* const row = focused_row();
+    if (row == nullptr) {
+        return;
+    }
     auto const kind = start ? ControllerActionKind::StartStreaming : ControllerActionKind::StopStreaming;
-    pending_actions_.push_back(ControllerAction{.kind = kind, .request = req});
-    set_status(std::format("{} stream {}:{}...", start ? "Starting" : "Stopping", row.entity_name, row.stream_index));
+    pending_actions_.push_back(ControllerAction{.kind = kind, .request = stream_request_of(*row)});
+    set_status(std::format("{} stream {}:{}...", start ? "Starting" : "Stopping", row->entity_name, row->stream_index));
 }
 
 // ---------------------------------------------------------------------------
@@ -1028,62 +1042,63 @@ void ControllerTuiApp::focus_right()
     }
 }
 
-void ControllerTuiApp::begin_connect()
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+auto ControllerTuiApp::talker_row_to_start(std::string_view const what) -> StreamRow const*
+{
     if (focus_ != Focus::Talkers) {
-        set_status("Move to Talker pane (h/Left) to start a connect");
-        return;
+        set_status(std::format("Move to Talker pane (h/Left) to start a {}", what));
+        return nullptr;
     }
     if (talker_rows_.empty() || (talker_cursor_ >= talker_rows_.size())) {
         set_status("No talker sources discovered");
-        return;
+        return nullptr;
     }
     auto const& row = talker_rows_[talker_cursor_];
     if (row.kind != StreamRowKind::Talker) {
         set_status("Move cursor to a talker source row (T)");
+        return nullptr;
+    }
+    return &row;
+}
+
+void ControllerTuiApp::select_listener_for(StreamRow const& talker, ControllerMode const mode)
+{
+    pending_ = StreamRequest{};
+    pending_->talker_entity_id = talker.entity_id;
+    pending_->talker_unique_id = talker.stream_index;
+    mode_ = mode;
+    focus_ = Focus::Listeners;
+}
+
+void ControllerTuiApp::begin_connect()
+{
+    auto const* const row = talker_row_to_start("connect");
+    if (row == nullptr) {
         return;
     }
-    pending_ = StreamRequest{};
-    pending_->talker_entity_id = row.entity_id;
-    pending_->talker_unique_id = row.stream_index;
-    mode_ = ControllerMode::SelectListener;
-    focus_ = Focus::Listeners;
+    select_listener_for(*row, ControllerMode::SelectListener);
     set_status(
-        std::format("Talker {}:{}  — select LISTENER sink and press Enter (Esc to cancel)", row.entity_name, row.stream_index));
+        std::format("Talker {}:{}  — select LISTENER sink and press Enter (Esc to cancel)", row->entity_name, row->stream_index));
 }
 
 void ControllerTuiApp::begin_disconnect()
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     // In the Connections pane, D disconnects the selected connection directly
     if (focus_ == Focus::Connections) {
         disconnect_selected_connection();
         return;
     }
 
-    if (focus_ != Focus::Talkers) {
-        set_status("Move to Talker pane (h/Left) to start a disconnect");
+    auto const* const row = talker_row_to_start("disconnect");
+    if (row == nullptr) {
         return;
     }
-    if (talker_rows_.empty() || (talker_cursor_ >= talker_rows_.size())) {
-        set_status("No talker sources discovered");
-        return;
-    }
-    auto const& row = talker_rows_[talker_cursor_];
-    if (row.kind != StreamRowKind::Talker) {
-        set_status("Move cursor to a talker source row (T)");
-        return;
-    }
-    pending_ = StreamRequest{};
-    pending_->talker_entity_id = row.entity_id;
-    pending_->talker_unique_id = row.stream_index;
-    mode_ = ControllerMode::DisconnectSelectListener;
-    focus_ = Focus::Listeners;
+    select_listener_for(*row, ControllerMode::DisconnectSelectListener);
     set_status(std::format(
-        "Talker {}:{}  — select LISTENER sink to disconnect (Enter, Esc to cancel)", row.entity_name, row.stream_index));
+        "Talker {}:{}  — select LISTENER sink to disconnect (Enter, Esc to cancel)", row->entity_name, row->stream_index));
 }
 
 void ControllerTuiApp::confirm_selection()
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if ((listener_cursor_ >= listener_rows_.size()) || (!pending_.has_value())) {
         return;
     }
@@ -1094,7 +1109,11 @@ void ControllerTuiApp::confirm_selection()
     }
     pending_->listener_entity_id = row.entity_id;
     pending_->listener_unique_id = row.stream_index;
+    submit_pending_selection();
+}
 
+void ControllerTuiApp::submit_pending_selection()
+{
     if (mode_ == ControllerMode::SelectListener) {
         pending_actions_.push_back(ControllerAction{.kind = ControllerActionKind::ConnectStream, .request = *pending_});
         set_status("Connecting...");
@@ -1116,19 +1135,29 @@ void ControllerTuiApp::cancel_selection()
     set_status("Cancelled");
 }
 
-void ControllerTuiApp::disconnect_selected_connection()
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    if (connections_.empty() || (connection_cursor_ >= connections_.size())) {
-        set_status("No connection selected");
-        return;
-    }
-    auto const& c = connections_[connection_cursor_];
+namespace {
+
+/// The request that names both ends of one active connection.
+auto connection_request(ActiveConnection const& c) -> StreamRequest
+{
     StreamRequest req{};
     req.talker_entity_id = c.talker_entity_id;
     req.talker_unique_id = c.talker_unique_id;
     req.listener_entity_id = c.listener_entity_id;
     req.listener_unique_id = c.listener_unique_id;
-    pending_actions_.push_back(ControllerAction{.kind = ControllerActionKind::DisconnectStream, .request = req});
+    return req;
+}
+
+}  // namespace
+
+void ControllerTuiApp::disconnect_selected_connection()
+{
+    if (connections_.empty() || (connection_cursor_ >= connections_.size())) {
+        set_status("No connection selected");
+        return;
+    }
+    pending_actions_.push_back(ControllerAction{
+        .kind = ControllerActionKind::DisconnectStream, .request = connection_request(connections_[connection_cursor_])});
     set_status("Disconnecting...");
 }
 

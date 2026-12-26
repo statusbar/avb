@@ -175,6 +175,17 @@ class ControllerTuiApp
     void begin_connect();
     void begin_disconnect();
     void confirm_selection();
+    /// The talker source row under the cursor, where a connect or a disconnect
+    /// starts. nullptr, with the status line saying why, when the talker pane
+    /// does not have the focus or the cursor is on no talker source; @p what
+    /// names the action in that line.
+    [[nodiscard]] auto talker_row_to_start(std::string_view what) -> StreamRow const*;
+    /// Start a request at @p talker and move to the listener pane in @p mode
+    /// to pick the sink.
+    void select_listener_for(StreamRow const& talker, ControllerMode mode);
+    /// Queue the connect or the disconnect the selection describes and go
+    /// back to the talker pane.
+    void submit_pending_selection();
     void cancel_selection();
     void rebuild_rows(std::span<EntityDisplayInfo const> entities);
     void disconnect_selected_connection();
@@ -185,6 +196,12 @@ class ControllerTuiApp
     void trigger_refresh();
     void open_entity_detail();
     void identify_from_cursor();
+    /// The stream row under the cursor of the talker or the listener pane,
+    /// whichever has the focus. nullptr when neither has it, or the cursor is
+    /// past the rows or on an entity's header row.
+    [[nodiscard]] auto focused_row() const noexcept -> StreamRow const*;
+    /// Queue an action of @p kind that names only an entity.
+    void push_entity_action(ControllerActionKind kind, ieee::Eui64 const& entity_id);
     void identify_current_entity();
     void stream_control(bool start);
     // Text entry: a name or a max transit time typed on the status line
