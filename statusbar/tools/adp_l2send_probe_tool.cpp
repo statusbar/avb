@@ -106,16 +106,21 @@ auto parse_mac(std::string_view s, std::array<uint8_t, 6>& out) -> bool
     return true;
 }
 
-auto build_arg_specs(Config& c) -> statusbar::args::ArgumentSpecs
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    statusbar::args::ArgumentSpecs specs;
-    specs.add_device("interface", "Network interface (e.g. eth0) [required]", "", [&](auto v) { c.interface = std::string{v}; });
+// The options of a sending run: the socket's settings, how many frames and
+// how far apart, and how long each is.
+void add_send_options(statusbar::args::ArgumentSpecs& specs, Config& c)
+{
     specs.add<int>("bypass", "Set PACKET_QDISC_BYPASS (0|1)", c.bypass, [&](auto v) { c.bypass = v; });
     specs.add<int>("bind", "bind() socket to iface first (0|1)", c.bind_sock, [&](auto v) { c.bind_sock = v; });
     specs.add<int>("count", "Frames to send per run", c.count, [&](auto v) { c.count = v; });
     specs.add<int>("interval-ms", "Gap between frames (ms)", c.interval_ms, [&](auto v) { c.interval_ms = v; });
     specs.add<int>("pad", "Pad frame to 60 bytes / runt fix (0|1)", c.pad, [&](auto v) { c.pad = v; });
     specs.add<int>("payload-len", "ADPDU bytes to send (runt test)", c.payload_len, [&](auto v) { c.payload_len = v; });
+}
+
+// The options that say what frame goes out and how the run is reported.
+void add_frame_options(statusbar::args::ArgumentSpecs& specs, Config& c)
+{
     specs.add<std::string>("dest", "Destination MAC aa:bb:.. (default ATDECC mcast)", "", [&](auto v) {
         if ((!v.empty()) && (!parse_mac(v, c.dest))) {
             statusbar::throw_or_abort(std::errc::invalid_argument, "invalid --dest MAC");
@@ -126,6 +131,11 @@ auto build_arg_specs(Config& c) -> statusbar::args::ArgumentSpecs
     });
     specs.add_flag("compare", "Run bypass=0 then bypass=1 back-to-back", [&](auto v) { c.compare = v; });
     specs.add_flag("verbose", "Hexdump the frame", [&](auto v) { c.verbose = v; });
+}
+
+// The options of receiver mode.
+void add_listen_options(statusbar::args::ArgumentSpecs& specs, Config& c)
+{
     specs.add_flag("listen", "RECEIVER mode: raw-capture --ethertype frames", [&](auto v) { c.listen = v; });
     specs.add<int>("listen-secs", "Receiver duration (s)", c.listen_secs, [&](auto v) { c.listen_secs = v; });
     specs.add<std::string>("from", "Count only frames from this src MAC (receiver)", "", [&](auto v) {
@@ -136,6 +146,15 @@ auto build_arg_specs(Config& c) -> statusbar::args::ArgumentSpecs
             c.from_set = true;
         }
     });
+}
+
+auto build_arg_specs(Config& c) -> statusbar::args::ArgumentSpecs
+{
+    statusbar::args::ArgumentSpecs specs;
+    specs.add_device("interface", "Network interface (e.g. eth0) [required]", "", [&](auto v) { c.interface = std::string{v}; });
+    add_send_options(specs, c);
+    add_frame_options(specs, c);
+    add_listen_options(specs, c);
     return specs;
 }
 
@@ -240,66 +259,101 @@ void hexdump(std::span<uint8_t const> b)
     }
 }
 
-// One probe run with a specific bypass setting. Returns 0 on success.
-auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac, bool bypass) -> int
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+// A link-layer address for frames of one EtherType on one interface.
+auto packet_sockaddr(uint16_t const ethertype, int const ifindex) -> sockaddr_ll
+{
+    struct sockaddr_ll addr{};
+    addr.sll_family = AF_PACKET;
+    addr.sll_protocol = htons(ethertype);
+    addr.sll_ifindex = ifindex;
+    return addr;
+}
+
+// The link-layer address a run sends to: --dest on the probed interface.
+auto probe_dest_sockaddr(Config const& cfg, int const ifindex) -> sockaddr_ll
+{
+    struct sockaddr_ll addr = packet_sockaddr(cfg.ethertype, ifindex);
+    addr.sll_halen = ETH_ALEN;
+    std::memcpy(addr.sll_addr, cfg.dest.data(), ETH_ALEN);
+    return addr;
+}
+
+// setsockopt(PACKET_QDISC_BYPASS) — report success and read it back.
+void set_qdisc_bypass(int const fd)
+{
+    int const on = 1;
+    if (::setsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &on, sizeof(on)) < 0) {
+        std::printf("  setsockopt(PACKET_QDISC_BYPASS=1) FAILED errno=%d (%s)\n", errno, std::strerror(errno));
+    } else {
+        int readback = -1;
+        socklen_t len = sizeof(readback);
+        if (::getsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &readback, &len) == 0) {
+            std::printf("  setsockopt(PACKET_QDISC_BYPASS=1) OK; readback=%d\n", readback);
+        } else {
+            std::printf("  setsockopt(PACKET_QDISC_BYPASS=1) OK; readback unavailable (errno=%d)\n", errno);
+        }
+    }
+}
+
+// Start one run: print its heading, open its socket, set PACKET_QDISC_BYPASS
+// when the run wants it, and bind to the destination address when --bind
+// asks. Returns the socket, or -1 when socket() fails, having said so.
+auto open_probe_socket(Config const& cfg, struct sockaddr_ll const& addr, bool const bypass) -> int
+{
     std::printf("\n=== run: PACKET_QDISC_BYPASS=%d bind=%d ===\n", bypass ? 1 : 0, cfg.bind_sock);
 
     int const fd = ::socket(AF_PACKET, SOCK_RAW, htons(cfg.ethertype));
     if (fd < 0) {
         std::printf("  socket(AF_PACKET, SOCK_RAW) FAILED errno=%d (%s) — need CAP_NET_RAW?\n", errno, std::strerror(errno));
-        return 1;
+        return -1;
     }
 
-    // setsockopt(PACKET_QDISC_BYPASS) — report success and read it back.
     if (bypass) {
-        int const on = 1;
-        if (::setsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &on, sizeof(on)) < 0) {
-            std::printf("  setsockopt(PACKET_QDISC_BYPASS=1) FAILED errno=%d (%s)\n", errno, std::strerror(errno));
-        } else {
-            int readback = -1;
-            socklen_t len = sizeof(readback);
-            if (::getsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &readback, &len) == 0) {
-                std::printf("  setsockopt(PACKET_QDISC_BYPASS=1) OK; readback=%d\n", readback);
-            } else {
-                std::printf("  setsockopt(PACKET_QDISC_BYPASS=1) OK; readback unavailable (errno=%d)\n", errno);
-            }
-        }
+        set_qdisc_bypass(fd);
     } else {
         std::printf("  PACKET_QDISC_BYPASS not set (normal qdisc path)\n");
     }
 
-    struct sockaddr_ll addr{};
-    addr.sll_family = AF_PACKET;
-    addr.sll_protocol = htons(cfg.ethertype);
-    addr.sll_ifindex = ifindex;
-    addr.sll_halen = ETH_ALEN;
-    std::memcpy(addr.sll_addr, cfg.dest.data(), ETH_ALEN);
-
     if (cfg.bind_sock != 0) {
-        if (::bind(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0) {
+        if (::bind(fd, reinterpret_cast<struct sockaddr const*>(&addr), sizeof(addr)) < 0) {
             std::printf("  bind() FAILED errno=%d (%s)\n", errno, std::strerror(errno));
         } else {
             std::printf("  bind() OK\n");
         }
     }
+    return fd;
+}
 
-    // Build the frame: 14-byte Ethernet header + ADPDU payload.
-    auto const adpdu = build_adpdu(mac);
-    auto const payload_len = static_cast<size_t>(cfg.payload_len) <= ADPDU_LEN ? static_cast<size_t>(cfg.payload_len) : ADPDU_LEN;
-    std::vector<uint8_t> frame;
-    frame.reserve(ETH_HDR + MIN_ETH_PAYLOAD);
+// The ADPDU octets a run sends: --payload-len, at most a whole ADPDU.
+auto probe_payload_len(Config const& cfg) -> size_t
+{
+    return static_cast<size_t>(cfg.payload_len) <= ADPDU_LEN ? static_cast<size_t>(cfg.payload_len) : ADPDU_LEN;
+}
+
+// Append the 14-byte Ethernet header of a frame from our MAC to --dest.
+void append_ethernet_header(std::vector<uint8_t>& frame, Config const& cfg, std::array<uint8_t, 6> const& mac)
+{
     frame.insert(frame.end(), cfg.dest.begin(), cfg.dest.end());
     frame.insert(frame.end(), mac.begin(), mac.end());
     frame.push_back(static_cast<uint8_t>(cfg.ethertype >> 8));
     frame.push_back(static_cast<uint8_t>(cfg.ethertype & 0xFF));
-    frame.insert(frame.end(), adpdu.begin(), adpdu.begin() + static_cast<long>(payload_len));
+}
 
-    bool const is_runt = frame.size() < MIN_ETH_PAYLOAD;
-    if ((cfg.pad != 0) && is_runt) {
-        frame.resize(MIN_ETH_PAYLOAD, 0);
-        std::printf("  padded runt frame up to %zu bytes\n", frame.size());
-    }
+// Build the frame: 14-byte Ethernet header + the leading octets of the
+// ADPDU, as many as the run sends.
+auto assemble_probe_frame(Config const& cfg, std::array<uint8_t, 6> const& mac, size_t const payload_len) -> std::vector<uint8_t>
+{
+    auto const adpdu = build_adpdu(mac);
+    std::vector<uint8_t> frame;
+    frame.reserve(ETH_HDR + MIN_ETH_PAYLOAD);
+    append_ethernet_header(frame, cfg, mac);
+    frame.insert(frame.end(), adpdu.begin(), adpdu.begin() + static_cast<long>(payload_len));
+    return frame;
+}
+
+// Print the frame's length, and its octets under --verbose.
+void print_frame_summary(Config const& cfg, std::vector<uint8_t> const& frame, size_t const payload_len)
+{
     std::printf(
         "  frame length = %zu bytes (eth_hdr=%zu + payload=%zu) %s\n",
         frame.size(),
@@ -309,69 +363,102 @@ auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac
     if (cfg.verbose) {
         hexdump(frame);
     }
+}
 
-    TxStats const before = sample_tx(cfg.interface);
+// The frame one run sends, padded up to the minimum length when --pad asks,
+// and described on stdout.
+auto build_probe_frame(Config const& cfg, std::array<uint8_t, 6> const& mac) -> std::vector<uint8_t>
+{
+    size_t const payload_len = probe_payload_len(cfg);
+    std::vector<uint8_t> frame = assemble_probe_frame(cfg, mac, payload_len);
+    bool const is_runt = frame.size() < MIN_ETH_PAYLOAD;
+    if ((cfg.pad != 0) && is_runt) {
+        frame.resize(MIN_ETH_PAYLOAD, 0);
+        std::printf("  padded runt frame up to %zu bytes\n", frame.size());
+    }
+    print_frame_summary(cfg, frame, payload_len);
+    return frame;
+}
 
+// How many sendto() calls of one run succeeded and how many failed.
+struct SendCounts
+{
     int ok = 0;
     int fail = 0;
+};
+
+// Send the frame --count times, --interval-ms apart, saying how each
+// sendto() went.
+auto send_burst(Config const& cfg, int const fd, struct sockaddr_ll const& addr, std::vector<uint8_t> const& frame) -> SendCounts
+{
+    SendCounts sent;
     for (int i = 0; i < cfg.count; ++i) {
-        ssize_t const n = ::sendto(fd, frame.data(), frame.size(), 0, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr));
+        ssize_t const n =
+            ::sendto(fd, frame.data(), frame.size(), 0, reinterpret_cast<struct sockaddr const*>(&addr), sizeof(addr));
         if (n < 0) {
-            ++fail;
+            ++sent.fail;
             std::printf("  [%d] sendto FAILED errno=%d (%s)\n", i, errno, std::strerror(errno));
         } else {
-            ++ok;
+            ++sent.ok;
             std::printf("  [%d] sendto OK (%zd bytes)\n", i, n);
         }
         if (((i + 1) < cfg.count) && (cfg.interval_ms > 0)) {
             std::this_thread::sleep_for(std::chrono::milliseconds{cfg.interval_ms});
         }
     }
+    return sent;
+}
 
-    // Give the driver a moment to update counters.
-    std::this_thread::sleep_for(std::chrono::milliseconds{100});
-    TxStats const after = sample_tx(cfg.interface);
-
-    std::printf("  sendto: %d ok, %d failed (of %d)\n", ok, fail, cfg.count);
+// Print what a run's sends came to: the sendto() tally, the driver's
+// counters around the burst, and what the two together say.
+void report_burst(int const count, SendCounts const& sent, TxStats const& before, TxStats const& after)
+{
+    std::printf("  sendto: %d ok, %d failed (of %d)\n", sent.ok, sent.fail, count);
     print_tx_delta(before, after);
     long long const dpkts = ((before.packets < 0) || (after.packets < 0)) ? -1 : (after.packets - before.packets);
-    if ((dpkts >= 0) && (ok > 0)) {
-        if (dpkts >= ok) {
+    if ((dpkts >= 0) && (sent.ok > 0)) {
+        if (dpkts >= sent.ok) {
             std::printf("  => driver counted >= our sends as TX'd. If tcpdump saw nothing, loss is past the counter "
                         "(offload/HW/switch).\n");
         } else {
             std::printf(
-                "  => driver TX'd only %lld of %d accepted frames. The driver is DROPPING after sendto succeeded.\n", dpkts, ok);
+                "  => driver TX'd only %lld of %d accepted frames. The driver is DROPPING after sendto succeeded.\n",
+                dpkts,
+                sent.ok);
         }
     }
+}
 
+// Send a run's burst with the driver's counters sampled before and after,
+// and report the result.
+void send_and_report(Config const& cfg, int const fd, struct sockaddr_ll const& addr, std::vector<uint8_t> const& frame)
+{
+    TxStats const before = sample_tx(cfg.interface);
+    SendCounts const sent = send_burst(cfg, fd, addr, frame);
+    // Give the driver a moment to update counters.
+    std::this_thread::sleep_for(std::chrono::milliseconds{100});
+    TxStats const after = sample_tx(cfg.interface);
+    report_burst(cfg.count, sent, before, after);
+}
+
+// One probe run with a specific bypass setting. Returns 0 on success.
+auto run_probe(Config const& cfg, int ifindex, std::array<uint8_t, 6> const& mac, bool bypass) -> int
+{
+    struct sockaddr_ll const addr = probe_dest_sockaddr(cfg, ifindex);
+    int const fd = open_probe_socket(cfg, addr, bypass);
+    if (fd < 0) {
+        return 1;
+    }
+    send_and_report(cfg, fd, addr, build_probe_frame(cfg, mac));
     ::close(fd);
     return 0;
 }
 
-// Receiver: raw-capture frames of cfg.ethertype on the iface for listen_secs,
-// counting how many came from cfg.from (if set). Run on a host on the same
-// switch as the sender to confirm whether the sender's frames hit the wire.
-auto run_listen(Config const& cfg, int ifindex) -> int
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    int const fd = ::socket(AF_PACKET, SOCK_RAW, htons(cfg.ethertype));
-    if (fd < 0) {
-        std::printf("  socket() FAILED errno=%d (%s) — need CAP_NET_RAW?\n", errno, std::strerror(errno));
-        return 1;
-    }
-
-    struct sockaddr_ll addr{};
-    addr.sll_family = AF_PACKET;
-    addr.sll_protocol = htons(cfg.ethertype);
-    addr.sll_ifindex = ifindex;
-    if (::bind(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0) {
-        std::printf("  bind() FAILED errno=%d (%s)\n", errno, std::strerror(errno));
-        ::close(fd);
-        return 1;
-    }
-
-    // Go promiscuous so the NIC delivers multicast/other frames (ADP is sent to
-    // a multicast MAC; without this the hardware filter drops it before us).
+// Go promiscuous so the NIC delivers multicast/other frames (ADP is sent to
+// a multicast MAC; without this the hardware filter drops it before us), and
+// give recv() a 1 s timeout.
+void configure_listen_socket(int const fd, int const ifindex)
+{
     struct packet_mreq mreq{};
     mreq.mr_ifindex = ifindex;
     mreq.mr_type = PACKET_MR_PROMISC;
@@ -381,7 +468,32 @@ auto run_listen(Config const& cfg, int ifindex) -> int
 
     timeval tv{.tv_sec = 1, .tv_usec = 0};
     (void)::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+}
 
+// Open the receiver's socket: bound to the interface, promiscuous, with a
+// receive timeout. Returns it, or -1 when socket() or bind() fails, having
+// said so.
+auto open_listen_socket(Config const& cfg, int const ifindex) -> int
+{
+    int const fd = ::socket(AF_PACKET, SOCK_RAW, htons(cfg.ethertype));
+    if (fd < 0) {
+        std::printf("  socket() FAILED errno=%d (%s) — need CAP_NET_RAW?\n", errno, std::strerror(errno));
+        return -1;
+    }
+
+    struct sockaddr_ll const addr = packet_sockaddr(cfg.ethertype, ifindex);
+    if (::bind(fd, reinterpret_cast<struct sockaddr const*>(&addr), sizeof(addr)) < 0) {
+        std::printf("  bind() FAILED errno=%d (%s)\n", errno, std::strerror(errno));
+        ::close(fd);
+        return -1;
+    }
+    configure_listen_socket(fd, ifindex);
+    return fd;
+}
+
+// Print the receiver's heading.
+void print_listen_heading(Config const& cfg)
+{
     std::printf("\n=== LISTEN on %s for %ds (ethertype 0x%04x)", cfg.interface.c_str(), cfg.listen_secs, cfg.ethertype);
     if (cfg.from_set) {
         std::printf(
@@ -394,20 +506,31 @@ auto run_listen(Config const& cfg, int ifindex) -> int
             cfg.from[5]);
     }
     std::printf(" ===\n");
+}
 
-    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{cfg.listen_secs};
-    std::array<uint8_t, 2048> buf{};
+// How many frames the receiver saw, and how many of them from --from.
+struct ListenCounts
+{
     long total = 0;
     long from_match = 0;
+};
+
+// Receive for --listen-secs, counting the frames and printing those from
+// --from (all of them under --verbose).
+auto count_frames(Config const& cfg, int const fd) -> ListenCounts
+{
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{cfg.listen_secs};
+    std::array<uint8_t, 2048> buf{};
+    ListenCounts counts;
     while (std::chrono::steady_clock::now() < deadline) {
         ssize_t const n = ::recv(fd, buf.data(), buf.size(), 0);
         if (n < 14) {
             continue;  // timeout or runt
         }
-        ++total;
+        ++counts.total;
         bool const match = cfg.from_set && (std::memcmp(&buf[6], cfg.from.data(), 6) == 0);
         if (match) {
-            ++from_match;
+            ++counts.from_match;
         }
         if (cfg.verbose || match) {
             std::printf(
@@ -422,16 +545,35 @@ auto run_listen(Config const& cfg, int ifindex) -> int
                 match ? "  <== from target" : "");
         }
     }
+    return counts;
+}
 
-    std::printf("  received %ld frames of ethertype 0x%04x", total, cfg.ethertype);
+// Print the receiver's totals and, with --from, whether the sender's frames
+// reached the wire.
+void print_listen_result(Config const& cfg, ListenCounts const& counts)
+{
+    std::printf("  received %ld frames of ethertype 0x%04x", counts.total, cfg.ethertype);
     if (cfg.from_set) {
         std::printf(
             "; %ld from target MAC %s\n",
-            from_match,
-            from_match > 0 ? "(sender's frames REACH the wire)" : "(none — sender's frames did NOT reach the wire)");
+            counts.from_match,
+            counts.from_match > 0 ? "(sender's frames REACH the wire)" : "(none — sender's frames did NOT reach the wire)");
     } else {
         std::printf("\n");
     }
+}
+
+// Receiver: raw-capture frames of cfg.ethertype on the iface for listen_secs,
+// counting how many came from cfg.from (if set). Run on a host on the same
+// switch as the sender to confirm whether the sender's frames hit the wire.
+auto run_listen(Config const& cfg, int ifindex) -> int
+{
+    int const fd = open_listen_socket(cfg, ifindex);
+    if (fd < 0) {
+        return 1;
+    }
+    print_listen_heading(cfg);
+    print_listen_result(cfg, count_frames(cfg, fd));
     ::close(fd);
     return 0;
 }
