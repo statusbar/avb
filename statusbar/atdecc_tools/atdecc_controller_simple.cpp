@@ -97,44 +97,54 @@ auto ControllerSimple::advertises_identify_control(ieee::Eui64 const& id) const 
     return (entity != nullptr) && entity->adpdu.has_entity_capability(entity_capabilities::AEM_IDENTIFY_CONTROL_INDEX_VALID);
 }
 
+auto ControllerSimple::name_or_id(ieee::Eui64 const& id) const -> std::string
+{
+    auto const* const rec = find_entity(id);
+    return ((rec != nullptr) && (!rec->name.empty())) ? rec->name : std::string{ieee::to_string(id).view()};
+}
+
+void ControllerSimple::fill_from_record(EntityDisplayInfo& info, EntityRecord const* const rec, atdecc::AdpDu const& adp)
+{
+    info.name = ((rec != nullptr) && (!rec->name.empty())) ? rec->name : std::string{ieee::to_string(info.entity_id).view()};
+    // Prefer the actual counts from the entity's CONFIGURATION descriptor
+    // (descriptor_counts table). Fall back to the ADPDU's upper bounds
+    // until that has been read.
+    if ((rec != nullptr) && rec->descriptor_counts.has_value()) {
+        info.talker_stream_sources = rec->descriptor_counts->stream_outputs;
+        info.listener_stream_sinks = rec->descriptor_counts->stream_inputs;
+    } else {
+        info.talker_stream_sources = adp.talker_stream_sources.get();
+        info.listener_stream_sinks = adp.listener_stream_sinks.get();
+    }
+
+    // Populate per-stream format/name strings from the cache.
+    if (rec != nullptr) {
+        info.talker_stream_formats = rec->talker_formats;
+        info.listener_stream_formats = rec->listener_formats;
+        info.talker_stream_names = rec->talker_stream_names;
+        info.listener_stream_names = rec->listener_stream_names;
+    }
+}
+
+auto ControllerSimple::display_info_of(ieee::Eui64 const& id, atdecc::AdpDu const& adp) const -> EntityDisplayInfo
+{
+    EntityDisplayInfo info{};
+    info.entity_id = id;
+    info.has_talker = adp.has_talker_capability(talker_capabilities::IMPLEMENTED);
+    info.has_listener = adp.has_listener_capability(listener_capabilities::IMPLEMENTED);
+    fill_from_record(info, find_entity(id), adp);
+    return info;
+}
+
 auto ControllerSimple::get_display_entities() -> std::vector<EntityDisplayInfo>
 {
     std::vector<EntityDisplayInfo> result;
     result.reserve(known_entity_ids_.size());
-    for (auto const& id : known_entity_ids_) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
+    for (auto const& id : known_entity_ids_) {
         auto const* entity = service_->find_entity(id);
-        if (entity == nullptr) {
-            continue;
+        if (entity != nullptr) {
+            result.push_back(display_info_of(id, entity->adpdu));
         }
-        auto const& adp = entity->adpdu;
-        EntityDisplayInfo info{};
-        info.entity_id = id;
-
-        auto const* const rec = find_entity(id);
-        info.name = ((rec != nullptr) && (!rec->name.empty())) ? rec->name : std::string{ieee::to_string(id).view()};
-
-        info.has_talker = adp.has_talker_capability(talker_capabilities::IMPLEMENTED);
-        info.has_listener = adp.has_listener_capability(listener_capabilities::IMPLEMENTED);
-        // Prefer the actual counts from the entity's CONFIGURATION descriptor
-        // (descriptor_counts table). Fall back to the ADPDU's upper bounds
-        // until that has been read.
-        if ((rec != nullptr) && rec->descriptor_counts.has_value()) {
-            info.talker_stream_sources = rec->descriptor_counts->stream_outputs;
-            info.listener_stream_sinks = rec->descriptor_counts->stream_inputs;
-        } else {
-            info.talker_stream_sources = adp.talker_stream_sources.get();
-            info.listener_stream_sinks = adp.listener_stream_sinks.get();
-        }
-
-        // Populate per-stream format/name strings from the cache.
-        if (rec != nullptr) {
-            info.talker_stream_formats = rec->talker_formats;
-            info.listener_stream_formats = rec->listener_formats;
-            info.talker_stream_names = rec->talker_stream_names;
-            info.listener_stream_names = rec->listener_stream_names;
-        }
-
-        result.push_back(std::move(info));
     }
     return result;
 }
@@ -557,108 +567,178 @@ void ControllerSimple::EntityDetailBuilder::receive(
     }
 }
 
-auto ControllerSimple::EntityDetailBuilder::build() const -> EntityDetail
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    EntityDetail detail{};
-    detail.entity_id = entity_id;
+namespace {
 
-    // Entity section
+/// The descriptors of one type an EntityDetail is built from, each with its index.
+using IndexedDescriptors = std::vector<std::pair<uint16_t, std::vector<uint8_t>>>;
+
+/// The lines that say who an entity is: its name, its entity ID and its model
+/// ID. The detail takes its name from the descriptor.
+void append_entity_identity(EntityDetail& detail, DescriptorEntity const& desc)
+{
+    detail.name = std::string{desc.entity_name.as_string_view()};
+    detail.lines.push_back({.text = std::format("  Name: {}", desc.entity_name.as_string_view()), .bold = false});
+    detail.lines.push_back({.text = std::format("  Entity ID: {}", ieee::to_string(desc.entity_id).view()), .bold = false});
+    detail.lines.push_back({.text = std::format("  Model ID: {}", ieee::to_string(desc.entity_model_id).view()), .bold = false});
+}
+
+/// The lines that say what an entity runs and carries: its firmware, its
+/// serial number and its stream counts.
+void append_entity_product(EntityDetail& detail, DescriptorEntity const& desc)
+{
+    detail.lines.push_back({.text = std::format("  Firmware: {}", desc.firmware_version.as_string_view()), .bold = false});
+    detail.lines.push_back({.text = std::format("  Serial: {}", desc.serial_number.as_string_view()), .bold = false});
+    detail.lines.push_back(
+        {.text = std::format("  Streams: {} out, {} in", desc.talker_stream_sources.get(), desc.listener_stream_sinks.get()),
+         .bold = false});
+}
+
+/// The Entity section, which starts a detail: its entity ID, its name and the
+/// ENTITY descriptor's lines, or the ID alone when the descriptor was not received.
+void append_entity_section(EntityDetail& detail, ieee::Eui64 const& entity_id, std::vector<uint8_t> const& entity_desc_data)
+{
+    detail.entity_id = entity_id;
     detail.lines.push_back({.text = "Entity", .bold = true});
     if (entity_desc_data.size() >= DescriptorEntity::LENGTH) {
         DescriptorEntity desc{};
         span_load(desc, make_const_span(entity_desc_data));
-        detail.name = std::string{desc.entity_name.as_string_view()};
-        detail.lines.push_back({.text = std::format("  Name: {}", desc.entity_name.as_string_view()), .bold = false});
-        detail.lines.push_back({.text = std::format("  Entity ID: {}", ieee::to_string(desc.entity_id).view()), .bold = false});
-        detail.lines.push_back(
-            {.text = std::format("  Model ID: {}", ieee::to_string(desc.entity_model_id).view()), .bold = false});
-        detail.lines.push_back({.text = std::format("  Firmware: {}", desc.firmware_version.as_string_view()), .bold = false});
-        detail.lines.push_back({.text = std::format("  Serial: {}", desc.serial_number.as_string_view()), .bold = false});
-        detail.lines.push_back(
-            {.text = std::format("  Streams: {} out, {} in", desc.talker_stream_sources.get(), desc.listener_stream_sinks.get()),
-             .bold = false});
+        append_entity_identity(detail, desc);
+        append_entity_product(detail, desc);
     } else {
         detail.name = std::string{ieee::to_string(entity_id).view()};
         detail.lines.push_back({.text = std::format("  Entity ID: {}", ieee::to_string(entity_id).view()), .bold = false});
         detail.lines.push_back({.text = "  (descriptor not received)", .bold = false});
     }
+}
 
-    // AVB Interface section
-    if (avb_iface_data.size() >= DescriptorAvbInterface::MINIMUM_LENGTH) {
-        // span_load_padded is safe for both 2013 (98 byte) and 2016+
-        // (102 byte) payloads; plain span_load would memcpy sizeof(T)
-        // and read past a shorter wire payload.
-        DescriptorAvbInterface avb{};
-        span_load_padded(avb, make_const_span(avb_iface_data));
-        detail.lines.push_back({.text = "AVB Interface", .bold = true});
-        detail.lines.push_back({.text = std::format("  Name: {}", avb.object_name.as_string_view()), .bold = false});
-        detail.lines.push_back({.text = std::format("  MAC: {}", ieee::to_string(avb.mac_address).view()), .bold = false});
-        detail.lines.push_back(
-            {.text = std::format("  Clock Identity: {}", ieee::to_string(avb.clock_identity).view()), .bold = false});
-        detail.lines.push_back({.text = std::format("  gPTP Domain: {}", static_cast<int>(avb.domain_number)), .bold = false});
+/// The AVB Interface section's lines for one decoded descriptor.
+void append_avb_interface_lines(EntityDetail& detail, DescriptorAvbInterface const& avb)
+{
+    detail.lines.push_back({.text = "AVB Interface", .bold = true});
+    detail.lines.push_back({.text = std::format("  Name: {}", avb.object_name.as_string_view()), .bold = false});
+    detail.lines.push_back({.text = std::format("  MAC: {}", ieee::to_string(avb.mac_address).view()), .bold = false});
+    detail.lines.push_back(
+        {.text = std::format("  Clock Identity: {}", ieee::to_string(avb.clock_identity).view()), .bold = false});
+    detail.lines.push_back({.text = std::format("  gPTP Domain: {}", static_cast<int>(avb.domain_number)), .bold = false});
+}
+
+/// The AVB Interface section; nothing when the descriptor was not received.
+void append_avb_interface_section(EntityDetail& detail, std::vector<uint8_t> const& avb_iface_data)
+{
+    if (avb_iface_data.size() < DescriptorAvbInterface::MINIMUM_LENGTH) {
+        return;
     }
+    // span_load_padded is safe for both 2013 (98 byte) and 2016+
+    // (102 byte) payloads; plain span_load would memcpy sizeof(T)
+    // and read past a shorter wire payload.
+    DescriptorAvbInterface avb{};
+    span_load_padded(avb, make_const_span(avb_iface_data));
+    append_avb_interface_lines(detail, avb);
+}
 
-    // Clock section
+/// The Clock section's lines for the CLOCK_DOMAIN descriptor; nothing when it
+/// was not received.
+void append_clock_domain_lines(EntityDetail& detail, std::vector<uint8_t> const& clock_domain_data)
+{
+    if (clock_domain_data.size() < DescriptorClockDomain::LENGTH) {
+        return;
+    }
+    // DescriptorClockDomain now has an inline clock_sources trailer,
+    // so sizeof() is much larger than the on-wire payload. Use
+    // span_load_padded to safely ingest the fixed header plus any
+    // populated trailer entries without reading past the wire bytes.
+    DescriptorClockDomain cd{};
+    span_load_padded(cd, make_const_span(clock_domain_data));
+    detail.lines.push_back({.text = std::format("  Domain: {}", cd.object_name.as_string_view()), .bold = false});
+    detail.lines.push_back({.text = std::format("  Active Source Index: {}", cd.clock_source_index.get()), .bold = false});
+}
+
+/// The Clock section's line for one CLOCK_SOURCE descriptor; nothing when its
+/// payload is short.
+void append_clock_source_line(EntityDetail& detail, uint16_t const idx, std::vector<uint8_t> const& cs_data)
+{
+    if (cs_data.size() < DescriptorClockSource::LENGTH) {
+        return;
+    }
+    DescriptorClockSource cs{};
+    span_load(cs, make_const_span(cs_data));
+    auto const cs_type = cs.clock_source_type.get();
+    char const* type_name = (cs_type == 0) ? "Internal" : (cs_type == 1) ? "External" : (cs_type == 2) ? "Input Stream" : "Unknown";
+    detail.lines.push_back(
+        {.text = std::format("  Source {}: {} ({})", idx, cs.object_name.as_string_view(), type_name), .bold = false});
+}
+
+/// The Clock section: its title when there is a domain or a source, the
+/// domain's lines, then one line per source in index order.
+void append_clock_section(
+    EntityDetail& detail, std::vector<uint8_t> const& clock_domain_data, IndexedDescriptors const& clock_source_descs)
+{
     if ((!clock_domain_data.empty()) || (!clock_source_descs.empty())) {
         detail.lines.push_back({.text = "Clock", .bold = true});
     }
-    if (clock_domain_data.size() >= DescriptorClockDomain::LENGTH) {
-        // DescriptorClockDomain now has an inline clock_sources trailer,
-        // so sizeof() is much larger than the on-wire payload. Use
-        // span_load_padded to safely ingest the fixed header plus any
-        // populated trailer entries without reading past the wire bytes.
-        DescriptorClockDomain cd{};
-        span_load_padded(cd, make_const_span(clock_domain_data));
-        detail.lines.push_back({.text = std::format("  Domain: {}", cd.object_name.as_string_view()), .bold = false});
-        detail.lines.push_back({.text = std::format("  Active Source Index: {}", cd.clock_source_index.get()), .bold = false});
-    }
+    append_clock_domain_lines(detail, clock_domain_data);
     auto sorted_cs = clock_source_descs;
     std::sort(sorted_cs.begin(), sorted_cs.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
     for (auto const& [idx, cs_data] : sorted_cs) {
-        if (cs_data.size() >= DescriptorClockSource::LENGTH) {
-            DescriptorClockSource cs{};
-            span_load(cs, make_const_span(cs_data));
-            auto const cs_type = cs.clock_source_type.get();
-            char const* type_name = (cs_type == 0) ? "Internal"
-                : (cs_type == 1)                   ? "External"
-                : (cs_type == 2)                   ? "Input Stream"
-                                                   : "Unknown";
-            detail.lines.push_back(
-                {.text = std::format("  Source {}: {} ({})", idx, cs.object_name.as_string_view(), type_name), .bold = false});
-        }
+        append_clock_source_line(detail, idx, cs_data);
     }
+}
 
-    // Stream sections
-    auto add_streams = [&](char const* title, auto const& streams) {
-        if (streams.empty()) {
-            return;
-        }
-        detail.lines.push_back({.text = title, .bold = true});
-        auto sorted = streams;
-        std::sort(sorted.begin(), sorted.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
-        for (auto const& [idx, s_data] : sorted) {
-            if (s_data.size() >= DescriptorStream::MINIMUM_LENGTH) {
-                DescriptorStream sd{};
-                // 2013-format frames are 132 bytes (vs. 138 for 2021), so
-                // zero-pad the trailing redundant_offset / number_of_redundant_streams /
-                // timing fields when loading.
-                span_load_padded(sd, make_const_span(s_data));
-                auto const name = sd.object_name.as_string_view();
-                // One decoder for every view (avtp_stream_format.hpp): a
-                // hand-rolled copy here once misread the AAF channel field
-                // (8ch displayed as 770ch).
-                std::string fmt_str = avtp::stream_format_to_string(sd.current_format.get());
-                if (name.empty()) {
-                    detail.lines.push_back({.text = std::format("  [{}] {}", idx, fmt_str), .bold = false});
-                } else {
-                    detail.lines.push_back({.text = std::format("  [{}] {} — {}", idx, name, fmt_str), .bold = false});
-                }
-            }
-        }
-    };
-    add_streams("Stream Outputs", stream_output_descs);
-    add_streams("Stream Inputs", stream_input_descs);
+/// A stream section's line for one STREAM descriptor: its index, its name when
+/// it has one, and its current format. Nothing when its payload is short.
+void append_stream_line(EntityDetail& detail, uint16_t const idx, std::vector<uint8_t> const& s_data)
+{
+    if (s_data.size() < DescriptorStream::MINIMUM_LENGTH) {
+        return;
+    }
+    DescriptorStream sd{};
+    // 2013-format frames are 132 bytes (vs. 138 for 2021), so
+    // zero-pad the trailing redundant_offset / number_of_redundant_streams /
+    // timing fields when loading.
+    span_load_padded(sd, make_const_span(s_data));
+    auto const name = sd.object_name.as_string_view();
+    // One decoder for every view (avtp_stream_format.hpp): a
+    // hand-rolled copy here once misread the AAF channel field
+    // (8ch displayed as 770ch).
+    std::string fmt_str = avtp::stream_format_to_string(sd.current_format.get());
+    if (name.empty()) {
+        detail.lines.push_back({.text = std::format("  [{}] {}", idx, fmt_str), .bold = false});
+    } else {
+        detail.lines.push_back({.text = std::format("  [{}] {} — {}", idx, name, fmt_str), .bold = false});
+    }
+}
 
+/// A stream section under @p title, one line per stream in index order;
+/// nothing when there is no stream.
+void append_stream_section(EntityDetail& detail, char const* title, IndexedDescriptors const& streams)
+{
+    if (streams.empty()) {
+        return;
+    }
+    detail.lines.push_back({.text = title, .bold = true});
+    auto sorted = streams;
+    std::sort(sorted.begin(), sorted.end(), [](auto const& a, auto const& b) { return a.first < b.first; });
+    for (auto const& [idx, s_data] : sorted) {
+        append_stream_line(detail, idx, s_data);
+    }
+}
+
+/// The two stream sections: the outputs, then the inputs.
+void append_stream_sections(EntityDetail& detail, IndexedDescriptors const& outputs, IndexedDescriptors const& inputs)
+{
+    append_stream_section(detail, "Stream Outputs", outputs);
+    append_stream_section(detail, "Stream Inputs", inputs);
+}
+
+}  // namespace
+
+auto ControllerSimple::EntityDetailBuilder::build() const -> EntityDetail
+{
+    EntityDetail detail{};
+    append_entity_section(detail, entity_id, entity_desc_data);
+    append_avb_interface_section(detail, avb_iface_data);
+    append_clock_section(detail, clock_domain_data, clock_source_descs);
+    append_stream_sections(detail, stream_output_descs, stream_input_descs);
     return detail;
 }
 
@@ -694,6 +774,44 @@ auto acmp_command_completed(AcmpCommandResponse const& pdu, bool const timed_out
 
 }  // namespace
 
+auto ControllerSimple::note_available_index(ieee::Eui64 const& id, uint32_t const new_index) -> bool
+{
+    // Reboot detection: available_index strictly decreased.
+    // The entity restarted its sequence (typically resetting to 0).
+    auto const cached_it = last_available_index_.find(id);
+    bool const rebooted = (cached_it != last_available_index_.end()) && (new_index < cached_it->second);
+    last_available_index_[id] = new_index;
+    return rebooted;
+}
+
+void ControllerSimple::reread_rebooted_entity(DiscoveredEntity const& e)
+{
+    auto const& id = e.adpdu.entity_id;
+    std::string const name = name_or_id(id);
+    forget_entity_metadata(id);
+    enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
+    queue_rx_state_for_entity(e.adpdu);
+    emit_status(std::format("{} rebooted, re-reading descriptors", name));
+}
+
+void ControllerSimple::entity_updated(DiscoveredEntity const& e)
+{
+    auto const& id = e.adpdu.entity_id;
+    if (note_available_index(id, e.adpdu.available_index.get())) {
+        // Forget cached metadata and re-read from scratch.
+        reread_rebooted_entity(e);
+        return;
+    }
+
+    // Normal heartbeat: skip re-read if we already have the entity's
+    // name (and therefore already queued and processed its stream
+    // metadata).
+    if (auto const* const rec = find_entity(id); (rec != nullptr) && (!rec->name.empty())) {
+        return;
+    }
+    enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
+}
+
 void ControllerSimple::wire_service()
 {
     service_->set_sink({
@@ -709,37 +827,7 @@ void ControllerSimple::wire_service()
                 enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
                 queue_rx_state_for_entity(e.adpdu);
             },
-        .on_entity_updated =
-            [this](DiscoveredEntity const& e) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-                auto const& id = e.adpdu.entity_id;
-                auto const new_index = e.adpdu.available_index.get();
-
-                // Reboot detection: available_index strictly decreased.
-                // The entity restarted its sequence (typically resetting to 0).
-                // Forget cached metadata and re-read from scratch.
-                auto const cached_it = last_available_index_.find(id);
-                bool const rebooted = (cached_it != last_available_index_.end()) && (new_index < cached_it->second);
-                last_available_index_[id] = new_index;
-
-                if (rebooted) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-                    auto const* const rec = find_entity(id);
-                    std::string const name =
-                        ((rec != nullptr) && (!rec->name.empty())) ? rec->name : std::string{ieee::to_string(id).view()};
-                    forget_entity_metadata(id);
-                    enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
-                    queue_rx_state_for_entity(e.adpdu);
-                    emit_status(std::format("{} rebooted, re-reading descriptors", name));
-                    return;
-                }
-
-                // Normal heartbeat: skip re-read if we already have the entity's
-                // name (and therefore already queued and processed its stream
-                // metadata).
-                if (auto const* const rec = find_entity(id); (rec != nullptr) && (!rec->name.empty())) {
-                    return;
-                }
-                enqueue_descriptor_read(id, DESCRIPTOR_ENTITY, 0);
-            },
+        .on_entity_updated = [this](DiscoveredEntity const& e) { entity_updated(e); },
         .on_entity_departed =
             [this](Eui64 id) {
                 known_entity_ids_.erase(
@@ -768,13 +856,6 @@ void ControllerSimple::wire_service()
                 pending_events_.emplace_back(acmp_command_completed(resp, /*timed_out=*/false));
                 auto const mt = resp.message_type();
                 auto const st = resp.status();
-                auto name_or_id = [this](Eui64 const& id) -> std::string {
-                    auto const* const rec = find_entity(id);
-                    if ((rec != nullptr) && (!rec->name.empty())) {
-                        return rec->name;
-                    }
-                    return std::string{ieee::to_string(id).view()};
-                };
                 if (st == ACMP_STATUS_SUCCESS) {
                     if (mt == ACMP_MESSAGE_TYPE_CONNECT_RX_RESPONSE) {
                         emit_status(std::format(
@@ -865,7 +946,7 @@ auto ControllerSimple::make_active_connection(AcmpDu const& acmp) -> ActiveConne
 }
 
 void ControllerSimple::handle_acmp_observed(AcmpDu const& acmp)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if (std::getenv("ACMP_TRACE") != nullptr) {
         std::print(
             stderr,
@@ -894,7 +975,11 @@ void ControllerSimple::handle_acmp_observed(AcmpDu const& acmp)
     if (!acmp.is_response()) {
         return;
     }
+    track_acmp_response(acmp);
+}
 
+void ControllerSimple::track_acmp_response(AcmpDu const& acmp)
+{
     // Passively monitor all ACMP responses for connection tracking
     auto const mt = acmp.message_type();
     auto const st = acmp.status();
@@ -1305,14 +1390,74 @@ static void resolve_stream_name_from_cache(
     }
 }
 
+auto ControllerSimple::stream_names_grown(EntityRecord& rec, uint16_t const desc_type, uint16_t const idx)
+    -> std::vector<std::string>&
+{
+    auto& vec = (desc_type == DESCRIPTOR_STREAM_OUTPUT) ? rec.talker_stream_names : rec.listener_stream_names;
+    if (vec.size() <= idx) {
+        vec.resize(static_cast<size_t>(idx) + 1);
+    }
+    return vec;
+}
+
+namespace {
+
+/// Add @p waiter to the streams waiting for one STRINGS descriptor, unless
+/// that stream is waiting already.
+void add_strings_waiter(std::vector<ControllerSimple::StringsWaiter>& waiters, ControllerSimple::StringsWaiter const& waiter)
+{
+    bool const already_waiting = std::any_of(waiters.begin(), waiters.end(), [&](auto const& w) {
+        return (w.stream_desc_type == waiter.stream_desc_type) && (w.stream_index == waiter.stream_index);
+    });
+    if (!already_waiting) {
+        waiters.push_back(waiter);
+    }
+}
+
+/// The string at @p offset of a STRINGS descriptor's array; empty when the
+/// array has no such string.
+template <typename StringArray>
+auto string_at(StringArray const& strings, size_t const offset) -> std::string
+{
+    if (offset >= strings.size()) {
+        return {};
+    }
+    return std::string{strings[offset]->as_string_view()};
+}
+
+}  // namespace
+
+void ControllerSimple::name_stream_from_localized(
+    Eui64 const& target, uint16_t const desc_type, uint16_t const desc_index, uint16_t const localized_description)
+{
+    auto const loc_ref = parse_localized_description(localized_description);
+    if (!loc_ref) {
+        return;
+    }
+
+    auto const key = std::make_pair(target, loc_ref->strings_descriptor_index);
+
+    // Try the cache first — STRINGS may have been read already by the
+    // CONFIGURATION-driven full crawl, in which case the response handler
+    // would have nothing to fire and the data would be stranded.
+    if (auto cit = strings_cache_.find(key); cit != strings_cache_.end()) {
+        auto& vec = stream_names_grown(entities_[target], desc_type, desc_index);
+        resolve_stream_name_from_cache(vec, desc_index, cit->second, loc_ref->string_offset);
+        return;
+    }
+
+    add_strings_waiter(
+        strings_waiters_[key],
+        StringsWaiter{.stream_desc_type = desc_type, .stream_index = desc_index, .string_offset = loc_ref->string_offset});
+
+    // Enqueue the STRINGS descriptor read on the unified queue.
+    enqueue_descriptor_read(target, DESCRIPTOR_STRINGS, loc_ref->strings_descriptor_index);
+}
+
 void ControllerSimple::handle_stream_descriptor_response(
     Eui64 target, uint8_t status, uint16_t desc_type, uint16_t desc_index, std::span<uint8_t const> desc_payload)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto& rec = entities_[target];
-    auto& vec = (desc_type == DESCRIPTOR_STREAM_OUTPUT) ? rec.talker_stream_names : rec.listener_stream_names;
-    if (vec.size() <= desc_index) {
-        vec.resize(static_cast<size_t>(desc_index) + 1);
-    }
+{
+    auto& vec = stream_names_grown(entities_[target], desc_type, desc_index);
 
     if ((status != AEM_STATUS_SUCCESS) || (desc_payload.size() < DescriptorStream::MINIMUM_LENGTH)) {
         if (status != AEM_STATUS_SUCCESS) {
@@ -1328,45 +1473,42 @@ void ControllerSimple::handle_stream_descriptor_response(
     // any number of trailing format entries.
     DescriptorStream desc{};
     span_load_padded(desc, desc_payload);
-    std::string name{desc.object_name.as_string_view()};
 
-    if (!name.empty()) {
+    if (std::string name{desc.object_name.as_string_view()}; !name.empty()) {
         vec[desc_index] = std::move(name);
         return;
     }
 
     // object_name is empty — try the localized_description fallback.
-    auto const loc_ref = parse_localized_description(desc.localized_description.get());
-    if (!loc_ref) {
-        return;
+    name_stream_from_localized(target, desc_type, desc_index, desc.localized_description.get());
+}
+
+auto ControllerSimple::take_strings_waiters(std::pair<ieee::Eui64, uint16_t> const& key) -> std::vector<StringsWaiter>
+{
+    std::vector<StringsWaiter> waiters;
+    if (auto it = strings_waiters_.find(key); it != strings_waiters_.end()) {
+        waiters = std::move(it->second);
+        strings_waiters_.erase(it);
     }
+    return waiters;
+}
 
-    auto const key = std::make_pair(target, loc_ref->strings_descriptor_index);
+void ControllerSimple::name_waiting_streams(
+    Eui64 const& target, std::vector<StringsWaiter> const& waiters, DescriptorStrings const& strings_desc)
+{
+    auto const string_array = strings_desc.as_string_array();
 
-    // Try the cache first — STRINGS may have been read already by the
-    // CONFIGURATION-driven full crawl, in which case the response handler
-    // would have nothing to fire and the data would be stranded.
-    if (auto cit = strings_cache_.find(key); cit != strings_cache_.end()) {
-        resolve_stream_name_from_cache(vec, desc_index, cit->second, loc_ref->string_offset);
-        return;
+    for (auto const& w : waiters) {
+        std::string resolved = string_at(string_array, w.string_offset);
+        if (!resolved.empty()) {
+            stream_names_grown(entities_[target], w.stream_desc_type, w.stream_index)[w.stream_index] = std::move(resolved);
+        }
     }
-
-    auto& waiters = strings_waiters_[key];
-    bool const already_waiting = std::any_of(waiters.begin(), waiters.end(), [&](auto const& w) {
-        return (w.stream_desc_type == desc_type) && (w.stream_index == desc_index);
-    });
-    if (!already_waiting) {
-        waiters.push_back(
-            StringsWaiter{.stream_desc_type = desc_type, .stream_index = desc_index, .string_offset = loc_ref->string_offset});
-    }
-
-    // Enqueue the STRINGS descriptor read on the unified queue.
-    enqueue_descriptor_read(target, DESCRIPTOR_STRINGS, loc_ref->strings_descriptor_index);
 }
 
 void ControllerSimple::handle_strings_descriptor_response(
     Eui64 target, uint8_t status, uint16_t strings_desc_idx, std::span<uint8_t const> desc_payload)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if ((status != AEM_STATUS_SUCCESS) || (desc_payload.size() < DescriptorStrings::LENGTH)) {
         return;
     }
@@ -1379,28 +1521,7 @@ void ControllerSimple::handle_strings_descriptor_response(
     auto const key = std::make_pair(target, strings_desc_idx);
     strings_cache_[key].assign(desc_payload.begin(), desc_payload.begin() + DescriptorStrings::LENGTH);
 
-    std::vector<StringsWaiter> waiters;
-    if (auto it = strings_waiters_.find(key); it != strings_waiters_.end()) {
-        waiters = std::move(it->second);
-        strings_waiters_.erase(it);
-    }
-    auto const string_array = strings_desc.as_string_array();
-
-    for (auto const& w : waiters) {
-        if (w.string_offset >= string_array.size()) {
-            continue;
-        }
-        std::string resolved{string_array[w.string_offset]->as_string_view()};
-        if (resolved.empty()) {
-            continue;
-        }
-        auto& rec = entities_[target];
-        auto& vec = (w.stream_desc_type == DESCRIPTOR_STREAM_OUTPUT) ? rec.talker_stream_names : rec.listener_stream_names;
-        if (vec.size() <= w.stream_index) {
-            vec.resize(static_cast<size_t>(w.stream_index) + 1);
-        }
-        vec[w.stream_index] = std::move(resolved);
-    }
+    name_waiting_streams(target, take_strings_waiters(key), strings_desc);
 }
 
 namespace {
@@ -1502,6 +1623,47 @@ void ControllerSimple::clear_descriptor_read(Eui64 const& target, uint16_t desc_
     descriptor_read_queue_.erase(it, descriptor_read_queue_.end());
 }
 
+namespace {
+
+/// The first request at or after @p cursor, going round the queue, that was
+/// never sent or was last sent @p retry_ns or longer ago. Nothing when the
+/// queue is empty or every request is inside its retry window.
+template <typename Queue>
+auto next_due(Queue const& queue, size_t const cursor, int64_t const now_ns, int64_t const retry_ns) -> std::optional<size_t>
+{
+    size_t const n = queue.size();
+    for (size_t step = 0; step < n; ++step) {
+        size_t const i = (cursor + step) % n;
+        bool const inside_retry_window = (queue[i].last_sent_ns != 0) && ((now_ns - queue[i].last_sent_ns) < retry_ns);
+        if (!inside_retry_window) {
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+/// The payload of a GET_STREAM_FORMAT command for one stream descriptor.
+auto get_stream_format_payload(uint16_t const desc_type, uint16_t const desc_index)
+    -> std::array<uint8_t, AemGetStreamFormatCommandPayload::LENGTH>
+{
+    AemGetStreamFormatCommandPayload cmd_payload{};
+    cmd_payload.descriptor_type = ieee::doublet_t{desc_type};
+    cmd_payload.descriptor_index = ieee::doublet_t{desc_index};
+    std::array<uint8_t, AemGetStreamFormatCommandPayload::LENGTH> payload_bytes{};
+    span_store(std::span{payload_bytes}, cmd_payload);
+    return payload_bytes;
+}
+
+}  // namespace
+
+void ControllerSimple::send_descriptor_read_at(size_t const i, int64_t const now_ns)
+{
+    auto& req = descriptor_read_queue_[i];
+    service_->read_descriptor(req.target, req.descriptor_type, req.descriptor_index);
+    req.last_sent_ns = now_ns;
+    descriptor_read_cursor_ = i + 1;
+}
+
 void ControllerSimple::send_next_descriptor_read(int64_t now_ns)
 {
     // Fill the AEM inflight window each tick, up to the slots kept for a
@@ -1514,27 +1676,20 @@ void ControllerSimple::send_next_descriptor_read(int64_t now_ns)
     // (55k+ CONTROLs on the nadia-CP proxy) take tens of minutes; keeping
     // the window full turns that into a couple of minutes.
     while (service_->aem_inflight_count() < BACKGROUND_INFLIGHT) {
-        if (descriptor_read_queue_.empty()) {
-            return;
+        auto const due = next_due(descriptor_read_queue_, descriptor_read_cursor_, now_ns, STREAM_QUERY_RETRY_NS);
+        if (!due) {
+            return;  // nothing is pending, or everything pending is inside its retry window
         }
-        bool sent = false;
-        size_t const n = descriptor_read_queue_.size();
-        for (size_t step = 0; step < n; ++step) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-            size_t const i = (descriptor_read_cursor_ + step) % n;
-            auto& req = descriptor_read_queue_[i];
-            if ((req.last_sent_ns != 0) && ((now_ns - req.last_sent_ns) < STREAM_QUERY_RETRY_NS)) {
-                continue;
-            }
-            service_->read_descriptor(req.target, req.descriptor_type, req.descriptor_index);
-            req.last_sent_ns = now_ns;
-            descriptor_read_cursor_ = i + 1;
-            sent = true;
-            break;
-        }
-        if (!sent) {
-            return;  // everything pending is inside its retry window
-        }
+        send_descriptor_read_at(*due, now_ns);
     }
+}
+
+void ControllerSimple::send_stream_format_query_at(size_t const i, int64_t const now_ns)
+{
+    auto& req = stream_format_queries_[i];
+    service_->send_aem_command(req.target, AEM_COMMAND_GET_STREAM_FORMAT, get_stream_format_payload(req.desc_type, req.desc_index));
+    req.last_sent_ns = now_ns;
+    stream_format_cursor_ = i + 1;
 }
 
 void ControllerSimple::send_next_stream_format_query(int64_t now_ns)
@@ -1543,26 +1698,11 @@ void ControllerSimple::send_next_stream_format_query(int64_t now_ns)
     if (service_->aem_inflight_count() >= BACKGROUND_INFLIGHT) {
         return;
     }
-    if (stream_format_queries_.empty()) {
+    auto const due = next_due(stream_format_queries_, stream_format_cursor_, now_ns, STREAM_QUERY_RETRY_NS);
+    if (!due) {
         return;
     }
-    size_t const n = stream_format_queries_.size();
-    for (size_t step = 0; step < n; ++step) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        size_t const i = (stream_format_cursor_ + step) % n;
-        auto& req = stream_format_queries_[i];
-        if ((req.last_sent_ns != 0) && ((now_ns - req.last_sent_ns) < STREAM_QUERY_RETRY_NS)) {
-            continue;
-        }
-        AemGetStreamFormatCommandPayload cmd_payload{};
-        cmd_payload.descriptor_type = ieee::doublet_t{req.desc_type};
-        cmd_payload.descriptor_index = ieee::doublet_t{req.desc_index};
-        std::array<uint8_t, AemGetStreamFormatCommandPayload::LENGTH> payload_bytes{};
-        span_store(std::span{payload_bytes}, cmd_payload);
-        service_->send_aem_command(req.target, AEM_COMMAND_GET_STREAM_FORMAT, payload_bytes);
-        req.last_sent_ns = now_ns;
-        stream_format_cursor_ = i + 1;
-        return;
-    }
+    send_stream_format_query_at(*due, now_ns);
 }
 
 }  // namespace statusbar::atdecc_tools

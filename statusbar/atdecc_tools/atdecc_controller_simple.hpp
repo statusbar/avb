@@ -397,6 +397,49 @@ class ControllerSimple : public net::Pollable
     static void note_stream_counts(EntityDescriptorCounts& counts, uint16_t entry_type, uint16_t entry_count);
     /// The format text slot for one stream descriptor, grown to hold it.
     static auto stream_format_slot(EntityRecord& rec, uint16_t desc_type, uint16_t idx) -> std::string&;
+    /// The name list a stream descriptor's name goes in, grown to hold index @p idx.
+    static auto stream_names_grown(EntityRecord& rec, uint16_t desc_type, uint16_t idx) -> std::vector<std::string>&;
+    /// Give a stream whose object_name is empty the name its localized description
+    /// refers to: from the STRINGS descriptor when that is cached, else when it
+    /// arrives, which this asks for.
+    void name_stream_from_localized(
+        ieee::Eui64 const& target, uint16_t desc_type, uint16_t desc_index, uint16_t localized_description);
+    /// The streams waiting for the STRINGS descriptor @p key names, which wait no longer.
+    [[nodiscard]] auto take_strings_waiters(std::pair<ieee::Eui64, uint16_t> const& key) -> std::vector<StringsWaiter>;
+    /// Give each waiting stream its name from a STRINGS descriptor, when the
+    /// descriptor has that string and it is not empty.
+    void name_waiting_streams(
+        ieee::Eui64 const& target,
+        std::vector<StringsWaiter> const& waiters,
+        statusbar::atdecc::aem::DescriptorStrings const& strings_desc);
+
+    /// The entity's name once its ENTITY descriptor is read, its entity ID as text until then.
+    [[nodiscard]] auto name_or_id(ieee::Eui64 const& id) const -> std::string;
+    /// What the display shows of one discovered entity: its roles from the ADPDU
+    /// and the rest from its record.
+    [[nodiscard]] auto display_info_of(ieee::Eui64 const& id, atdecc::AdpDu const& adp) const -> EntityDisplayInfo;
+    /// The name, the stream counts and the per-stream texts of @p info: from
+    /// @p rec where it has them, from the ADPDU's upper bounds where it does not.
+    static void fill_from_record(EntityDisplayInfo& info, EntityRecord const* rec, atdecc::AdpDu const& adp);
+
+    /// An ENTITY_AVAILABLE from an entity already known: a reboot starts its
+    /// descriptors over, a heartbeat reads the ENTITY descriptor if its name is
+    /// not known yet.
+    void entity_updated(atdecc::DiscoveredEntity const& e);
+    /// Record @p new_index as the entity's available_index. True when it is
+    /// below the one recorded before, which says the entity rebooted.
+    [[nodiscard]] auto note_available_index(ieee::Eui64 const& id, uint32_t new_index) -> bool;
+    /// Forget what is cached of a rebooted entity and read it again from its
+    /// ENTITY descriptor.
+    void reread_rebooted_entity(atdecc::DiscoveredEntity const& e);
+    /// Surface what an ACMP response says of a connection: the receive state
+    /// it reports, a connection made, a connection removed.
+    void track_acmp_response(atdecc::AcmpDu const& acmp);
+
+    /// Send the queued descriptor read at @p i and move the cursor past it.
+    void send_descriptor_read_at(size_t i, int64_t now_ns);
+    /// Send the queued GET_STREAM_FORMAT at @p i and move the cursor past it.
+    void send_stream_format_query_at(size_t i, int64_t now_ns);
 
     /// The record for @p id, or nullptr if the entity is unknown. Read-side helper
     /// for the many `if (found) use field` call sites.
