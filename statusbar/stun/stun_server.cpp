@@ -121,17 +121,29 @@ void populate_pair_slot(
     return ServerDef::Event::SecondRegister;
 }
 
+/// The fields every success reply carries: the transaction, the session,
+/// the client's own reflexive address and the refresh interval. The
+/// pairing state and the peer are the caller's to set.
+[[nodiscard]] auto success_for(
+    SessionTableEntry const& entry, ServerSessionEntry const& self, TransactionId const& txid, uint32_t refresh_interval_ms)
+    -> RegisterResponseSuccess
+{
+    RegisterResponseSuccess success{};
+    success.transaction_id = txid;
+    success.session_id = entry.session_id;
+    success.xor_mapped_address = self.reflexive_addr;
+    success.refresh_interval_ms = refresh_interval_ms;
+    return success;
+}
+
 }  // namespace
 
 auto ServerCore::build_success(
     SessionTableEntry const& entry, ServerSessionEntry const& self, ServerSessionEntry const* peer, TransactionId const& txid) const
     -> ReplyPlan
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     ReplyPlan plan{};
-    plan.success.transaction_id = txid;
-    plan.success.session_id = entry.session_id;
-    plan.success.xor_mapped_address = self.reflexive_addr;
-    plan.success.refresh_interval_ms = config_.refresh_interval_ms;
+    plan.success = success_for(entry, self, txid, config_.refresh_interval_ms);
 
     bool const both_present = entry.ctx.first.present && entry.ctx.second.present;
     if (both_present && (peer != nullptr)) {

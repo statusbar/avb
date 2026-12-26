@@ -64,6 +64,11 @@ class AttributeIterator
     [[nodiscard]] auto offset() const noexcept -> size_t { return cursor_; }
 
   private:
+    /// Yield the value of the attribute at the cursor, whose header says it
+    /// is `length` octets long, and advance past it and its padding.
+    /// Returns AttributeTruncated when the padded value runs past the body.
+    [[nodiscard]] auto take_value(uint16_t length, std::span<uint8_t const>& value) -> std::error_code;
+
     std::span<uint8_t const> body_;
     size_t cursor_{0};
     size_t count_{0};

@@ -244,31 +244,38 @@ struct ParsedRegisterRequest
     return {};
 }
 
-}  // namespace
+/// A REGISTER datagram whose MIC has been verified: its header and the
+/// attribute body the MIC covers.
+struct OpenedRegisterMessage
+{
+    MessageHeader header{};
+    std::span<uint8_t const> body{};
+};
 
-auto decode_register_request(std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, RegisterRequest& out)
-    -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+/// Verify the datagram's MIC, decode its header and require the REGISTER
+/// method. On success `opened` holds the header and the attribute body.
+[[nodiscard]] auto open_register_message(
+    std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, OpenedRegisterMessage& opened) -> std::error_code
+{
     size_t inner_end = 0;
     if (auto ec = verify_mic(datagram, key, inner_end); ec) {
         return ec;
     }
-
-    MessageHeader hdr{};
-    if (auto ec = decode_header(datagram, hdr); ec) {
+    if (auto ec = decode_header(datagram, opened.header); ec) {
         return ec;
     }
-    if (hdr.method != Method::Register) {
+    if (opened.header.method != Method::Register) {
         return make_error_code(StunError::UnexpectedMethod);
     }
-    if (hdr.klass != Class::Request) {
-        return make_error_code(StunError::UnexpectedClass);
-    }
+    opened.body = datagram.subspan(HEADER_SIZE, inner_end - HEADER_SIZE);
+    return {};
+}
 
-    auto body = datagram.subspan(HEADER_SIZE, inner_end - HEADER_SIZE);
+/// Walk a request's attribute body, handing each attribute to
+/// handle_request_attribute(). Stops at the first error.
+[[nodiscard]] auto walk_request_body(std::span<uint8_t const> body, ParsedRegisterRequest& parsed) -> std::error_code
+{
     AttributeIterator it{body};
-    ParsedRegisterRequest parsed{};
-
     while (true) {
         uint16_t attr_type = 0;
         std::span<uint8_t const> value{};
@@ -277,22 +284,48 @@ auto decode_register_request(std::span<uint8_t const> datagram, statusbar::crypt
             return ec;
         }
         if (done) {
-            break;
+            return {};
         }
         if (auto ec = handle_request_attribute(attr_type, value, parsed); ec) {
             return ec;
         }
     }
+}
 
+/// Require the session id and the client EUI-64, then copy the parsed
+/// fields into `out`. A request without a role is an Initiator's.
+[[nodiscard]] auto complete_register_request(MessageHeader const& header, ParsedRegisterRequest const& parsed, RegisterRequest& out)
+    -> std::error_code
+{
     if ((!parsed.have_session_id) || (!parsed.have_client_eui64)) {
         return make_error_code(StunError::MissingRequiredAttribute);
     }
 
-    out.transaction_id = hdr.transaction_id;
+    out.transaction_id = header.transaction_id;
     out.session_id = parsed.session_id;
     out.client_eui64 = parsed.client_eui64;
     out.role = parsed.have_role ? parsed.role : Role::Initiator;
     return {};
+}
+
+}  // namespace
+
+auto decode_register_request(std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, RegisterRequest& out)
+    -> std::error_code
+{
+    OpenedRegisterMessage opened{};
+    if (auto ec = open_register_message(datagram, key, opened); ec) {
+        return ec;
+    }
+    if (opened.header.klass != Class::Request) {
+        return make_error_code(StunError::UnexpectedClass);
+    }
+
+    ParsedRegisterRequest parsed{};
+    if (auto ec = walk_request_body(opened.body, parsed); ec) {
+        return ec;
+    }
+    return complete_register_request(opened.header, parsed, out);
 }
 
 namespace {
@@ -442,6 +475,39 @@ struct ParsedRegisterResponseSuccess
     return {};
 }
 
+/// The success response a verified header and its parsed attributes
+/// describe. A response without a refresh interval carries the default.
+[[nodiscard]] auto success_response_from(MessageHeader const& header, ParsedRegisterResponseSuccess const& parsed)
+    -> RegisterResponseSuccess
+{
+    return RegisterResponseSuccess{
+        .transaction_id = header.transaction_id,
+        .session_id = parsed.session_id,
+        .xor_mapped_address = parsed.xor_mapped_address,
+        .state = parsed.session_state,
+        .refresh_interval_ms = parsed.have_refresh_interval ? parsed.refresh_interval_ms : default_refresh_interval_ms,
+        .peer_eui64 = parsed.peer_eui64,
+        .peer_xor_mapped_address = parsed.peer_xor_mapped_address,
+    };
+}
+
+/// Read a success response's attributes into `success_out`, which is
+/// written only when the session id, the mapped address and the session
+/// state are all present.
+[[nodiscard]] auto read_success_response(OpenedRegisterMessage const& opened, RegisterResponseSuccess& success_out)
+    -> std::error_code
+{
+    ParsedRegisterResponseSuccess parsed{};
+    if (auto ec = walk_response_body(opened.body, opened.header.transaction_id, parsed); ec) {
+        return ec;
+    }
+    if ((!parsed.have_session_id) || (!parsed.have_xor_mapped_address) || (!parsed.have_session_state)) {
+        return make_error_code(StunError::MissingRequiredAttribute);
+    }
+    success_out = success_response_from(opened.header, parsed);
+    return {};
+}
+
 }  // namespace
 
 auto decode_register_response(
@@ -450,45 +516,24 @@ auto decode_register_response(
     bool& is_success_out,
     RegisterResponseSuccess& success_out,
     RegisterResponseError& error_out) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    size_t inner_end = 0;
-    if (auto ec = verify_mic(datagram, key, inner_end); ec) {
+{
+    OpenedRegisterMessage opened{};
+    if (auto ec = open_register_message(datagram, key, opened); ec) {
         return ec;
     }
-
-    MessageHeader hdr{};
-    if (auto ec = decode_header(datagram, hdr); ec) {
-        return ec;
-    }
-    if (hdr.method != Method::Register) {
-        return make_error_code(StunError::UnexpectedMethod);
-    }
-
-    auto const body = datagram.subspan(HEADER_SIZE, inner_end - HEADER_SIZE);
-    if (hdr.klass == Class::SuccessResponse) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        ParsedRegisterResponseSuccess parsed{};
-        if (auto ec = walk_response_body(body, hdr.transaction_id, parsed); ec) {
+    if (opened.header.klass == Class::SuccessResponse) {
+        if (auto ec = read_success_response(opened, success_out); ec) {
             return ec;
         }
-        if ((!parsed.have_session_id) || (!parsed.have_xor_mapped_address) || (!parsed.have_session_state)) {
-            return make_error_code(StunError::MissingRequiredAttribute);
-        }
-        success_out.transaction_id = hdr.transaction_id;
-        success_out.session_id = parsed.session_id;
-        success_out.xor_mapped_address = parsed.xor_mapped_address;
-        success_out.state = parsed.session_state;
-        success_out.refresh_interval_ms = parsed.have_refresh_interval ? parsed.refresh_interval_ms : default_refresh_interval_ms;
-        success_out.peer_eui64 = parsed.peer_eui64;
-        success_out.peer_xor_mapped_address = parsed.peer_xor_mapped_address;
         is_success_out = true;
         return {};
     }
-    if (hdr.klass == Class::ErrorResponse) {
+    if (opened.header.klass == Class::ErrorResponse) {
         uint16_t code = 0;
-        if (auto ec = walk_error_body(body, code); ec) {
+        if (auto ec = walk_error_body(opened.body, code); ec) {
             return ec;
         }
-        error_out.transaction_id = hdr.transaction_id;
+        error_out.transaction_id = opened.header.transaction_id;
         error_out.error_code = code;
         is_success_out = false;
         return {};

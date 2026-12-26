@@ -46,51 +46,76 @@ void write_u16_be(uint8_t* p, uint16_t v) noexcept
     return statusbar::crypto::aes128_siv_decrypt(key, empty, tag, aad);
 }
 
-}  // namespace
+/// Octets the MIC attribute occupies on the wire: its TLV header and the tag.
+constexpr size_t MIC_TLV_SIZE = ATTRIBUTE_HEADER_SIZE + MIC_SIZE;
 
-auto append_mic(std::span<uint8_t> buf, size_t& cursor, statusbar::crypto::Aes128SivKey const& key) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    constexpr size_t mic_tlv_size = ATTRIBUTE_HEADER_SIZE + MIC_SIZE;
+/// Whether a message that ends at `cursor` cannot take a MIC attribute in a
+/// buffer of `buf_size` octets: the header is not complete, or the
+/// attribute would run past the buffer.
+[[nodiscard]] auto lacks_room_for_mic(size_t cursor, size_t buf_size) noexcept -> bool
+{
+    return (cursor < HEADER_SIZE) || ((cursor + MIC_TLV_SIZE) > buf_size);
+}
 
-    if (cursor < HEADER_SIZE) {
-        return make_error_code(StunError::BufferTooSmall);
-    }
-    if ((cursor + mic_tlv_size) > buf.size()) {
-        return make_error_code(StunError::BufferTooSmall);
-    }
-
-    auto const new_body_length = static_cast<uint16_t>((cursor + mic_tlv_size) - HEADER_SIZE);
-    write_u16_be(buf.data() + 2, new_body_length);
-
-    auto const tag = compute_siv_tag(key, std::span<uint8_t const>{buf.data(), cursor});
-
-    auto* p = buf.data() + cursor;
+/// Write the MIC attribute at `p`: its type, its length and the tag.
+void write_mic_tlv(uint8_t* p, MicTag const& tag)
+{
     write_u16_be(p + 0, static_cast<uint16_t>(AttributeType::Mic));
     write_u16_be(p + 2, static_cast<uint16_t>(MIC_SIZE));
     statusbar::span_copy(std::span<uint8_t>{p + ATTRIBUTE_HEADER_SIZE, MIC_SIZE}, statusbar::make_const_span(tag));
-    cursor += mic_tlv_size;
-    return {};
 }
 
-auto verify_mic(std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, size_t& inner_end_out)
-    -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    constexpr size_t mic_tlv_size = ATTRIBUTE_HEADER_SIZE + MIC_SIZE;
-    if (datagram.size() < (HEADER_SIZE + mic_tlv_size)) {
-        return make_error_code(StunError::AuthenticationMissing);
-    }
-
-    size_t const mic_offset = datagram.size() - mic_tlv_size;
-    auto const* tail = datagram.data() + mic_offset;
+/// The error in the type or length of the MIC attribute header at `tail`,
+/// or no error when it names a MIC of the right size.
+[[nodiscard]] auto mic_tlv_header_error(uint8_t const* tail) -> std::error_code
+{
     if (read_u16_be(tail + 0) != static_cast<uint16_t>(AttributeType::Mic)) {
         return make_error_code(StunError::AuthenticationMissing);
     }
     if (read_u16_be(tail + 2) != MIC_SIZE) {
         return make_error_code(StunError::InvalidAttributeLength);
     }
+    return {};
+}
 
-    std::span<uint8_t const, MIC_SIZE> const tag{tail + ATTRIBUTE_HEADER_SIZE, MIC_SIZE};
-    if (!verify_siv_tag(key, std::span<uint8_t const>{datagram.data(), mic_offset}, tag)) {
+/// Whether the tag of the MIC attribute at `mic_offset` authenticates the
+/// octets of `datagram` before it.
+[[nodiscard]] auto mic_tag_matches(std::span<uint8_t const> datagram, size_t mic_offset, statusbar::crypto::Aes128SivKey const& key)
+    -> bool
+{
+    std::span<uint8_t const, MIC_SIZE> const tag{datagram.data() + mic_offset + ATTRIBUTE_HEADER_SIZE, MIC_SIZE};
+    return verify_siv_tag(key, std::span<uint8_t const>{datagram.data(), mic_offset}, tag);
+}
+
+}  // namespace
+
+auto append_mic(std::span<uint8_t> buf, size_t& cursor, statusbar::crypto::Aes128SivKey const& key) -> std::error_code
+{
+    if (lacks_room_for_mic(cursor, buf.size())) {
+        return make_error_code(StunError::BufferTooSmall);
+    }
+
+    // The body length covers the MIC, and the MIC covers the body length.
+    write_u16_be(buf.data() + 2, static_cast<uint16_t>((cursor + MIC_TLV_SIZE) - HEADER_SIZE));
+
+    auto const tag = compute_siv_tag(key, std::span<uint8_t const>{buf.data(), cursor});
+    write_mic_tlv(buf.data() + cursor, tag);
+    cursor += MIC_TLV_SIZE;
+    return {};
+}
+
+auto verify_mic(std::span<uint8_t const> datagram, statusbar::crypto::Aes128SivKey const& key, size_t& inner_end_out)
+    -> std::error_code
+{
+    if (datagram.size() < (HEADER_SIZE + MIC_TLV_SIZE)) {
+        return make_error_code(StunError::AuthenticationMissing);
+    }
+
+    size_t const mic_offset = datagram.size() - MIC_TLV_SIZE;
+    if (auto ec = mic_tlv_header_error(datagram.data() + mic_offset); ec) {
+        return ec;
+    }
+    if (!mic_tag_matches(datagram, mic_offset, key)) {
         return make_error_code(StunError::AuthFailed);
     }
 

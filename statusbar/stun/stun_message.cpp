@@ -84,6 +84,20 @@ void write_u32_be(uint8_t* p, uint32_t v) noexcept
     return (n + 3U) & ~size_t{3U};
 }
 
+/// Write one attribute into `tlv`, whose size is the TLV header plus the
+/// padded value: the type, the length, the value, then zero padding.
+void write_attribute_tlv(std::span<uint8_t> tlv, uint16_t attr_type, std::span<uint8_t const> value)
+{
+    write_u16_be(tlv.data() + 0, attr_type);
+    write_u16_be(tlv.data() + 2, static_cast<uint16_t>(value.size()));
+    if (!value.empty()) {
+        statusbar::span_copy(tlv.subspan(ATTRIBUTE_HEADER_SIZE, value.size()), value);
+    }
+    if (tlv.size() > (ATTRIBUTE_HEADER_SIZE + value.size())) {
+        statusbar::span_zero(tlv.subspan(ATTRIBUTE_HEADER_SIZE + value.size()));
+    }
+}
+
 }  // namespace
 
 auto encode_header(MessageHeader const& h, std::span<uint8_t> buf) -> std::error_code
@@ -130,7 +144,7 @@ auto decode_header(std::span<uint8_t const> buf, MessageHeader& out) -> std::err
 }
 
 auto AttributeIterator::next(uint16_t& attr_type, std::span<uint8_t const>& value, bool& done_out) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     done_out = false;
     if (cursor_ == body_.size()) {
         done_out = true;
@@ -143,11 +157,13 @@ auto AttributeIterator::next(uint16_t& attr_type, std::span<uint8_t const>& valu
         return make_error_code(StunError::AttributeTruncated);
     }
 
-    auto const* p = body_.data() + cursor_;
-    attr_type = read_u16_be(p + 0);
-    uint16_t const length = read_u16_be(p + 2);
-    size_t const padded = pad4(length);
+    attr_type = read_u16_be(body_.data() + cursor_);
+    return take_value(read_u16_be(body_.data() + cursor_ + 2), value);
+}
 
+auto AttributeIterator::take_value(uint16_t length, std::span<uint8_t const>& value) -> std::error_code
+{
+    size_t const padded = pad4(length);
     if ((cursor_ + ATTRIBUTE_HEADER_SIZE + padded) > body_.size()) {
         return make_error_code(StunError::AttributeTruncated);
     }
@@ -159,22 +175,13 @@ auto AttributeIterator::next(uint16_t& attr_type, std::span<uint8_t const>& valu
 }
 
 auto append_attribute(std::span<uint8_t> buf, size_t& cursor, uint16_t attr_type, std::span<uint8_t const> value) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    size_t const padded = pad4(value.size());
-    size_t const total = ATTRIBUTE_HEADER_SIZE + padded;
+{
+    size_t const total = ATTRIBUTE_HEADER_SIZE + pad4(value.size());
     if ((cursor + total) > buf.size()) {
         return make_error_code(StunError::BufferTooSmall);
     }
 
-    auto* p = buf.data() + cursor;
-    write_u16_be(p + 0, attr_type);
-    write_u16_be(p + 2, static_cast<uint16_t>(value.size()));
-    if (!value.empty()) {
-        statusbar::span_copy(std::span<uint8_t>{p + ATTRIBUTE_HEADER_SIZE, value.size()}, value);
-    }
-    if (padded > value.size()) {
-        statusbar::span_zero(std::span<uint8_t>{p + ATTRIBUTE_HEADER_SIZE + value.size(), padded - value.size()});
-    }
+    write_attribute_tlv(buf.subspan(cursor, total), attr_type, value);
     cursor += total;
     return {};
 }
@@ -308,44 +315,58 @@ auto xor_mapped_address_attribute_size(statusbar::net::SocketAddress const& addr
     return 0;
 }
 
+namespace {
+
+/// Whether an ERROR-CODE reason of `reason_size` octets is too long: its
+/// value must fit an attribute's 16-bit length and the `capacity` octets
+/// the encoder holds for the reason.
+[[nodiscard]] auto error_reason_too_long(size_t reason_size, size_t capacity) noexcept -> bool
+{
+    return ((4 + reason_size) > 0xFFFFU) || (reason_size > capacity);
+}
+
+/// Write the four octets an ERROR-CODE value starts with: two reserved
+/// octets, the class (the hundreds of `code`) and the number (the rest).
+void write_error_code_head(uint8_t* p, uint16_t code) noexcept
+{
+    p[0] = 0;
+    p[1] = 0;
+    p[2] = static_cast<uint8_t>(code / 100U) & 0x07U;
+    p[3] = static_cast<uint8_t>(code % 100U);
+}
+
+}  // namespace
+
 auto append_error_code(std::span<uint8_t> buf, size_t& cursor, uint16_t code, std::string_view reason) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if ((code < 100U) || (code > 699U)) {
         return make_error_code(StunError::InvalidErrorCode);
     }
-    auto const class_byte = static_cast<uint8_t>(code / 100U);
-    auto const number_byte = static_cast<uint8_t>(code % 100U);
-
-    size_t const value_len = 4 + reason.size();
-    if (value_len > 0xFFFFU) {
-        return make_error_code(StunError::InvalidAttributeLength);
-    }
 
     std::array<uint8_t, 4 + 256> value_buf{};
-    if (reason.size() > (value_buf.size() - 4)) {
+    if (error_reason_too_long(reason.size(), value_buf.size() - 4)) {
         return make_error_code(StunError::InvalidAttributeLength);
     }
-    value_buf[0] = 0;
-    value_buf[1] = 0;
-    value_buf[2] = class_byte & 0x07U;
-    value_buf[3] = number_byte;
+    write_error_code_head(value_buf.data(), code);
     statusbar::span_copy(std::span<uint8_t>{value_buf.data() + 4, reason.size()}, statusbar::make_const_span(reason));
 
     return append_attribute(
-        buf, cursor, static_cast<uint16_t>(AttributeType::ErrorCode), std::span<uint8_t const>{value_buf.data(), value_len});
+        buf,
+        cursor,
+        static_cast<uint16_t>(AttributeType::ErrorCode),
+        std::span<uint8_t const>{value_buf.data(), 4 + reason.size()});
 }
 
 auto decode_error_code(std::span<uint8_t const> value, uint16_t& code, std::span<uint8_t const>& reason) -> std::error_code
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     if (value.size() < 4) {
         return make_error_code(StunError::InvalidErrorCode);
     }
     auto const class_byte = static_cast<uint16_t>(value[2] & 0x07U);
-    auto const number_byte = value[3];
-    if ((class_byte < 1U) || (class_byte > 6U) || (number_byte > 99U)) {
+    if ((class_byte < 1U) || (class_byte > 6U) || (value[3] > 99U)) {
         return make_error_code(StunError::InvalidErrorCode);
     }
-    code = static_cast<uint16_t>((class_byte * 100U) + number_byte);
+    code = static_cast<uint16_t>((class_byte * 100U) + value[3]);
     reason = value.subspan(4);
     return {};
 }
