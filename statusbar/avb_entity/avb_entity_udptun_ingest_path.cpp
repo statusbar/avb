@@ -307,8 +307,29 @@ void UdptunIngestPath::ingest_silence(size_t const frames)
     ingest_audio(std::span<uint8_t const>{silence_buf_}.first(need), /*real_source=*/false, /*rt_caller=*/true);
 }
 
+namespace {
+
+/// One sweep sample as the tunnel codec's int32: clamped to [-1, 1] and scaled to full range.
+auto sweep_sample_as_int32(float const sample_f) -> int32_t
+{
+    float const clamped = (sample_f > 1.0F) ? 1.0F : ((sample_f < -1.0F) ? -1.0F : sample_f);
+    return static_cast<int32_t>(clamped * 2147483647.0F);
+}
+
+/// Store one frame of interleaved big-endian int32 at @p frame_out: @p v on
+/// channel @p sweep_ch and silence on every other channel.
+void store_sweep_frame(uint8_t* const frame_out, size_t const channels, size_t const sweep_ch, int32_t const v)
+{
+    for (size_t ch = 0; ch < channels; ++ch) {
+        int32_t const s = (ch == sweep_ch) ? v : 0;
+        span_store(std::span<uint8_t>{frame_out + (ch * 4), 4}, ieee::quadlet_t{static_cast<uint32_t>(s)});
+    }
+}
+
+}  // namespace
+
 void UdptunIngestPath::ingest_sweep(size_t const frames)
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
+{
     // Generate `frames` of the logarithmic sweep on sweep_channel (silence on all
     // other channels), encode interleaved int32 BIG-ENDIAN (the tunnel codec's
     // network-order AAF int32 format -- same layout as ingest_am824_as_int32),
@@ -322,16 +343,9 @@ void UdptunIngestPath::ingest_sweep(size_t const frames)
         return;  // pre-sized in build_state; never grow on the hot path
     }
     size_t const sweep_ch = (config_.sweep_channel < channels_) ? config_.sweep_channel : 0;
-    uint8_t* const out = sweep_buf_.data();
     for (size_t f = 0; f < frames; ++f) {
-        float const sample_f = sweep_gen_.next();  // one sample period per frame
-        float const clamped = (sample_f > 1.0F) ? 1.0F : ((sample_f < -1.0F) ? -1.0F : sample_f);
-        auto const v = static_cast<int32_t>(clamped * 2147483647.0F);
-        for (size_t ch = 0; ch < channels_; ++ch) {
-            int32_t const s = (ch == sweep_ch) ? v : 0;
-            size_t const off = ((f * static_cast<size_t>(channels_)) + ch) * 4;
-            span_store(std::span<uint8_t>{out + off, 4}, ieee::quadlet_t{static_cast<uint32_t>(s)});
-        }
+        auto const v = sweep_sample_as_int32(sweep_gen_.next());  // one sample period per frame
+        store_sweep_frame(sweep_buf_.data() + (f * static_cast<size_t>(channels_) * 4), channels_, sweep_ch, v);
     }
     ingest_audio(std::span<uint8_t const>{sweep_buf_}.first(need), /*real_source=*/true, /*rt_caller=*/true);
 }

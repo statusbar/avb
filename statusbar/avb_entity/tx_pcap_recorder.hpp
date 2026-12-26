@@ -69,15 +69,8 @@ class TxPcapRecorder
     /// gPTP time at transmit. The first call arms the window. No-op once the
     /// window has closed. Never allocates or does I/O.
     void record(std::span<uint8_t const> frame, uint64_t gptp_ns) noexcept
-    {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if (!armed_) {
-            return;
-        }
-        if (start_gptp_ns_ == 0) {
-            start_gptp_ns_ = (gptp_ns == 0) ? 1 : gptp_ns;  // avoid re-arming on a 0 sample
-        }
-        if ((gptp_ns >= start_gptp_ns_) && ((gptp_ns - start_gptp_ns_) >= duration_ns_)) {
-            close_window();
+    {
+        if (!window_open_at(gptp_ns)) {
             return;
         }
         uint32_t const cap_len = (frame.size() < snaplen_) ? static_cast<uint32_t>(frame.size()) : snaplen_;
@@ -86,13 +79,7 @@ class TxPcapRecorder
             close_window();  // arena full -- stop cleanly, keep what we have
             return;
         }
-        uint8_t* p = arena_.data() + used_;
-        store_u64(p, gptp_ns);
-        store_u32(p + 8, cap_len);
-        store_u32(p + 12, static_cast<uint32_t>(frame.size()));  // original (untruncated) length
-        span_copy(make_span(arena_, {.start = used_ + REC_HDR, .length = cap_len}), frame.first(cap_len));
-        used_ += need;
-        ++frames_;
+        append_record(frame, gptp_ns, cap_len);
     }
 
     /// Non-RT. Write the captured frames to `path_` as a libpcap (us-resolution,
@@ -113,6 +100,43 @@ class TxPcapRecorder
 
   private:
     static constexpr size_t REC_HDR = 16;  // ts_ns(8) + cap_len(4) + orig_len(4)
+
+    /// RT-safe. True while the window takes a frame stamped @p gptp_ns. The
+    /// first frame starts the window; a frame at or past its end closes it.
+    [[nodiscard]] auto window_open_at(uint64_t gptp_ns) noexcept -> bool
+    {
+        if (!armed_) {
+            return false;
+        }
+        if (start_gptp_ns_ == 0) {
+            start_gptp_ns_ = (gptp_ns == 0) ? 1 : gptp_ns;  // avoid re-arming on a 0 sample
+        }
+        if ((gptp_ns >= start_gptp_ns_) && ((gptp_ns - start_gptp_ns_) >= duration_ns_)) {
+            close_window();
+            return false;
+        }
+        return true;
+    }
+
+    /// RT-safe. Write a record's header at the arena's end: the time, the
+    /// captured length and the frame's original length.
+    void store_record_header(uint64_t gptp_ns, uint32_t cap_len, uint32_t orig_len) noexcept
+    {
+        uint8_t* p = arena_.data() + used_;
+        store_u64(p, gptp_ns);
+        store_u32(p + 8, cap_len);
+        store_u32(p + 12, orig_len);  // original (untruncated) length
+    }
+
+    /// RT-safe. Append a record with the first @p cap_len bytes of @p frame.
+    /// The caller has checked that the arena has room for it.
+    void append_record(std::span<uint8_t const> frame, uint64_t gptp_ns, uint32_t cap_len) noexcept
+    {
+        store_record_header(gptp_ns, cap_len, static_cast<uint32_t>(frame.size()));
+        span_copy(make_span(arena_, {.start = used_ + REC_HDR, .length = cap_len}), frame.first(cap_len));
+        used_ += REC_HDR + cap_len;
+        ++frames_;
+    }
 
     /// A new capture file at path_. FileWriter::open APPENDS to an existing
     /// pcap; a capture must be a fresh file, so a stale one (a prior run's
