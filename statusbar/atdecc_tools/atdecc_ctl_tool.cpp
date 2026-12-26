@@ -636,6 +636,132 @@ auto identify_entity(MessageReactor& reactor, ControllerSimple& ctrl, Op const& 
     return send_identify(reactor, ctrl, make_identify_action(op, *eid));
 }
 
+/// Dispatch @p action, wait for its command @p cmd_code to complete and print
+/// how it ended in @p describe's words. True when the command succeeded.
+auto complete_command(
+    MessageReactor& reactor,
+    ControllerSimple& ctrl,
+    ControllerAction const& action,
+    uint16_t cmd_code,
+    std::string (*describe)(atdecc_tools::CommandCompletedEvent const&)) -> bool
+{
+    ctrl.dispatch(action, elapsed_ns());
+    atdecc_tools::CommandCompletedEvent done_ev{};
+    if (!await_command(reactor, ctrl, cmd_code, done_ev)) {
+        std::println("  FAILED (no completion within 5s)");
+        return false;
+    }
+    std::println("  {}", describe(done_ev));
+    return done_ev.ok();
+}
+
+/// The Set or GetClockSource action of @p op for the entity it resolved to.
+auto make_clock_source_action(Op const& op, Eui64 const& entity) -> ControllerAction
+{
+    ControllerAction action{};
+    action.kind = (op.kind == OpKind::SetClockSource) ? ControllerActionKind::SetClockSource : ControllerActionKind::GetClockSource;
+    action.request.talker_entity_id = entity;
+    action.request.desc_index = static_cast<uint16_t>(op.clock_domain);
+    action.request.clock_source_index = op.clock_source;
+    return action;
+}
+
+/// A clock source command's outcome, with the domain and the source its
+/// response carries when it succeeded.
+auto describe_clock_source_completion(atdecc_tools::CommandCompletedEvent const& done_ev) -> std::string
+{
+    auto text = describe_completion(done_ev);
+    if (done_ev.ok() && (done_ev.response.size() >= aem::AemClockSourcePayload::LENGTH)) {
+        aem::AemClockSourcePayload csp{};
+        span_load(csp, std::span<uint8_t const>{done_ev.response.data(), aem::AemClockSourcePayload::LENGTH});
+        text += std::format(" clock_domain={} clock_source={}", csp.descriptor_index.get(), csp.clock_source_index.get());
+    }
+    return text;
+}
+
+/// set-clock-source and get-clock-source: send the command to the entity
+/// @p op names and print the clock source it answers with.
+auto clock_source_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, std::vector<EntityDisplayInfo> const& snap)
+    -> bool
+{
+    auto const eid = resolve_or_report(op.entity, snap);
+    if (!eid) {
+        return false;
+    }
+    bool const is_set = (op.kind == OpKind::SetClockSource);
+    std::println(
+        "{} {} clock_domain={}{} ...",
+        is_set ? "set-clock-source" : "get-clock-source",
+        op.entity,
+        op.clock_domain,
+        is_set ? std::format(" clock_source={}", op.clock_source) : std::string{});
+    auto const cmd_code = is_set ? AEM_COMMAND_SET_CLOCK_SOURCE : AEM_COMMAND_GET_CLOCK_SOURCE;
+    return complete_command(reactor, ctrl, make_clock_source_action(op, *eid), cmd_code, describe_clock_source_completion);
+}
+
+/// Copy the source signal @p op names into a request.
+void set_signal_source(atdecc_tools::StreamRequest& request, Op const& op)
+{
+    request.signal_type = op.signal_type;
+    request.signal_index = op.signal_index;
+    request.signal_output = op.signal_output;
+}
+
+/// The Set or GetSignalSelector action of @p op for the entity it resolved to.
+auto make_signal_selector_action(Op const& op, Eui64 const& entity) -> ControllerAction
+{
+    ControllerAction action{};
+    action.kind =
+        (op.kind == OpKind::SetSignalSelector) ? ControllerActionKind::SetSignalSelector : ControllerActionKind::GetSignalSelector;
+    action.request.talker_entity_id = entity;
+    action.request.desc_index = op.descriptor;
+    set_signal_source(action.request, op);
+    return action;
+}
+
+/// A signal selector command's outcome, with the selector and the source its
+/// response carries when it succeeded.
+auto describe_signal_selector_completion(atdecc_tools::CommandCompletedEvent const& done_ev) -> std::string
+{
+    auto text = describe_completion(done_ev);
+    if (done_ev.ok() && (done_ev.response.size() >= (aem::AemSignalSelectorPayload::LENGTH - 2))) {
+        aem::AemSignalSelectorPayload ssp{};
+        span_load_padded(ssp, std::span<uint8_t const>{done_ev.response.data(), done_ev.response.size()});
+        text += std::format(
+            " signal_selector={} signal_type={} signal_index={} signal_output={}",
+            ssp.descriptor_index.get(),
+            aem::descriptor_type_name(ssp.source.signal_type.get()),
+            ssp.source.signal_index.get(),
+            ssp.source.signal_output.get());
+    }
+    return text;
+}
+
+/// set-signal-selector and get-signal-selector: send the command to the entity
+/// @p op names and print the source it answers with.
+auto signal_selector_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, std::vector<EntityDisplayInfo> const& snap)
+    -> bool
+{
+    auto const eid = resolve_or_report(op.entity, snap);
+    if (!eid) {
+        return false;
+    }
+    bool const is_set = (op.kind == OpKind::SetSignalSelector);
+    std::println(
+        "{} {} descriptor={}{} ...",
+        is_set ? "set-signal-selector" : "get-signal-selector",
+        op.entity,
+        op.descriptor,
+        is_set ? std::format(
+                     " signal_type={} signal_index={} signal_output={}",
+                     atdecc::aem::descriptor_type_name(op.signal_type),
+                     op.signal_index,
+                     op.signal_output)
+               : std::string{});
+    auto const cmd_code = is_set ? AEM_COMMAND_SET_SIGNAL_SELECTOR : AEM_COMMAND_GET_SIGNAL_SELECTOR;
+    return complete_command(reactor, ctrl, make_signal_selector_action(op, *eid), cmd_code, describe_signal_selector_completion);
+}
+
 auto execute_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, bool trace = false) -> bool
 {
     auto const snap = snapshot_with(reactor, ctrl, atdecc_tools::op_entity_names(op));
@@ -645,85 +771,11 @@ auto execute_op(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, b
         case OpKind::Disconnect:
             return execute_stream_op(reactor, ctrl, op, trace, snap);
         case OpKind::SetClockSource:
-        case OpKind::GetClockSource: {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-            auto const eid = resolve_or_report(op.entity, snap);
-            if (!eid) {
-                return false;
-            }
-            bool const is_set = (op.kind == OpKind::SetClockSource);
-            ControllerAction action{};
-            action.kind = is_set ? ControllerActionKind::SetClockSource : ControllerActionKind::GetClockSource;
-            action.request.talker_entity_id = *eid;
-            action.request.desc_index = static_cast<uint16_t>(op.clock_domain);
-            action.request.clock_source_index = op.clock_source;
-            std::println(
-                "{} {} clock_domain={}{} ...",
-                is_set ? "set-clock-source" : "get-clock-source",
-                op.entity,
-                op.clock_domain,
-                is_set ? std::format(" clock_source={}", op.clock_source) : std::string{});
-            ctrl.dispatch(action, elapsed_ns());
-            atdecc_tools::CommandCompletedEvent done_ev{};
-            auto const cmd_code = is_set ? AEM_COMMAND_SET_CLOCK_SOURCE : AEM_COMMAND_GET_CLOCK_SOURCE;
-            if (!await_command(reactor, ctrl, cmd_code, done_ev)) {
-                std::println("  FAILED (no completion within 5s)");
-                return false;
-            }
-            auto text = describe_completion(done_ev);
-            if (done_ev.ok() && (done_ev.response.size() >= aem::AemClockSourcePayload::LENGTH)) {
-                aem::AemClockSourcePayload csp{};
-                span_load(csp, std::span<uint8_t const>{done_ev.response.data(), aem::AemClockSourcePayload::LENGTH});
-                text += std::format(" clock_domain={} clock_source={}", csp.descriptor_index.get(), csp.clock_source_index.get());
-            }
-            std::println("  {}", text);
-            return done_ev.ok();
-        }
+        case OpKind::GetClockSource:
+            return clock_source_op(reactor, ctrl, op, snap);
         case OpKind::SetSignalSelector:
-        case OpKind::GetSignalSelector: {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-            auto const eid = resolve_or_report(op.entity, snap);
-            if (!eid) {
-                return false;
-            }
-            bool const is_set = (op.kind == OpKind::SetSignalSelector);
-            ControllerAction action{};
-            action.kind = is_set ? ControllerActionKind::SetSignalSelector : ControllerActionKind::GetSignalSelector;
-            action.request.talker_entity_id = *eid;
-            action.request.desc_index = op.descriptor;
-            action.request.signal_type = op.signal_type;
-            action.request.signal_index = op.signal_index;
-            action.request.signal_output = op.signal_output;
-            std::println(
-                "{} {} descriptor={}{} ...",
-                is_set ? "set-signal-selector" : "get-signal-selector",
-                op.entity,
-                op.descriptor,
-                is_set ? std::format(
-                             " signal_type={} signal_index={} signal_output={}",
-                             atdecc::aem::descriptor_type_name(op.signal_type),
-                             op.signal_index,
-                             op.signal_output)
-                       : std::string{});
-            ctrl.dispatch(action, elapsed_ns());
-            atdecc_tools::CommandCompletedEvent done_ev{};
-            auto const cmd_code = is_set ? AEM_COMMAND_SET_SIGNAL_SELECTOR : AEM_COMMAND_GET_SIGNAL_SELECTOR;
-            if (!await_command(reactor, ctrl, cmd_code, done_ev)) {
-                std::println("  FAILED (no completion within 5s)");
-                return false;
-            }
-            auto text = describe_completion(done_ev);
-            if (done_ev.ok() && (done_ev.response.size() >= (aem::AemSignalSelectorPayload::LENGTH - 2))) {
-                aem::AemSignalSelectorPayload ssp{};
-                span_load_padded(ssp, std::span<uint8_t const>{done_ev.response.data(), done_ev.response.size()});
-                text += std::format(
-                    " signal_selector={} signal_type={} signal_index={} signal_output={}",
-                    ssp.descriptor_index.get(),
-                    aem::descriptor_type_name(ssp.source.signal_type.get()),
-                    ssp.source.signal_index.get(),
-                    ssp.source.signal_output.get());
-            }
-            std::println("  {}", text);
-            return done_ev.ok();
-        }
+        case OpKind::GetSignalSelector:
+            return signal_selector_op(reactor, ctrl, op, snap);
         case OpKind::Identify:
             return identify_entity(reactor, ctrl, op, snap);
     }
@@ -837,6 +889,195 @@ auto discover_entities(MessageReactor& reactor, ControllerSimple& ctrl, Config c
     return snapshot_with(reactor, ctrl, named_entities(config));
 }
 
+/// One listener sink that get-rx-state asks for its state.
+struct RxSink
+{
+    Eui64 id;
+    uint16_t uid;
+    std::string label;
+};
+
+/// The one sink an endpoint names. Nothing, after the report, when its entity
+/// is not in @p snap.
+auto listener_rx_sink(atdecc_tools::Endpoint const& l, std::vector<EntityDisplayInfo> const& snap)
+    -> std::optional<std::vector<RxSink>>
+{
+    auto const lid = resolve_or_report(l.name, snap);
+    if (!lid) {
+        return std::nullopt;
+    }
+    return std::vector<RxSink>{{*lid, l.unique_id, std::format("{}:{}", l.name, l.unique_id)}};
+}
+
+/// How many listener sinks the entity @p eid advertises in @p snap; 0 when
+/// it is not there.
+auto listener_sink_count(Eui64 const& eid, std::vector<EntityDisplayInfo> const& snap) -> uint16_t
+{
+    uint16_t count = 0;
+    for (auto const& e : snap) {
+        if (e.entity_id == eid) {
+            count = e.listener_stream_sinks;
+        }
+    }
+    return count;
+}
+
+/// The sinks 0 to @p count - 1 of one entity, each labelled NAME:UID.
+auto numbered_rx_sinks(Eui64 const& eid, std::string const& name, uint16_t count) -> std::vector<RxSink>
+{
+    std::vector<RxSink> sinks;
+    for (uint16_t i = 0; i < count; ++i) {
+        sinks.push_back({eid, i, std::format("{}:{}", name, i)});
+    }
+    return sinks;
+}
+
+/// Every listener sink of the entity --entity names. Nothing, after the
+/// report, when the entity is not in @p snap or advertises no sink.
+auto entity_rx_sinks(Config const& config, std::vector<EntityDisplayInfo> const& snap) -> std::optional<std::vector<RxSink>>
+{
+    auto const eid = resolve_or_report(config.entity, snap);
+    if (!eid) {
+        return std::nullopt;
+    }
+    uint16_t const count = listener_sink_count(*eid, snap);
+    if (count == 0) {
+        std::println(stderr, "Error: '{}' advertises no listener sinks", config.entity);
+        return std::nullopt;
+    }
+    return numbered_rx_sinks(*eid, config.entity, count);
+}
+
+/// The sinks get-rx-state asks: the one --listener names, or every sink of
+/// --entity. Nothing, after the report, when the command line names none.
+auto rx_sinks_to_ask(Config const& config, std::vector<EntityDisplayInfo> const& snap) -> std::optional<std::vector<RxSink>>
+{
+    if (auto const l = atdecc_tools::parse_endpoint(config.listener)) {
+        return listener_rx_sink(*l, snap);
+    }
+    if (!config.entity.empty()) {
+        return entity_rx_sinks(config, snap);
+    }
+    std::println(stderr, "Error: get-rx-state needs --listener=NAME:UID or --entity=NAME");
+    return std::nullopt;
+}
+
+/// What a GET_RX_STATE reply says about its sink.
+auto describe_rx_state(atdecc_tools::RxStateEvent const& r) -> std::string
+{
+    if (r.connected) {
+        return std::format(
+            "CONNECTED to talker {}:{} (status={})",
+            ieee::to_string(r.talker_entity_id).view(),
+            r.talker_unique_id,
+            static_cast<int>(r.status));
+    }
+    return std::format("not connected (status={})", static_cast<int>(r.status));
+}
+
+/// Ask one sink for its ACMP receive state and wait for the reply, re-issued
+/// up to three times since a single ACMP datagram can be lost. The reply in
+/// words, or nothing when none came.
+auto ask_rx_state(MessageReactor& reactor, ControllerSimple& ctrl, RxSink const& s) -> std::optional<std::string>
+{
+    std::optional<std::string> text;
+    constexpr int kAttempts = 3;
+    for (int attempt = 0; (attempt < kAttempts) && (!text); ++attempt) {
+        ctrl.query_rx_state(s.id, s.uid, elapsed_ns());
+        (void)pump(
+            reactor,
+            ctrl,
+            600,
+            [&] { return text.has_value(); },
+            [&](auto const& ev) {
+                if (auto const* r = std::get_if<atdecc_tools::RxStateEvent>(&ev)) {
+                    if ((r->listener_entity_id == s.id) && (r->listener_unique_id == s.uid)) {
+                        text = describe_rx_state(*r);
+                    }
+                }
+            });
+    }
+    return text;
+}
+
+/// get-rx-state (ACMP listener-sink connection state).
+/// Diagnostic for the macOS acquire path: Audio MIDI Setup / avbdiagnose send
+/// ACMP GET_RX_STATE to each of the entity's listener sinks and abort the
+/// acquire ("Input stream N ... timed out") if any sink does not reply. This
+/// probes exactly that: query one sink (--listener NAME:UID) or every sink of
+/// an entity (--entity NAME), and report reply-vs-timeout per sink.
+auto run_get_rx_state(
+    Config const& config, MessageReactor& reactor, ControllerSimple& ctrl, std::vector<EntityDisplayInfo> const& snap) -> int
+{
+    auto const sinks = rx_sinks_to_ask(config, snap);
+    if (!sinks) {
+        return 1;
+    }
+    int failures = 0;
+    for (auto const& s : *sinks) {
+        if (auto const text = ask_rx_state(reactor, ctrl, s)) {
+            std::println("  {:<22} REPLY: {}", s.label, *text);
+        } else {
+            std::println("  {:<22} TIMEOUT (no GET_RX_STATE_RESPONSE)", s.label);
+            ++failures;
+        }
+    }
+    std::println("get-rx-state: {} replied, {} timed out", sinks->size() - static_cast<size_t>(failures), failures);
+    return failures == 0 ? 0 : 1;
+}
+
+/// Ask one talker source for its ACMP transmit state and wait for the
+/// connection it reports, re-issued up to three times. The connection in
+/// words, or nothing when none was reported.
+auto ask_tx_state(MessageReactor& reactor, ControllerSimple& ctrl, Eui64 const& tid, uint16_t uid) -> std::optional<std::string>
+{
+    std::optional<std::string> text;
+    constexpr int kAttempts = 3;
+    for (int attempt = 0; (attempt < kAttempts) && (!text); ++attempt) {
+        ctrl.query_tx_state(tid, uid, elapsed_ns());
+        (void)pump(
+            reactor,
+            ctrl,
+            600,
+            [&] { return text.has_value(); },
+            [&](auto const& ev) {
+                if (auto const* c = std::get_if<atdecc_tools::ConnectionAddedEvent>(&ev)) {
+                    if ((c->connection.talker_entity_id == tid) && (c->connection.talker_unique_id == uid)) {
+                        text = std::format(
+                            "connection present (listener {})", ieee::to_string(c->connection.listener_entity_id).view());
+                    }
+                }
+            });
+    }
+    return text;
+}
+
+/// get-tx-state (ACMP talker-source connection state).
+/// Companion to get-rx-state: probes the TALKER side, which macOS reads
+/// successfully. Run both to isolate whether silence is listener-specific.
+auto run_get_tx_state(
+    Config const& config, MessageReactor& reactor, ControllerSimple& ctrl, std::vector<EntityDisplayInfo> const& snap) -> int
+{
+    auto const t = atdecc_tools::parse_endpoint(config.talker);
+    if (!t) {
+        std::println(stderr, "Error: get-tx-state needs --talker=NAME:UID");
+        return 1;
+    }
+    auto const tid = resolve_or_report(t->name, snap);
+    if (!tid) {
+        return 1;
+    }
+    // The ACMP_TRACE env var prints every received ACMP frame, so a
+    // GET_TX_STATE_RESPONSE shows there even when there is no connection
+    // (which would not raise a ConnectionAddedEvent).
+    std::println(
+        "  {}:{:<20} {}",
+        t->name,
+        t->unique_id,
+        ask_tx_state(reactor, ctrl, *tid, t->unique_id).value_or("no ConnectionAddedEvent (check ACMP_TRACE for mt=5 reply)"));
+    return 0;
+}
+
 /// The commands that ask and change nothing: list, validate, get-rx-state and
 /// get-tx-state. nullopt when @p config names none of them.
 auto run_query_command(
@@ -941,132 +1182,71 @@ auto run_query_command(
         return errors == 0 ? 0 : 1;
     }
 
-    // ----- get-rx-state (ACMP listener-sink connection state) -----
-    // Diagnostic for the macOS acquire path: Audio MIDI Setup / avbdiagnose send
-    // ACMP GET_RX_STATE to each of the entity's listener sinks and abort the
-    // acquire ("Input stream N ... timed out") if any sink does not reply. This
-    // probes exactly that: query one sink (--listener NAME:UID) or every sink of
-    // an entity (--entity NAME), and report reply-vs-timeout per sink.
-    if (config.command == "get-rx-state") {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        struct Sink
-        {
-            Eui64 id;
-            uint16_t uid;
-            std::string label;
-        };
-        std::vector<Sink> sinks;
-        if (auto const l = atdecc_tools::parse_endpoint(config.listener)) {
-            auto const lid = resolve_or_report(l->name, snap);
-            if (!lid) {
-                return 1;
-            }
-            sinks.push_back({*lid, l->unique_id, std::format("{}:{}", l->name, l->unique_id)});
-        } else if (!config.entity.empty()) {
-            auto const eid = resolve_or_report(config.entity, snap);
-            if (!eid) {
-                return 1;
-            }
-            uint16_t count = 0;
-            for (auto const& e : snap) {
-                if (e.entity_id == *eid) {
-                    count = e.listener_stream_sinks;
-                }
-            }
-            if (count == 0) {
-                std::println(stderr, "Error: '{}' advertises no listener sinks", config.entity);
-                return 1;
-            }
-            for (uint16_t i = 0; i < count; ++i) {
-                sinks.push_back({*eid, i, std::format("{}:{}", config.entity, i)});
-            }
-        } else {
-            std::println(stderr, "Error: get-rx-state needs --listener=NAME:UID or --entity=NAME");
-            return 1;
-        }
-
-        int failures = 0;
-        for (auto const& s : sinks) {
-            bool got = false;
-            std::string text;
-            // Re-issue across the budget; a single ACMP datagram can be lost.
-            constexpr int kAttempts = 3;
-            for (int attempt = 0; (attempt < kAttempts) && (!got); ++attempt) {
-                ctrl->query_rx_state(s.id, s.uid, elapsed_ns());
-                (void)pump(
-                    reactor,
-                    *ctrl,
-                    600,
-                    [&] { return got; },
-                    [&](auto const& ev) {
-                        if (auto const* r = std::get_if<atdecc_tools::RxStateEvent>(&ev)) {
-                            if ((r->listener_entity_id == s.id) && (r->listener_unique_id == s.uid)) {
-                                got = true;
-                                if (r->connected) {
-                                    text = std::format(
-                                        "CONNECTED to talker {}:{} (status={})",
-                                        ieee::to_string(r->talker_entity_id).view(),
-                                        r->talker_unique_id,
-                                        static_cast<int>(r->status));
-                                } else {
-                                    text = std::format("not connected (status={})", static_cast<int>(r->status));
-                                }
-                            }
-                        }
-                    });
-            }
-            if (got) {
-                std::println("  {:<22} REPLY: {}", s.label, text);
-            } else {
-                std::println("  {:<22} TIMEOUT (no GET_RX_STATE_RESPONSE)", s.label);
-                ++failures;
-            }
-        }
-        std::println("get-rx-state: {} replied, {} timed out", sinks.size() - static_cast<size_t>(failures), failures);
-        return failures == 0 ? 0 : 1;
+    if (config.command == "get-rx-state") {
+        return run_get_rx_state(config, reactor, *ctrl, snap);
     }
-
-    // ----- get-tx-state (ACMP talker-source connection state) -----
-    // Companion to get-rx-state: probes the TALKER side, which macOS reads
-    // successfully. Run both to isolate whether silence is listener-specific.
-    if (config.command == "get-tx-state") {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        auto const t = atdecc_tools::parse_endpoint(config.talker);
-        if (!t) {
-            std::println(stderr, "Error: get-tx-state needs --talker=NAME:UID");
-            return 1;
-        }
-        auto const tid = resolve_or_report(t->name, snap);
-        if (!tid) {
-            return 1;
-        }
-        bool got = false;
-        std::string text;
-        constexpr int kAttempts = 3;
-        for (int attempt = 0; (attempt < kAttempts) && (!got); ++attempt) {
-            ctrl->query_tx_state(*tid, t->unique_id, elapsed_ns());
-            (void)pump(
-                reactor,
-                *ctrl,
-                600,
-                [&] { return got; },
-                [&](auto const& ev) {
-                    if (auto const* c = std::get_if<atdecc_tools::ConnectionAddedEvent>(&ev)) {
-                        if ((c->connection.talker_entity_id == *tid) && (c->connection.talker_unique_id == t->unique_id)) {
-                            got = true;
-                            text = std::format(
-                                "connection present (listener {})", ieee::to_string(c->connection.listener_entity_id).view());
-                        }
-                    }
-                });
-        }
-        // The ACMP_TRACE env var prints every received ACMP frame, so a
-        // GET_TX_STATE_RESPONSE shows there even when there is no connection
-        // (which would not raise a ConnectionAddedEvent).
-        std::println(
-            "  {}:{:<20} {}", t->name, t->unique_id, got ? text : "no ConnectionAddedEvent (check ACMP_TRACE for mt=5 reply)");
-        return 0;
+    if (config.command == "get-tx-state") {
+        return run_get_tx_state(config, reactor, *ctrl, snap);
     }
 
     return std::nullopt;
+}
+
+/// The get-signal-selector op the command line describes; a set starts from it.
+auto signal_selector_get_op(Config const& config) -> Op
+{
+    Op op{};
+    op.kind = OpKind::GetSignalSelector;
+    op.entity = config.entity;
+    op.descriptor = static_cast<uint16_t>(config.descriptor);
+    return op;
+}
+
+/// The set-signal-selector op the command line describes, with the source
+/// signal type --signal-type parsed to.
+auto signal_selector_set_op(Config const& config, uint16_t sig_type) -> Op
+{
+    Op op = signal_selector_get_op(config);
+    op.kind = OpKind::SetSignalSelector;
+    op.signal_type = sig_type;
+    op.signal_index = static_cast<uint16_t>(config.signal_index);
+    op.signal_output = static_cast<uint16_t>(config.signal_output);
+    return op;
+}
+
+/// The op of set-signal-selector or get-signal-selector. Nothing, after the
+/// report, when a set's --signal-type names no descriptor type.
+auto signal_selector_op_of(Config const& config) -> std::optional<Op>
+{
+    if (config.command != "set-signal-selector") {
+        return signal_selector_get_op(config);
+    }
+    auto const sig_type = atdecc_tools::parse_descriptor_type(config.signal_type);
+    if (!sig_type) {
+        std::println(stderr, "Error: --signal-type must be a descriptor type name (e.g. AUDIO_CLUSTER) or integer");
+        return std::nullopt;
+    }
+    return signal_selector_set_op(config, *sig_type);
+}
+
+/// set-signal-selector and get-signal-selector from the command line: the
+/// options checked, then the one op run.
+auto run_signal_selector_command(Config const& config, MessageReactor& reactor, ControllerSimple& ctrl) -> int
+{
+    if (config.entity.empty()) {
+        std::println(stderr, "Error: --entity is required");
+        return 1;
+    }
+    if ((config.descriptor < 0) || (config.descriptor > 0xFFFF) || (config.signal_index < 0) || (config.signal_index > 0xFFFF) ||
+        (config.signal_output < 0) || (config.signal_output > 0xFFFF)) {
+        std::println(stderr, "Error: --descriptor, --signal-index, and --signal-output must be 0..65535");
+        return 1;
+    }
+    auto const op = signal_selector_op_of(config);
+    if (!op) {
+        return 1;
+    }
+    return execute_op(reactor, ctrl, *op) ? 0 : 1;
 }
 
 /// The commands that are one operation, named on the command line: connect,
@@ -1114,34 +1294,8 @@ auto run_op_command(Config const& config, MessageReactor& reactor, ControllerSim
         return execute_op(reactor, *ctrl, op) ? 0 : 1;
     }
 
-    if ((config.command == "set-signal-selector") ||
-        (config.command == "get-signal-selector")) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if (config.entity.empty()) {
-            std::println(stderr, "Error: --entity is required");
-            return 1;
-        }
-        if ((config.descriptor < 0) || (config.descriptor > 0xFFFF) || (config.signal_index < 0) ||
-            (config.signal_index > 0xFFFF) || (config.signal_output < 0) || (config.signal_output > 0xFFFF)) {
-            std::println(stderr, "Error: --descriptor, --signal-index, and --signal-output must be 0..65535");
-            return 1;
-        }
-        Op op{};
-        op.entity = config.entity;
-        op.descriptor = static_cast<uint16_t>(config.descriptor);
-        if (config.command == "set-signal-selector") {
-            auto const sig_type = atdecc_tools::parse_descriptor_type(config.signal_type);
-            if (!sig_type) {
-                std::println(stderr, "Error: --signal-type must be a descriptor type name (e.g. AUDIO_CLUSTER) or integer");
-                return 1;
-            }
-            op.kind = OpKind::SetSignalSelector;
-            op.signal_type = *sig_type;
-            op.signal_index = static_cast<uint16_t>(config.signal_index);
-            op.signal_output = static_cast<uint16_t>(config.signal_output);
-        } else {
-            op.kind = OpKind::GetSignalSelector;
-        }
-        return execute_op(reactor, *ctrl, op) ? 0 : 1;
+    if ((config.command == "set-signal-selector") || (config.command == "get-signal-selector")) {
+        return run_signal_selector_command(config, reactor, *ctrl);
     }
 
     if (config.command == "identify") {
@@ -1159,11 +1313,115 @@ auto run_op_command(Config const& config, MessageReactor& reactor, ControllerSim
     return std::nullopt;
 }
 
+/// The operations of the TOML file --file names. Nothing, after the report,
+/// when the file does not parse or holds an operation that is not valid.
+auto load_ops(Config const& config) -> std::optional<std::vector<Op>>
+{
+    auto parsed = toml::parse_file(config.file);
+    if (!parsed) {
+        std::println(stderr, "Error: cannot parse '{}': {}", config.file, parsed.error().message());
+        return std::nullopt;
+    }
+    std::string err;
+    auto ops = atdecc_tools::parse_batch_ops(*parsed, err);
+    if (!ops) {
+        std::println(stderr, "Error: {}", err);
+    }
+    return ops;
+}
+
+/// What one supervise pass did with the connections it was given.
+struct SupervisePass
+{
+    int legs{0};      ///< connections whose talker and listener both resolved
+    int already{0};   ///< of those, found connected and left alone
+    int asserted{0};  ///< of those, sent a CONNECT_RX
+};
+
+/// Ensure one connection between resolved endpoints (talker, listener): leave
+/// it alone when the listener says it is connected to the talker, assert a
+/// single CONNECT_RX otherwise. True when it was left alone.
+auto leg_left_alone(MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, std::pair<Eui64, Eui64> const& ids) -> bool
+{
+    auto const label = std::format("{}:{} -> {}:{}", op.talker.name, op.talker.unique_id, op.listener.name, op.listener.unique_id);
+    if (leg_connected(reactor, ctrl, ids.first, op.talker.unique_id, ids.second, op.listener.unique_id)) {
+        std::println("supervise: {} CONNECTED -> leave as-is", label);
+        return true;
+    }
+    std::println("supervise: {} not connected -> assert CONNECT_RX", label);
+    connect_leg(reactor, ctrl, ids.first, op.talker.unique_id, ids.second, op.listener.unique_id);
+    return false;
+}
+
+/// One connection of a supervise pass, counted into @p pass. A connection
+/// whose talker or listener is not in @p snap cannot be acted on and is
+/// passed over.
+void supervise_leg(
+    MessageReactor& reactor, ControllerSimple& ctrl, Op const& op, std::vector<EntityDisplayInfo> const& snap, SupervisePass& pass)
+{
+    auto const ids = resolve_stream_endpoints(op, snap);
+    if (!ids) {
+        return;
+    }
+    ++pass.legs;
+    if (leg_left_alone(reactor, ctrl, op, *ids)) {
+        ++pass.already;
+    } else {
+        ++pass.asserted;
+    }
+}
+
+/// One supervise pass: every Connect of @p ops ensured against the entities
+/// known now. Only stream connections are ensured; other ops are passed over.
+void supervise_pass(MessageReactor& reactor, ControllerSimple& ctrl, std::vector<Op> const& ops)
+{
+    auto const pass_snap = ctrl.get_display_entities();
+    SupervisePass pass{};
+    for (auto const& op : ops) {
+        if (op.kind == OpKind::Connect) {
+            supervise_leg(reactor, ctrl, op, pass_snap, pass);
+        }
+    }
+    std::println("supervise: pass done -- {} leg(s): {} already connected, {} asserted", pass.legs, pass.already, pass.asserted);
+}
+
+/// supervise (ensure each declared connection exists).
+/// For each Connect op in the TOML, query the listener's ACMP GET_RX_STATE:
+/// if it is already connected to the named talker, leave it completely alone
+/// (no ACMP traffic at all); otherwise assert a single CONNECT_RX. This is
+/// purely idempotent — it NEVER tears down a live connection — so a periodic
+/// re-assert can't churn an established MSRP reservation. A listener that does
+/// not answer GET_RX_STATE is (re)asserted anyway, harmlessly, since CONNECT_RX
+/// is a no-op at an already-connected listener. With --watch-ms>0 the pass
+/// repeats forever.
+auto run_supervise(Config const& config, MessageReactor& reactor, ControllerSimple& ctrl, itc::StopToken& stop) -> int
+{
+    if (config.file.empty()) {
+        std::println(stderr, "Error: --file is required for supervise");
+        return 1;
+    }
+    auto const ops = load_ops(config);
+    if (!ops) {
+        return 1;
+    }
+    if (config.watch_ms > 0) {
+        while (!stop.stop_requested()) {
+            supervise_pass(reactor, ctrl, *ops);
+            // Re-discover between passes so newly-(re)appeared entities resolve.
+            (void)pump(reactor, ctrl, config.watch_ms, [&] { return stop.stop_requested(); }, [](auto const&) {});
+            ctrl.dispatch(discover_action(), elapsed_ns());
+            (void)pump(reactor, ctrl, config.discover_ms, [] { return false; }, [](auto const&) {});
+        }
+        return 0;
+    }
+    supervise_pass(reactor, ctrl, *ops);
+    return 0;
+}
+
 /// The commands that take their operations from a TOML file: batch and
 /// supervise. Anything else is no command.
 auto run_file_command(Config const& config, MessageReactor& reactor, ControllerSimple* ctrl, itc::StopToken& stop) -> int
 {
-    auto const discover = discover_action();
     // ----- batch -----
     if (config.command == "batch") {
         if (config.file.empty()) {
@@ -1192,74 +1450,8 @@ auto run_file_command(Config const& config, MessageReactor& reactor, ControllerS
         return failures == 0 ? 0 : 1;
     }
 
-    // ----- supervise (ensure each declared connection exists) -----
-    // For each Connect op in the TOML, query the listener's ACMP GET_RX_STATE:
-    // if it is already connected to the named talker, leave it completely alone
-    // (no ACMP traffic at all); otherwise assert a single CONNECT_RX. This is
-    // purely idempotent — it NEVER tears down a live connection — so a periodic
-    // re-assert can't churn an established MSRP reservation. A listener that does
-    // not answer GET_RX_STATE is (re)asserted anyway, harmlessly, since CONNECT_RX
-    // is a no-op at an already-connected listener. With --watch-ms>0 the pass
-    // repeats forever.
-    if (config.command == "supervise") {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-        if (config.file.empty()) {
-            std::println(stderr, "Error: --file is required for supervise");
-            return 1;
-        }
-        auto parsed = toml::parse_file(config.file);
-        if (!parsed) {
-            std::println(stderr, "Error: cannot parse '{}': {}", config.file, parsed.error().message());
-            return 1;
-        }
-        std::string err;
-        auto ops = atdecc_tools::parse_batch_ops(*parsed, err);
-        if (!ops) {
-            std::println(stderr, "Error: {}", err);
-            return 1;
-        }
-
-        auto run_pass = [&]() {
-            auto const pass_snap = ctrl->get_display_entities();
-            int legs = 0;
-            int already = 0;
-            int asserted = 0;
-            for (auto const& op : *ops) {  // NOLINT(statusbar-block-statements) a long block that waits for a split
-                if (op.kind != OpKind::Connect) {
-                    continue;  // only stream connections are ensured
-                }
-                auto const tid = resolve_or_report(op.talker.name, pass_snap);
-                auto const lid = resolve_or_report(op.listener.name, pass_snap);
-                if ((!tid) || (!lid)) {
-                    continue;  // unresolved name -> can't act
-                }
-                ++legs;
-                auto const label =
-                    std::format("{}:{} -> {}:{}", op.talker.name, op.talker.unique_id, op.listener.name, op.listener.unique_id);
-
-                if (leg_connected(reactor, *ctrl, *tid, op.talker.unique_id, *lid, op.listener.unique_id)) {
-                    std::println("supervise: {} CONNECTED -> leave as-is", label);
-                    ++already;
-                    continue;
-                }
-                std::println("supervise: {} not connected -> assert CONNECT_RX", label);
-                connect_leg(reactor, *ctrl, *tid, op.talker.unique_id, *lid, op.listener.unique_id);
-                ++asserted;
-            }
-            std::println("supervise: pass done -- {} leg(s): {} already connected, {} asserted", legs, already, asserted);
-        };
-
-        if (config.watch_ms > 0) {
-            while (!stop.stop_requested()) {
-                run_pass();
-                // Re-discover between passes so newly-(re)appeared entities resolve.
-                (void)pump(reactor, *ctrl, config.watch_ms, [&] { return stop.stop_requested(); }, [](auto const&) {});
-                ctrl->dispatch(discover, elapsed_ns());
-                (void)pump(reactor, *ctrl, config.discover_ms, [] { return false; }, [](auto const&) {});
-            }
-            return 0;
-        }
-        run_pass();
-        return 0;
+    if (config.command == "supervise") {
+        return run_supervise(config, reactor, *ctrl, stop);
     }
 
     std::println(stderr, "Error: unknown command '{}'", config.command);

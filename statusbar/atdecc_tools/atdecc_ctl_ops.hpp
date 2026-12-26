@@ -286,43 +286,73 @@ constexpr int64_t DISCOVERY_WINDOW_MS = 1'500;
 }
 
 namespace detail {
-/// Parse a `[[connect]]`/`[[disconnect]]` table into an Op. Requires
-/// `talker` and `listener` string keys (each a NAME:UID token).
-[[nodiscard]] inline auto parse_stream_op(toml::Table const& t, OpKind kind, std::string& err) -> std::optional<Op>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto const* tk = t.get("talker");
-    auto const* ls = t.get("listener");
-    auto const tks = (tk != nullptr) ? tk->as_string() : std::nullopt;
-    auto const lss = (ls != nullptr) ? ls->as_string() : std::nullopt;
-    if ((!tks) || (!lss)) {
-        err = "connect/disconnect requires string 'talker' and 'listener' (NAME:UID)";
-        return std::nullopt;
-    }
-    auto const te = parse_endpoint(*tks);
-    auto const le = parse_endpoint(*lss);
+/// The string at @p key of @p t, or nothing when the key is absent or holds
+/// something else.
+[[nodiscard]] inline auto string_at(toml::Table const& t, std::string_view key) -> std::optional<std::string_view>
+{
+    auto const* v = t.get(key);
+    return (v != nullptr) ? v->as_string() : std::nullopt;
+}
+
+/// The integer at @p key of @p t, or nothing when the key is absent or holds
+/// something else.
+[[nodiscard]] inline auto integer_at(toml::Table const& t, std::string_view key) -> std::optional<int64_t>
+{
+    auto const* v = t.get(key);
+    return (v != nullptr) ? v->as_integer() : std::nullopt;
+}
+
+/// The connect or disconnect between the endpoints two NAME:UID tokens name.
+[[nodiscard]] inline auto stream_op_of_tokens(
+    OpKind kind, std::string_view talker_token, std::string_view listener_token, std::string& err) -> std::optional<Op>
+{
+    auto const te = parse_endpoint(talker_token);
+    auto const le = parse_endpoint(listener_token);
     if ((!te) || (!le)) {
-        err = std::format("invalid talker/listener token: '{}' / '{}'", *tks, *lss);
+        err = std::format("invalid talker/listener token: '{}' / '{}'", talker_token, listener_token);
         return std::nullopt;
     }
     return Op{.kind = kind, .talker = *te, .listener = *le, .entity = {}, .clock_domain = 0, .clock_source = 0};
 }
 
-/// Parse a `[[set_clock_source]]` table into an Op. Requires `entity` (string)
-/// and `clock_source` (int); `clock_domain` optional (default 0).
-[[nodiscard]] inline auto parse_clock_op(toml::Table const& t, std::string& err) -> std::optional<Op>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto const* ent = t.get("entity");
-    auto const* src = t.get("clock_source");
-    auto const ents = (ent != nullptr) ? ent->as_string() : std::nullopt;
-    auto const srci = (src != nullptr) ? src->as_integer() : std::nullopt;
-    if ((!ents) || (!srci) || (*srci < 0) || (*srci > 0xFFFF)) {
-        err = "set_clock_source requires string 'entity' and integer 'clock_source' (0-65535)";
+/// Parse a `[[connect]]`/`[[disconnect]]` table into an Op. Requires
+/// `talker` and `listener` string keys (each a NAME:UID token).
+[[nodiscard]] inline auto parse_stream_op(toml::Table const& t, OpKind kind, std::string& err) -> std::optional<Op>
+{
+    auto const tks = string_at(t, "talker");
+    auto const lss = string_at(t, "listener");
+    if ((!tks) || (!lss)) {
+        err = "connect/disconnect requires string 'talker' and 'listener' (NAME:UID)";
         return std::nullopt;
     }
+    return stream_op_of_tokens(kind, *tks, *lss, err);
+}
+
+/// The optional `clock_domain` of a table (default 0), or nothing, with
+/// @p err filled, when it is out of range.
+[[nodiscard]] inline auto clock_domain_of(toml::Table const& t, std::string& err) -> std::optional<uint16_t>
+{
     auto const* dom = t.get("clock_domain");
     int64_t const domain = (dom != nullptr) ? dom->integer_or(0) : 0;
     if ((domain < 0) || (domain > 0xFFFF)) {
         err = "clock_domain out of range (0-65535)";
+        return std::nullopt;
+    }
+    return static_cast<uint16_t>(domain);
+}
+
+/// Parse a `[[set_clock_source]]` table into an Op. Requires `entity` (string)
+/// and `clock_source` (int); `clock_domain` optional (default 0).
+[[nodiscard]] inline auto parse_clock_op(toml::Table const& t, std::string& err) -> std::optional<Op>
+{
+    auto const ents = string_at(t, "entity");
+    auto const srci = integer_at(t, "clock_source");
+    if ((!ents) || (!srci) || (*srci < 0) || (*srci > 0xFFFF)) {
+        err = "set_clock_source requires string 'entity' and integer 'clock_source' (0-65535)";
+        return std::nullopt;
+    }
+    auto const domain = clock_domain_of(t, err);
+    if (!domain) {
         return std::nullopt;
     }
     return Op{
@@ -330,72 +360,76 @@ namespace detail {
         .talker = {},
         .listener = {},
         .entity = std::string{*ents},
-        .clock_domain = static_cast<uint16_t>(domain),
+        .clock_domain = *domain,
         .clock_source = static_cast<uint16_t>(*srci)};
+}
+
+/// An Op of @p kind on the entity @p entity names, every other field at its
+/// default.
+[[nodiscard]] inline auto entity_op(OpKind kind, std::string_view entity) -> Op
+{
+    Op op{};
+    op.kind = kind;
+    op.entity = std::string{entity};
+    return op;
+}
+
+/// Read the optional `state` of an `[[identify]]` table into @p on, which
+/// keeps its value when the key is absent: true for "on", false for "off".
+/// False, with @p err filled, when the key holds anything else.
+[[nodiscard]] inline auto read_identify_state(toml::Table const& t, bool& on, std::string& err) -> bool
+{
+    auto const* st = t.get("state");
+    if (st == nullptr) {
+        return true;
+    }
+    auto const sts = st->as_string();
+    if ((!sts) || ((*sts != "on") && (*sts != "off"))) {
+        err = "identify 'state' must be \"on\" or \"off\"";
+        return false;
+    }
+    on = (*sts == "on");
+    return true;
 }
 
 /// Parse an `[[identify]]` table into an Op. Requires `entity` (string);
 /// `state` optional ("on"/"off", default "on").
 [[nodiscard]] inline auto parse_identify_op(toml::Table const& t, std::string& err) -> std::optional<Op>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto const* ent = t.get("entity");
-    auto const ents = (ent != nullptr) ? ent->as_string() : std::nullopt;
+{
+    auto const ents = string_at(t, "entity");
     if (!ents) {
         err = "identify requires string 'entity'";
         return std::nullopt;
     }
-    bool on = true;
-    if (auto const* st = t.get("state"); st != nullptr) {
-        auto const sts = st->as_string();
-        if ((!sts) || ((*sts != "on") && (*sts != "off"))) {
-            err = "identify 'state' must be \"on\" or \"off\"";
-            return std::nullopt;
-        }
-        on = (*sts == "on");
+    Op op = entity_op(OpKind::Identify, *ents);
+    if (!read_identify_state(t, op.identify_on, err)) {
+        return std::nullopt;
     }
-    Op op{};
-    op.kind = OpKind::Identify;
-    op.entity = std::string{*ents};
-    op.identify_on = on;
     return op;
 }
 
-/// Parse a `[[set_signal_selector]]` / `[[get_signal_selector]]` table into an
-/// Op. Requires `entity` (string); `descriptor` optional (int, default 0).
-/// For set: `signal_type` required (descriptor-type name or integer),
-/// `signal_index` / `signal_output` optional ints (default 0).
-[[nodiscard]] inline auto parse_signal_selector_op(toml::Table const& t, bool const is_set, std::string& err) -> std::optional<Op>
-{  // NOLINT(statusbar-block-statements) a long block that waits for a split
-    auto const* ent = t.get("entity");
-    auto const ents = (ent != nullptr) ? ent->as_string() : std::nullopt;
-    if (!ents) {
-        err = "set_signal_selector/get_signal_selector requires string 'entity'";
-        return std::nullopt;
-    }
-    Op op{};
-    op.kind = is_set ? OpKind::SetSignalSelector : OpKind::GetSignalSelector;
-    op.entity = std::string{*ents};
-
-    auto read_u16 = [&t, &err](std::string_view key, uint16_t& out) -> bool {
-        auto const* v = t.get(key);
-        if (v == nullptr) {
-            return true;
-        }
-        auto const i = v->as_integer();
-        if ((!i) || (*i < 0) || (*i > 0xFFFF)) {
-            err = std::format("'{}' must be an integer 0-65535", key);
-            return false;
-        }
-        out = static_cast<uint16_t>(*i);
+/// Read the optional integer at @p key of @p t into @p out, which keeps its
+/// value when the key is absent. False, with @p err filled, when the key
+/// holds anything but an integer 0-65535.
+[[nodiscard]] inline auto read_u16(toml::Table const& t, std::string_view key, uint16_t& out, std::string& err) -> bool
+{
+    auto const* v = t.get(key);
+    if (v == nullptr) {
         return true;
-    };
-    if (!read_u16("descriptor", op.descriptor)) {
-        return std::nullopt;
     }
-    if (!is_set) {
-        return op;
+    auto const i = v->as_integer();
+    if ((!i) || (*i < 0) || (*i > 0xFFFF)) {
+        err = std::format("'{}' must be an integer 0-65535", key);
+        return false;
     }
+    out = static_cast<uint16_t>(*i);
+    return true;
+}
 
+/// The `signal_type` of a table: a descriptor type name or an integer
+/// 0-65535. Nothing when the key is absent or holds neither.
+[[nodiscard]] inline auto signal_type_of(toml::Table const& t) -> std::optional<uint16_t>
+{
     auto const* st = t.get("signal_type");
     std::optional<uint16_t> sig_type;
     if (st != nullptr) {
@@ -405,12 +439,38 @@ namespace detail {
             sig_type = static_cast<uint16_t>(*i);
         }
     }
+    return sig_type;
+}
+
+/// Fill what only a set carries: `signal_type` (required), `signal_index` and
+/// `signal_output` (optional). False, with @p err filled, when one is unusable.
+[[nodiscard]] inline auto read_signal_source(toml::Table const& t, Op& op, std::string& err) -> bool
+{
+    auto const sig_type = signal_type_of(t);
     if (!sig_type) {
         err = "set_signal_selector requires 'signal_type' (descriptor type name or integer)";
-        return std::nullopt;
+        return false;
     }
     op.signal_type = *sig_type;
-    if ((!read_u16("signal_index", op.signal_index)) || (!read_u16("signal_output", op.signal_output))) {
+    return read_u16(t, "signal_index", op.signal_index, err) && read_u16(t, "signal_output", op.signal_output, err);
+}
+
+/// Parse a `[[set_signal_selector]]` / `[[get_signal_selector]]` table into an
+/// Op. Requires `entity` (string); `descriptor` optional (int, default 0).
+/// For set: `signal_type` required (descriptor-type name or integer),
+/// `signal_index` / `signal_output` optional ints (default 0).
+[[nodiscard]] inline auto parse_signal_selector_op(toml::Table const& t, bool const is_set, std::string& err) -> std::optional<Op>
+{
+    auto const ents = string_at(t, "entity");
+    if (!ents) {
+        err = "set_signal_selector/get_signal_selector requires string 'entity'";
+        return std::nullopt;
+    }
+    Op op = entity_op(is_set ? OpKind::SetSignalSelector : OpKind::GetSignalSelector, *ents);
+    if (!read_u16(t, "descriptor", op.descriptor, err)) {
+        return std::nullopt;
+    }
+    if (is_set && (!read_signal_source(t, op, err))) {
         return std::nullopt;
     }
     return op;
