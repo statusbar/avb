@@ -357,7 +357,9 @@ auto ListenerStreams::set_timestamp_hold(uint16_t const stream_index, StreamHold
 
 auto ListenerStreams::timestamps_trusted(ListenerStreamSlot& slot, bool const tu, avtp::Nanoseconds const now) noexcept -> bool
 {
-    if (tu) {
+    // Further ahead than it is ever set, it is from before a backward step: the free-wheel time starts again.
+    bool const stepped = slot.uncertain_until.has_value() && (*slot.uncertain_until > (now + FREEWHEEL_AFTER_TU));
+    if (tu || stepped) {
         slot.uncertain_until = now + FREEWHEEL_AFTER_TU;
     }
     bool const trusted = (!slot.uncertain_until.has_value()) || (now >= *slot.uncertain_until);
@@ -371,7 +373,8 @@ auto ListenerStreams::leg_feeding(ListenerStreamSlot const& slot, avtp::Nanoseco
 {
     auto const now = timeline_now + time_offset_of(slot);
     bool const uncertain = slot.uncertain_until.has_value() && (now < *slot.uncertain_until);
-    return (!uncertain) && slot.trusted_at.has_value() && ((now - *slot.trusted_at) <= PAIR_LEG_SILENT);
+    // Either way: one further ahead is from before a backward step.
+    return (!uncertain) && slot.trusted_at.has_value() && (std::chrono::abs(now - *slot.trusted_at) <= PAIR_LEG_SILENT);
 }
 
 void ListenerStreams::hold_recovery(ListenerStreamSlot& slot, avtp::Nanoseconds const now)
