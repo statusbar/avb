@@ -35,7 +35,7 @@ back to those files.
 ```
 statusbar/gptp/
 ├── gptp.hpp                     module facade
-├── gptp_base.hpp/.cpp           base types (Timestamp, SourcePortIdentity, ClockQuality)
+├── gptp_base.hpp                base types (Timestamp, SourcePortIdentity, ClockQuality, from tsn)
 ├── gptp_header.hpp              MessageHeader (34 bytes, bit-packed)
 ├── gptp_messages.hpp/.cpp       Sync/FollowUp/Pdelay/Announce/Signaling wire structs + parser
 ├── gptp_tlv.hpp                 ScaledNs, TlvHeader, FollowUpInformationTLV, MessageIntervalRequestTLV

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT
 
 set(_gptp_sources
-    gptp_base.cpp
     gptp_config.cpp
     gptp_error.cpp
     gptp_link_delay.cpp

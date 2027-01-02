@@ -42,7 +42,7 @@ inline auto ts_to_ns(Timestamp const& ts) noexcept -> int64_t
 /// One past the latest time, in nanoseconds, that this module takes from a
 /// message or from the kernel: 2^62. The difference of two times below it
 /// fits 64 bits.
-inline constexpr int64_t TIME_LIMIT_NS = int64_t{1} << 62U;
+inline constexpr int64_t TIME_LIMIT_NS = Timestamp::TIME_LIMIT_NS;
 
 /// Whether @p ns is a time: 0 or later, and before TIME_LIMIT_NS.
 [[nodiscard]] constexpr auto is_time_ns(int64_t const ns) noexcept -> bool
@@ -55,11 +55,7 @@ inline constexpr int64_t TIME_LIMIT_NS = int64_t{1} << 62U;
 /// in TIME_LIMIT_NS.
 [[nodiscard]] inline auto wire_time_ns(Timestamp const& ts) noexcept -> std::optional<int64_t>
 {
-    constexpr uint64_t MAX_SECONDS = static_cast<uint64_t>(TIME_LIMIT_NS) / 1'000'000'000U;
-    if ((ts.nanos() >= 1'000'000'000U) || (ts.seconds() >= MAX_SECONDS)) {
-        return std::nullopt;
-    }
-    return ts_to_ns(ts);
+    return ts.to_ns();
 }
 
 /// Whether @p sec seconds and @p nsec nanoseconds, as a kernel's timespec
